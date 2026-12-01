@@ -113,9 +113,51 @@
     return placesRestantes(creneau) === 0;
   }
 
-  // Seul affichage public d'un volontaire : prénom + initiale.
-  function nomPublic(volontaire) {
-    return volontaire.prenom.trim() + " " + volontaire.initiale.trim().charAt(0).toUpperCase() + ".";
+  // ---------- Demande 021 : qui est inscrit ----------
+  // Une inscription par lien : { prenom, nom, telephone, email, jeton } ; l'initiale n'est plus saisie, elle est calculée.
+  // L'inscription d'un membre : { personneId, jeton }, sans copie du nom ni du contact (ils sont lus dans sa fiche) ; s'il n'a pas de
+  // nom dans sa fiche, celui qu'il tape est gardé avec cette inscription seulement (nom).
+  // Un inscrit d'avant la 021 (essai enregistré, navigateur gardé) n'a que { prenom, initiale, contact } : il s'affiche comme avant.
+  // rappel : "sms" ou "email" quand le rappel de la veille est demandé ; absent sinon.
+  var LETTRE = /[A-Za-zÀ-ÖØ-öø-ÿ]/;
+  var LIMITES_VOLONTAIRE = { prenom: 40, nom: 40 };
+
+  // La première lettre du nom tel qu'il est tapé, en majuscule ; ce qui n'est pas une lettre est sauté (« de Almeida » donne « D »).
+  function premiereLettre(nom) {
+    var m = LETTRE.exec(String(nom == null ? "" : nom));
+    return m ? m[0].toUpperCase() : "";
+  }
+
+  function personneDe(volontaire, groupe) {
+    if (!volontaire || !volontaire.personneId || !groupe) { return null; }
+    return (groupe.personnes || []).filter(function (p) { return p.id === volontaire.personneId; })[0] || null;
+  }
+
+  function prenomDe(volontaire, groupe) {
+    var p = personneDe(volontaire, groupe);
+    return String((p ? p.prenom : volontaire.prenom) || "").trim();
+  }
+
+  // Le nom entier : celui de la fiche pour un membre, sinon celui de l'inscription ; vide pour un inscrit d'avant la 021.
+  function nomDe(volontaire, groupe) {
+    var p = personneDe(volontaire, groupe);
+    return String((p && p.nom) || volontaire.nom || "").trim();
+  }
+
+  function initialeDe(volontaire, groupe) {
+    var nom = nomDe(volontaire, groupe);
+    return nom ? premiereLettre(nom) : String(volontaire.initiale || "").trim().charAt(0).toUpperCase();
+  }
+
+  // Seul affichage public d'un volontaire : prénom + initiale. groupe : pour lire la fiche d'un membre inscrit.
+  function nomPublic(volontaire, groupe) {
+    return prenomDe(volontaire, groupe) + " " + initialeDe(volontaire, groupe) + ".";
+  }
+
+  // Pour le bureau seul : prénom et nom ; un inscrit d'avant la 021 n'a que son prénom et son initiale.
+  function nomEntier(volontaire, groupe) {
+    var nom = nomDe(volontaire, groupe);
+    return nom ? prenomDe(volontaire, groupe) + " " + nom : nomPublic(volontaire, groupe);
   }
 
   function analyserContact(texte) {
@@ -126,21 +168,90 @@
     return null;
   }
 
-  function validerInscription(saisie) {
-    var prenom = (saisie.prenom || "").trim();
-    // On ne garde que la première lettre, même si la personne tape son nom entier.
-    var initiale = (saisie.initiale || "").trim().replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g, "").charAt(0).toUpperCase();
-    var contact = analyserContact(saisie.contact);
+  // Pour le bureau seul : le téléphone et l'e-mail d'un inscrit. Un membre : le contact de sa fiche. Un inscrit d'avant la 021 :
+  // son seul contact, lu comme un e-mail s'il porte un « @ », comme un téléphone sinon.
+  function contactsDe(volontaire, groupe) {
+    var p = personneDe(volontaire, groupe);
+    var seul = p ? p.contact : (volontaire.telephone === undefined && volontaire.email === undefined ? volontaire.contact : null);
+    if (p || seul !== null) {
+      var t = String(seul || "").trim();
+      return t.indexOf("@") >= 0 ? { telephone: "", email: t } : { telephone: t, email: "" };
+    }
+    return { telephone: String(volontaire.telephone || "").trim(), email: String(volontaire.email || "").trim() };
+  }
+
+  // Les moyens de rappel possibles pour ces contacts : "sms" si le téléphone est bon, "email" si l'adresse est bonne.
+  function moyensRappel(contacts) {
+    var tel = analyserContact(contacts.telephone), mel = analyserContact(contacts.email), r = [];
+    if (tel && tel.type === "tel") { r.push("sms"); }
+    if (mel && mel.type === "email") { r.push("email"); }
+    return r;
+  }
+
+  // membre : la personne du groupe qui s'inscrit dans l'appli (rien à saisir, sauf son nom s'il manque dans sa fiche).
+  // Codes d'erreur (les phrases sont dans mots.js) : prenom « vide », « long » ; nom « vide », « sansLettre », « long » ;
+  // telephone « aucun » (ni téléphone ni e-mail), « invalide » ; email « invalide ». Un champ rempli doit être bon, même si l'autre l'est.
+  function validerInscription(saisie, membre) {
+    saisie = saisie || {};
+    var prenom = String(saisie.prenom || "").replace(/\s+/g, " ").trim();
+    var nom = String(saisie.nom || "").replace(/\s+/g, " ").trim();
+    var telephone = String(saisie.telephone || "").trim();
+    var email = String(saisie.email || "").trim();
     var erreurs = {};
-    if (!prenom) { erreurs.prenom = "Indiquez votre prénom."; }
-    else if (prenom.length > 40) { erreurs.prenom = "Ce prénom est un peu long."; }
-    if (!initiale) { erreurs.initiale = "Indiquez la première lettre de votre nom."; }
-    if (!contact) { erreurs.contact = "Indiquez un numéro de téléphone (10 chiffres) ou une adresse e-mail."; }
+    function verifierNom() {
+      if (!nom) { erreurs.nom = "vide"; }
+      else if (!premiereLettre(nom)) { erreurs.nom = "sansLettre"; }
+      else if (nom.length > LIMITES_VOLONTAIRE.nom) { erreurs.nom = "long"; }
+    }
+    if (membre) {
+      if (!String(membre.nom || "").trim()) { verifierNom(); }
+      return { ok: Object.keys(erreurs).length === 0, erreurs: erreurs, valeurs: { nom: String(membre.nom || "").trim() ? "" : nom } };
+    }
+    if (!prenom) { erreurs.prenom = "vide"; }
+    else if (prenom.length > LIMITES_VOLONTAIRE.prenom) { erreurs.prenom = "long"; }
+    verifierNom();
+    var tel = analyserContact(telephone), mel = analyserContact(email);
+    if (!telephone && !email) { erreurs.telephone = "aucun"; }
+    else {
+      if (telephone && !(tel && tel.type === "tel")) { erreurs.telephone = "invalide"; }
+      if (email && !(mel && mel.type === "email")) { erreurs.email = "invalide"; }
+    }
     return {
       ok: Object.keys(erreurs).length === 0,
       erreurs: erreurs,
-      valeurs: { prenom: prenom, initiale: initiale, contact: contact ? contact.valeur : "" }
+      valeurs: { prenom: prenom, nom: nom, telephone: telephone, email: email }
     };
+  }
+
+  // Pour comparer deux personnes : sans majuscules ni espaces en trop ; un téléphone par ses chiffres.
+  function cleTexte(t) { return String(t || "").replace(/\s+/g, " ").trim().toLowerCase(); }
+  function cleTelephone(t) { return String(t || "").replace(/[\s.\-()]/g, ""); }
+
+  // Chacun s'inscrit pour soi (réponse du 1er déc.) : cette saisie est-elle déjà celle d'un inscrit du créneau ?
+  // Même prénom, même nom, et l'un des contacts en commun.
+  function dejaInscrit(creneau, valeurs, groupe) {
+    return creneau.inscrits.some(function (v) {
+      if (cleTexte(prenomDe(v, groupe)) !== cleTexte(valeurs.prenom) || cleTexte(nomDe(v, groupe)) !== cleTexte(valeurs.nom)) { return false; }
+      var c = contactsDe(v, groupe);
+      return (!!valeurs.telephone && cleTelephone(c.telephone) === cleTelephone(valeurs.telephone)) ||
+        (!!valeurs.email && cleTexte(c.email) === cleTexte(valeurs.email));
+    });
+  }
+
+  // ---------- Demande 021 : le rappel de la veille ----------
+  // Le jour du créneau (la veille de l'événement pour une installation), et le moment du rappel : la veille de ce jour, à 18 h.
+  function jourCreneau(evenement, creneau, reference) {
+    return ajouterJours(dateEvenement(evenement, reference), creneau.jour || 0);
+  }
+  function momentRappel(evenement, creneau, reference) {
+    var d = ajouterJours(jourCreneau(evenement, creneau, reference), -1);
+    d.setHours(18, 0, 0, 0);
+    return d;
+  }
+  // Le rappel n'est proposé que si ce moment n'est pas passé.
+  function rappelPossible(evenement, creneau, maintenant) {
+    var m = maintenant ? new Date(maintenant) : new Date();
+    return m.getTime() < momentRappel(evenement, creneau, m).getTime();
   }
 
   function trouverEvenement(etat, id) {
@@ -157,19 +268,31 @@
     return Array.prototype.map.call(octets, function (o) { return ("0" + o.toString(16)).slice(-2); }).join("");
   }
 
-  function inscrire(etat, evenementId, creneauId, saisie) {
+  // options.membre : la personne du groupe qui s'inscrit dans l'appli ; options.rappel : "sms" ou "email" si le rappel est demandé ;
+  // options.maintenant : pour les tests. Raisons de refus : « introuvable », « complet », « saisie », « deja » (une place par personne
+  // et par créneau).
+  function inscrire(etat, evenementId, creneauId, saisie, options) {
+    var o = options || {};
     var evenement = trouverEvenement(etat, evenementId);
     var creneau = evenement && trouverCreneau(evenement, creneauId);
     if (!creneau) { return { ok: false, raison: "introuvable" }; }
+    var membre = o.membre || null;
+    if (membre && creneau.inscrits.some(function (x) { return x.personneId === membre.id; })) { return { ok: false, raison: "deja" }; }
     if (estComplet(creneau)) { return { ok: false, raison: "complet" }; }
-    var v = validerInscription(saisie);
+    var v = validerInscription(saisie, membre);
     if (!v.ok) { return { ok: false, raison: "saisie", erreurs: v.erreurs }; }
-    var volontaire = {
-      prenom: v.valeurs.prenom,
-      initiale: v.valeurs.initiale,
-      contact: v.valeurs.contact,
-      jeton: nouveauJeton()
-    };
+    var volontaire;
+    if (membre) {
+      volontaire = { personneId: membre.id, jeton: nouveauJeton() };
+      if (v.valeurs.nom) { volontaire.nom = v.valeurs.nom; }
+    } else {
+      if (dejaInscrit(creneau, v.valeurs, etat)) { return { ok: false, raison: "deja" }; }
+      volontaire = { prenom: v.valeurs.prenom, nom: v.valeurs.nom, telephone: v.valeurs.telephone, email: v.valeurs.email, jeton: nouveauJeton() };
+    }
+    // Le rappel : seulement par un moyen que les contacts permettent, et tant que la veille à 18 h n'est pas passée.
+    if (o.rappel && moyensRappel(contactsDe(volontaire, etat)).indexOf(o.rappel) >= 0 && rappelPossible(evenement, creneau, o.maintenant)) {
+      volontaire.rappel = o.rappel;
+    }
     creneau.inscrits.push(volontaire);
     return { ok: true, jeton: volontaire.jeton, volontaire: volontaire };
   }
@@ -195,6 +318,38 @@
     if (!trouve) { return false; }
     trouve.creneau.inscrits.splice(trouve.creneau.inscrits.indexOf(trouve.volontaire), 1);
     return true;
+  }
+
+  // Demande 021 : le bureau retire un inscrit (modération). L'inscription est effacée avec son prénom, son nom, ses contacts et son
+  // rappel ; seul son jeton est gardé avec l'événement (retires), pour que son lien personnel dise « C'est annulé. ».
+  function retirerInscrit(etat, jeton) {
+    var trouve = trouverInscription(etat, jeton);
+    if (!trouve) { return { ok: false, raison: "introuvable" }; }
+    var nom = nomPublic(trouve.volontaire, etat);
+    trouve.creneau.inscrits.splice(trouve.creneau.inscrits.indexOf(trouve.volontaire), 1);
+    if (!trouve.volontaire.personneId) { trouve.evenement.retires = (trouve.evenement.retires || []).concat([jeton]); }
+    return { ok: true, nom: nom, evenement: trouve.evenement, creneau: trouve.creneau };
+  }
+  // L'événement d'une inscription retirée par le bureau, ou null.
+  function evenementDuRetrait(etat, jeton) {
+    if (!jeton) { return null; }
+    return (etat.evenements || []).filter(function (e) { return (e.retires || []).indexOf(jeton) >= 0; })[0] || null;
+  }
+  // Une personne quitte le groupe : ses inscriptions partent avec elle (elles ne tenaient qu'à sa fiche).
+  function retirerInscriptionsDe(etat, personneId) {
+    (etat.evenements || []).forEach(function (e) {
+      (e.creneaux || []).forEach(function (c) { c.inscrits = c.inscrits.filter(function (v) { return v.personneId !== personneId; }); });
+    });
+  }
+  // Les rappels demandés, pour le menu Démo : { evenement, creneau, volontaire }, dans l'ordre des événements et des créneaux.
+  function rappelsDemandes(etat) {
+    var liste = [];
+    (etat.evenements || []).forEach(function (e) {
+      (e.creneaux || []).forEach(function (c) {
+        c.inscrits.forEach(function (v) { if (v.rappel) { liste.push({ evenement: e, creneau: c, volontaire: v }); } });
+      });
+    });
+    return liste;
   }
 
   // ---------- Vue d'ensemble (espace bureau) ----------
@@ -521,6 +676,20 @@
     placesRestantes: placesRestantes,
     estComplet: estComplet,
     nomPublic: nomPublic,
+    premiereLettre: premiereLettre,
+    personneDe: personneDe,
+    nomEntier: nomEntier,
+    contactsDe: contactsDe,
+    moyensRappel: moyensRappel,
+    dejaInscrit: dejaInscrit,
+    jourCreneau: jourCreneau,
+    momentRappel: momentRappel,
+    rappelPossible: rappelPossible,
+    retirerInscrit: retirerInscrit,
+    evenementDuRetrait: evenementDuRetrait,
+    retirerInscriptionsDe: retirerInscriptionsDe,
+    rappelsDemandes: rappelsDemandes,
+    LIMITES_VOLONTAIRE: LIMITES_VOLONTAIRE,
     analyserContact: analyserContact,
     validerInscription: validerInscription,
     trouverEvenement: trouverEvenement,

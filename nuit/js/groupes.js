@@ -284,7 +284,14 @@
       estTexte(c.debut) && HEURE_VALIDE.test(c.debut) && estTexte(c.fin) && HEURE_VALIDE.test(c.fin) &&
       nombreOuRien(c.jour) &&
       estNombre(c.places) && c.places >= 0 && Math.floor(c.places) === c.places &&
-      liste(c.inscrits, function (v) { return estTexte(v.prenom) && estTexte(v.initiale) && texteOuRien(v.contact) && estId(v.jeton); });
+      liste(c.inscrits, inscritValide);
+  }
+  // Demande 021 : un inscrit par lien a un prénom, un nom, un téléphone ou un e-mail (l'initiale n'est plus saisie) ; un membre inscrit,
+  // l'identifiant de sa fiche ; un inscrit d'avant la 021, un prénom, une initiale et un contact. rappel : "sms" ou "email", ou rien.
+  function inscritValide(v) {
+    return estId(v.jeton) && (v.personneId !== undefined && v.personneId !== null ? estId(v.personneId) && texteOuRien(v.prenom) : estTexte(v.prenom)) &&
+      texteOuRien(v.nom) && texteOuRien(v.initiale) && texteOuRien(v.contact) && texteOuRien(v.telephone) && texteOuRien(v.email) &&
+      (v.rappel === undefined || v.rappel === null || v.rappel === "sms" || v.rappel === "email");
   }
 
   function bilanValide(b) {
@@ -303,7 +310,9 @@
       liste(e.actions, actionValide) && liste(e.creneaux, creneauValide) &&
       // postes (demande 020) : un identifiant et un nom chacun ; absents d'un essai enregistré avant, ils sont repris au chargement.
       (e.postes === undefined || e.postes === null || liste(e.postes, function (p) { return estId(p.id) && estTexte(p.nom); })) &&
-      (e.bilan === undefined || e.bilan === null || bilanValide(e.bilan));
+      (e.bilan === undefined || e.bilan === null || bilanValide(e.bilan)) &&
+      // retires (demande 021) : jetons des inscriptions retirées par le bureau, des identifiants et rien d'autre.
+      (e.retires === undefined || e.retires === null || (Array.isArray(e.retires) && e.retires.every(estId)));
   }
 
   // Une question (demande 007) : ses listes de personnes sont des identifiants, ses dates de vraies dates.
@@ -372,6 +381,12 @@
       // liens : pour chaque question partagée par lien, son code secret (demande 010), des identifiants et rien d'autre.
       (g.liens === undefined || g.liens === null || (typeof g.liens === "object" && !Array.isArray(g.liens) &&
         Object.keys(g.liens).every(function (k) { return estId(k) && estId(g.liens[k]); }))) &&
+      // Demande 021 : un membre inscrit à un créneau est une personne de ce groupe.
+      (g.evenements || []).every(function (e) {
+        return e.creneaux.every(function (c) {
+          return c.inscrits.every(function (v) { return !v.personneId || g.personnes.some(function (p) { return p.id === v.personneId; }); });
+        });
+      }) &&
       gestionnaires(g).length >= 1;
   }
 

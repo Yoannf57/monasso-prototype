@@ -23,7 +23,11 @@
   var CLE_INVITE = "monasso-prototype-invite";
   var FOND = "#FFF7EC"; // même valeur que --fond dans style.css
   var etat = charger();
-  var creneauOuvert = null;   // créneau dont le formulaire est déplié (espace parent)
+  // Demande 021 : ce que l'appareil du parent retient pour la fois suivante (prénom, nom, téléphone, e-mail, liens personnels), à part
+  // de l'état de l'application ; jamais montré en clair.
+  var CLE_VOLONTAIRE = "monasso-prototype-volontaire";
+  var parLien = false;        // l'écran dessiné est le tableau des volontaires ouvert par lien (#volontaires/<id>)
+  var noteVolontaire = null;  // le message d'après-inscription, gardé jusqu'au geste suivant : { evenement, sorte, jeton, lien, rappel, nom }
   var annulationFaite = null; // dernière inscription annulée
   var moisAffiche = null;     // mois montré par le calendrier (null : choisi automatiquement)
   var message = null;         // phrase de confirmation montrée une fois sur l'écran suivant
@@ -82,8 +86,10 @@
     // Demande 010 : les réponses par lien repartent avec les données d'origine ; la mémoire du téléphone est effacée aussi.
     try { window.localStorage.removeItem(CLE_INVITE); } catch (err) { /* rien */ }
     qrLienVisible = false; retraitFait = null; autrePersonne = null; vientDeRepondre = null;
+    // Demande 021 : ce que l'appareil a retenu du parent est effacé aussi.
+    try { window.localStorage.removeItem(CLE_VOLONTAIRE); } catch (err) { /* rien */ }
+    volontaireGarde = null; noteVolontaire = null;
     etat = etatInitial();
-    creneauOuvert = null;
     annulationFaite = null;
     moisAffiche = null;
     message = null;
@@ -112,7 +118,8 @@
     if (v === undefined) { throw new Error("Mot manquant dans mots.js : " + cle); }
     return typeof v === "string" && valeurs ? remplacer(v, valeurs) : v;
   }
-  function M(cle, valeurs) { return mot(G().sorte, cle, valeurs); }
+  // Le tableau ouvert par lien est celui d'une association, quel que soit le groupe ouvert dans la démo.
+  function M(cle, valeurs) { return mot(parLien ? "association" : G().sorte, cle, valeurs); }
   // Les mots d'une association, quel que soit le groupe ouvert dans la démo : pour les pages des parents
   // (leur lien marche toujours) et pour ce qui est gardé avec un événement.
   function MA(cle, valeurs) { return mot("association", cle, valeurs); }
@@ -226,7 +233,7 @@
       '</span><span class="pastille-mois">' + esc(fmtMois.format(d).replace(".", "")) + "</span></span>";
   }
 
-  function lienParent(evenementId) { return location.href.split("#")[0] + "#inscription/" + evenementId; }
+  function lienParent(evenementId) { return location.href.split("#")[0] + "#volontaires/" + evenementId; }
   function lienPersonnel(jeton) { return location.href.split("#")[0] + "#annuler/" + jeton; }
 
   function entete(surtitre, titre, sousTitre) {
@@ -453,7 +460,7 @@
 
   // Une ligne : le créneau, « événement · horaire », puis combien il manque. Un toucher ouvre les coups de main de l'événement.
   function carteCreneauManquant(m) {
-    return '<a class="carte" href="#evenement/' + esc(m.evenement.id) + '/coups-de-main">' +
+    return '<a class="carte" href="#evenement/' + esc(m.evenement.id) + '/volontaires">' +
       '<span class="carte-titre">' + esc(m.creneau.titre) + "</span>" +
       // Le point médian tient à l'horaire : si l'horaire passe à la ligne, le point est masqué (jamais seul en bout de ligne).
       '<span class="carte-quand suite"><span class="suite-part">' + esc(m.evenement.titre) + "</span>" +
@@ -656,19 +663,19 @@
       onglet = "actions";
     }
     // Demande 020 : les créneaux ne se saisissent plus un par un (l'écran de la 006 est retiré jusqu'à la 020b) ; on crée un poste.
-    if (onglet === "creneau") { onglet = "coups-de-main"; }
+    if (onglet === "creneau") { onglet = "volontaires"; }
     if (onglet === "poste") {
       if (sous === "nouveau" && peutModifier(e)) { return ecranCreerPoste(e); }
-      onglet = "coups-de-main";
+      onglet = "volontaires";
     }
     // Partager le tableau : les trois accès, pour un événement à venir qui a au moins un poste ; sinon, l'onglet Volontaires.
     if (onglet === "partager") {
       if (!sous && !passe && postesDe(e).length && e.creneaux.length) { return ecranPartager(e); }
-      onglet = "coups-de-main";
+      onglet = "volontaires";
     }
     // Demande 020 (réponse du 30 nov.) : un événement passé qui a un bilan s'ouvre sur Bilan ; tous les autres sur Volontaires.
-    if (["actions", "coups-de-main", "bilan"].indexOf(onglet) < 0) {
-      onglet = passe && e.bilan ? "bilan" : "coups-de-main";
+    if (["actions", "volontaires", "bilan"].indexOf(onglet) < 0) {
+      onglet = passe && e.bilan ? "bilan" : "volontaires";
     }
     var date = L.dateEvenement(e);
     // Demande 009 : l'idée d'où vient l'événement, pour qui a le droit de la voir ; les autres ne voient rien à cette place.
@@ -680,15 +687,15 @@
       // Rubrique Actions, bureau seulement : « Modifier l'événement », entre l'en-tête et les rubriques.
       (onglet === "actions" && gere() ? '<p><a class="lien-suite" id="modifier-evenement" href="' + hrefEvenement(e, "modifier") + '">' + esc(M("modifierLEvenement")) + "</a></p>" : "") +
       '<nav class="sous-onglets" aria-label="Rubriques de l\'événement">' +
-      sousOnglet(e, "coups-de-main", M("ongletVolontaires"), onglet) +
+      sousOnglet(e, "volontaires", M("ongletVolontaires"), onglet) +
       sousOnglet(e, "actions", "Actions", onglet) +
       sousOnglet(e, "bilan", "Bilan", onglet) +
       "</nav>";
     var r;
-    if (onglet === "coups-de-main") { r = ongletVolontaires(e); }
+    if (onglet === "volontaires") { r = ongletVolontaires(e); }
     else if (onglet === "bilan") { r = ongletBilan(e); }
     else { r = ongletActions(e); }
-    var noms = { actions: "Actions", "coups-de-main": M("ongletVolontaires"), bilan: "Bilan" };
+    var noms = { actions: "Actions", "volontaires": M("ongletVolontaires"), bilan: "Bilan" };
     return { titre: noms[onglet] + " — " + e.titre, onglet: "evenements", html: html + r, liste: { sorte: "evenements", ouvert: "#evenement/" + e.id } };
   }
 
@@ -742,7 +749,7 @@
   }
 
   // ---------- Demande 020 : l'onglet Volontaires, le tableau des postes et de leurs créneaux ----------
-  // Une case par place : « Libre » (lien vers l'inscription, pont jusqu'à la 021), ou le prénom et l'initiale de l'inscrit.
+  // Une case par place : « Libre », ou le prénom et l'initiale de l'inscrit.
   // Un créneau à 0 place est fermé : un seul bloc « Fermé », sans case. À l'ordinateur (à partir de 1024 px), une colonne par poste,
   // les heures de haut en bas, 2 px par minute ; au téléphone, des pastilles pour choisir un poste, puis ses créneaux de haut en bas.
   // Les deux vues sont dans la page ; la feuille de style montre l'une ou l'autre selon la largeur. Le tableau de l'ordinateur est
@@ -768,17 +775,32 @@
   function postesDe(e) { return e.postes || []; }
   function nomDuPoste(e, c) { var p = Ev.trouverPoste(e, c.posteId); return p ? p.nom : c.titre; }
 
-  // Les cases d'un créneau : les places prises d'abord, puis les libres. actif : une case libre mène à l'inscription.
+  // Les cases d'un créneau : les places prises d'abord, puis les libres. actif : événement à venir ; sinon rien ne réagit, et
+  // l'étiquette lue n'invite pas à toucher. Demande 021 : « Libre » ouvre la fenêtre d'inscription ; sa propre case (N20) ouvre la
+  // fenêtre de retrait ; pour le bureau, la case d'un autre ouvre sa fiche, événement passé compris. Pour un membre, un visiteur ou
+  // par lien, la case d'un autre ne réagit pas. Toujours le prénom et l'initiale, jamais le nom complet.
+  function sansPointFinal(nom) { return String(nom).replace(/\.$/, ""); }
   function casesCreneau(e, c, actif) {
-    var poste = nomDuPoste(e, c), html = "";
+    var poste = nomDuPoste(e, c), html = "", ctx = contexteVolontaires(e);
+    var ou = ' data-evenement="' + esc(e.id) + '"';
     c.inscrits.forEach(function (v) {
-      var nom = L.nomPublic(v);
-      html += '<span class="case case--prise" role="img" aria-label="' + esc(M("casePriseLue", { poste: poste, horaire: c.horaire, nom: nom })) + '">' + esc(nom) + "</span>";
+      var nom = L.nomPublic(v, ctx.groupe), mots = { poste: poste, horaire: c.horaire, nom: nom };
+      // Dans les phrases lues qui continuent après le nom (« … : vous, Karim B. Toucher… »), le point de l'initiale sert de point final.
+      var suite = { poste: poste, horaire: c.horaire, nom: sansPointFinal(nom) };
+      if (estAMoi(v, ctx)) {
+        html += actif
+          ? '<button type="button" class="case case--prise case--moi" data-ma-case="' + esc(v.jeton) + '"' + ou + ' aria-label="' + esc(M("caseAMoiLue", suite)) + '">' + esc(nom) + "</button>"
+          : '<span class="case case--prise case--moi" role="img" aria-label="' + esc(M("caseAMoiLuePassee", mots)) + '">' + esc(nom) + "</span>";
+      } else if (ctx.bureau) {
+        html += '<button type="button" class="case case--prise" data-inscrit="' + esc(v.jeton) + '"' + ou + ' aria-label="' + esc(M("casePriseLueBureau", suite)) + '">' + esc(nom) + "</button>";
+      } else {
+        html += '<span class="case case--prise" role="img" aria-label="' + esc(M("casePriseLue", mots)) + '">' + esc(nom) + "</span>";
+      }
     });
-    var lu = esc(M("caseLibreLue", { poste: poste, horaire: c.horaire }));
+    var lu = esc(M(actif ? "caseLibreLue" : "caseLibreLuePassee", { poste: poste, horaire: c.horaire }));
     for (var i = 0; i < L.placesRestantes(c); i++) {
       html += actif
-        ? '<a class="case case--libre" href="#inscription/' + esc(e.id) + "/" + esc(c.id) + '" aria-label="' + lu + '">' + esc(M("caseLibre")) + "</a>"
+        ? '<button type="button" class="case case--libre" data-inscrire="' + esc(c.id) + '"' + ou + ' aria-label="' + lu + '">' + esc(M("caseLibre")) + "</button>"
         : '<span class="case case--libre" role="img" aria-label="' + lu + '">' + esc(M("caseLibre")) + "</span>";
     }
     return '<div class="cases">' + html + "</div>";
@@ -808,9 +830,7 @@
     }
     var html = "";
     if (!passe) {
-      var libres = L.compterPlacesLibres(e);
-      html += '<h2 class="compteur-volontaires" id="compteur-volontaires">' +
-        esc(libres ? Mn("compteurPlacesLibres", libres, { total: L.compterPlaces(e) }) : M("compteurComplet")) + "</h2>";
+      html += compteurVolontaires(e);
       var partager = '<a class="bouton bouton--principal" id="partager-tableau" href="' + hrefEvenement(e, "partager") + '">' + esc(M("partagerLeTableau")) + "</a>";
       // « Créer un poste » n'est proposé qu'à l'ordinateur : le bureau prépare la grille sur un grand écran (réponse du 30 nov.).
       html += peutModifier(e)
@@ -818,15 +838,25 @@
           '<a class="bouton bouton--secondaire seulement-ordi" id="creer-poste" href="' + hrefEvenement(e, "poste/nouveau") + '">' + esc(M("creerUnPoste")) + "</a></div>"
         : partager;
     }
+    return html + tableauVolontaires(e);
+  }
+
+  // Le compteur et le tableau, les mêmes dans l'appli et sur le tableau ouvert par lien (demande 021).
+  function compteurVolontaires(e) {
+    var libres = L.compterPlacesLibres(e);
+    return '<h2 class="compteur-volontaires" id="compteur-volontaires">' +
+      esc(libres ? Mn("compteurPlacesLibres", libres, { total: L.compterPlaces(e) }) : M("compteurComplet")) + "</h2>";
+  }
+  function tableauVolontaires(e) {
+    var passe = L.estPasse(e);
     // À l'ordinateur : le tableau, dessiné par ajusterTableau à la largeur de la colonne.
-    html += '<div class="grille-volontaires" data-evenement="' + esc(e.id) + '"></div>';
-    html += listeVolontaires(e, !passe);
+    var html = '<div class="grille-volontaires" data-evenement="' + esc(e.id) + '"></div>' + listeVolontaires(e, !passe);
     var autres = e.creneaux.filter(function (c) { return !dansLeTableau(c); });
     if (autres.length) {
       html += '<section class="section autres-creneaux seulement-ordi" aria-labelledby="titre-autres-ordi"><h2 class="section-titre" id="titre-autres-ordi">' + esc(M("autresCreneaux")) + "</h2>" +
         '<ul class="creneaux">' + autres.map(function (c) { return ligneCreneau(e, c, !passe, true); }).join("") + "</ul></section>";
     }
-    return html;
+    return html + bandeMessage(e);
   }
 
   // Au téléphone : « Places libres », puis « Tous » et un poste par pastille, puis les créneaux choisis.
@@ -925,7 +955,7 @@
     if (!grille) { return; }
     var largeur = grille.clientWidth;
     if (!largeur) { return; } // au téléphone, le tableau est caché
-    var e = L.trouverEvenement(G(), grille.getAttribute("data-evenement"));
+    var e = evenementAffiche(grille.getAttribute("data-evenement"));
     if (!e) { return; }
     var n = Math.max(1, Math.floor((largeur - LARGEUR_HEURES) / (COLONNE_MIN + ECART_COLONNES)));
     if (grille.getAttribute("data-colonnes") !== String(n)) {
@@ -943,7 +973,7 @@
   var retourCases = null;
   function ouvrirCases(bouton) {
     var f = document.getElementById("fenetre-cases");
-    var e = L.trouverEvenement(G(), (bouton.closest(".grille-volontaires") || bouton).getAttribute("data-evenement"));
+    var e = evenementAffiche((bouton.closest(".grille-volontaires") || bouton).getAttribute("data-evenement"));
     var c = e && L.trouverCreneau(e, bouton.getAttribute("data-resume"));
     if (!f || !c || f.open) { return; }
     document.getElementById("fenetre-cases-titre").textContent = M("fenetreCasesTitre", { poste: nomDuPoste(e, c), horaire: c.horaire });
@@ -951,7 +981,8 @@
     document.getElementById("fenetre-cases-fermer").textContent = M("fenetreFermer");
     retourCases = bouton;
     f.showModal();
-    var premier = f.querySelector("a.case--libre") || document.getElementById("fenetre-cases-fermer");
+    // Journal du 2026-12-01 : le curseur va sur la première case « Libre » ; sur « Fermer » si le créneau est complet.
+    var premier = f.querySelector("button.case--libre") || document.getElementById("fenetre-cases-fermer");
     premier.focus();
   }
   function fermerCases(rendreCurseur) {
@@ -1003,7 +1034,7 @@
     var v = valeursPoste(e);
     var valeur = function (x) { return x ? ' value="' + esc(x) + '"' : ""; };
     var durees = Ev.DUREES.map(function (d) { return { valeur: String(d), titre: texteDuree(d) }; }).concat([{ valeur: "autre", titre: M("dureeAutre") }]);
-    var html = retour(hrefEvenement(e, "coups-de-main"), e.titre) + entete(G().nom, M("creerUnPoste")) + bandeauMessage() +
+    var html = retour(hrefEvenement(e, "volontaires"), e.titre) + entete(G().nom, M("creerUnPoste")) + bandeauMessage() +
       '<form class="form-poste" data-evenement="' + esc(e.id) + '" novalidate>' +
       champ("nom-poste", M("champNomPoste"), 'autocomplete="off" autocapitalize="sentences" maxlength="' + Ev.LIMITES_POSTE.nom + '"', M("champNomPosteAide")) +
       '<div class="champs-ligne">' +
@@ -1018,7 +1049,7 @@
       '<p class="confirmation-quoi" id="apercu-poste" aria-live="polite" hidden></p>' +
       '<p class="erreur-generale" id="erreur-generale" role="alert"></p>' +
       '<button type="submit" class="bouton bouton--principal">' + esc(M("creerLePoste")) + "</button>" +
-      '<a class="lien-suite" href="' + hrefEvenement(e, "coups-de-main") + '">' + esc(M("revenirALEvenement")) + "</a>" +
+      '<a class="lien-suite" href="' + hrefEvenement(e, "volontaires") + '">' + esc(M("revenirALEvenement")) + "</a>" +
       "</form>";
     return { titre: M("creerUnPoste") + " — " + e.titre, onglet: "evenements", html: html, champ: "nom-poste", liste: { sorte: "evenements", ouvert: "#evenement/" + e.id } };
   }
@@ -1050,7 +1081,7 @@
     var eid = form.getAttribute("data-evenement");
     var saisie = saisiePoste(form);
     var r = Ev.creerPoste(G(), moi(), eid, saisie, horaires);
-    if (!r.ok && r.raison !== "saisie") { aller("#evenement/" + eid + "/coups-de-main"); return; }
+    if (!r.ok && r.raison !== "saisie") { aller("#evenement/" + eid + "/volontaires"); return; }
     var x = r.erreurs || {};
     erreurGenerale(form, x.periode ? M(x.periode === "trop" ? "erreurTropDeCreneaux" : "erreurDureeTropLongue") : "");
     if (montrerErreurs(form, ["nom-poste", "debut-poste", "fin-poste", "duree", "duree-autre", "places-poste"],
@@ -1070,14 +1101,14 @@
   // Copier le lien, l'envoyer sur WhatsApp, le QR code affiché d'emblée ; l'adresse n'est jamais écrite à l'écran.
   function ecranPartager(e) {
     var texteWhatsapp = M("messageCoupsDeMain", { nom: e.titre, date: fmtLong.format(L.dateEvenement(e)), lien: lienParent(e.id) });
-    var html = retour(hrefEvenement(e, "coups-de-main"), M("ongletVolontaires")) + entete(e.titre, M("partageTitre")) +
+    var html = retour(hrefEvenement(e, "volontaires"), M("ongletVolontaires")) + entete(e.titre, M("partageTitre")) +
       '<p class="discret">' + esc(M("partageTexte")) + "</p>" +
       '<button type="button" class="bouton bouton--principal" id="copier-tableau" data-copier-tableau="' + esc(e.id) + '">' + esc(M("msgLienCopier")) + "</button>" +
       '<p class="copie-ok" id="copie-tableau" role="status"></p>' +
       '<a class="bouton bouton--secondaire" id="whatsapp-tableau" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(texteWhatsapp) + '">' + esc(M("envoyerSurWhatsapp")) + "</a>" +
       '<div class="qr qr--grand" id="qr-tableau"><div class="qr-image" aria-hidden="true"></div>' +
       "<p>" + esc(M("partageQrTexte")) + '</p><p class="discret">' + esc(M("msgLienQrPrototype")) + "</p></div>" +
-      '<a class="lien-suite" href="#inscription/' + esc(e.id) + '">' + esc(M("voirCeQueVoientParents")) + "</a>";
+      '<a class="lien-suite" href="#volontaires/' + esc(e.id) + '">' + esc(M("voirCeQueVoientParents")) + "</a>";
     return { titre: M("partageTitre") + " — " + e.titre, onglet: "evenements", html: html, liste: { sorte: "evenements", ouvert: "#evenement/" + e.id } };
   }
   function copierTableau(bouton) {
@@ -2883,6 +2914,8 @@
     confirmer(M("confirmerRetrait", { nom: Gr.nomComplet(x) }), M("fenetreRetirerPersonne"), function () {
       var r = Gr.retirerPersonne(g, x.id);
       if (!r.ok) { erreurGenerale(form, M("dernierGestionnaire")); return; }
+      // Demande 021 : ses inscriptions de volontaire ne tenaient qu'à sa fiche, elles partent avec elle.
+      if (g.evenements) { L.retirerInscriptionsDe(g, x.id); }
       sauver();
       remplirDemo();
       message = M("personneRetiree", { nom: Gr.nomComplet(x) });
@@ -3008,6 +3041,9 @@
       "<li>Un seul bouton principal par écran.</li>" +
       "<li>" + esc(M("charteReglePaire")) + "</li>" +
       "<li>Boutons nommés par un verbe et son objet, jamais une icône seule.</li>" +
+      // Corrections du 1er déc. 2026 (demande 020) : ce que cette règle ne vise pas (association seulement).
+      (estAsso() ? "<li>" + esc(remplacer(M("charteVolontaires").regleFermer, { fermer: M("fenetreFermer") })) + "</li><li>" +
+        esc(remplacer(M("charteVolontaires").regleCasesFiltres, { resume: Mn("creneauResumeLibres", 2, { total: 2 }), complet: M("msgComplet"), tous: M("pastilleTous") })) + "</li>" : "") +
       "<li>Texte de 16 px minimum, contraste AA (4,5:1).</li>" +
       "<li>Aucun défilement de côté sur un téléphone de 360 px.</li>" +
       "<li>" + esc(F.regleSouligne) + "</li>" +
@@ -3054,7 +3090,7 @@
       etatVide("calme", "État vide", "Une petite illustration et une phrase qui dit quoi faire.") +
       exemplesFormulaire() +
       exemplesMessages() +
-      "</section>" + exemplesFinition() + exemplesLien() + (estAsso() ? exemplesVolontaires() : "");
+      "</section>" + exemplesFinition() + exemplesLien() + (estAsso() ? exemplesVolontaires() + exemplesInscription() : "");
     return { titre: "Charte graphique", onglet: "groupe", html: html };
   }
 
@@ -3227,6 +3263,9 @@
     return '<section class="section exemples-volontaires" id="charte-volontaires"><h2 class="section-titre">' + esc(V.titre) + "</h2>" +
       '<p class="discret">' + esc(remplacer(V.cases, { libre: ratio("#0B6E77", "#DDF0EF"), prise: ratio("#2A211C", "#F3E9DA") })) + "</p>" +
       '<div class="cases cases--exemple">' + libre + prise(V.prises[0]) + "</div>" +
+      // Demande 021 : sa propre case (N20), à côté des autres.
+      '<p class="discret">' + esc(V.caseMoi) + "</p>" +
+      '<div class="cases cases--exemple" id="exemple-case-moi">' + prise(V.prises[1]) + '<span class="case case--prise case--moi">' + esc(V.prises[0]) + "</span>" + libre + "</div>" +
       '<ul class="creneaux"><li class="creneau creneau--ferme"><p class="creneau-titre">' + esc(h[0]) + '</p><span class="etiquette">' + esc(M("creneauFerme")) + "</span></li></ul>" +
       // Le tableau est un composant de l'ordinateur : son exemple ne se montre qu'à partir de 1024 px.
       '<div class="tableau-exemple"><p class="discret">' + esc(V.tableau) + "</p>" +
@@ -3240,6 +3279,8 @@
       bloc(90, 30, resume(M("msgComplet"), h[2], true), "bloc-creneau--resume") + "</div></div></div>" +
       '<p class="discret">' + esc(V.resumes) + "</p>" +
       '<div class="resumes-exemple">' + resume(Mn("creneauResumeLibres", 1, { total: 6 }), h[1]) + resume(M("msgComplet"), h[2], true) + "</div>" +
+      // Journal du 2026-12-01 : l'horaire d'un résumé reste dans la couleur du texte.
+      '<p class="discret" id="regle-horaire-resume">' + esc(V.regleHoraireResume) + "</p>" +
       '<p class="discret">' + esc(V.fenetre) + "</p>" +
       '<div class="voile-exemple"><div class="fenetre fenetre--exemple fenetre--cases" role="group" aria-label="' + esc(M("fenetreCasesTitre", { poste: V.postes[0], horaire: h[0] })) + '">' +
       '<p class="fenetre-phrase">' + esc(M("fenetreCasesTitre", { poste: V.postes[0], horaire: h[0] })) + '</p><div class="cases">' + prise(V.prises[0]) + prise(V.prises[1]) + libre + libre + libre + libre + "</div>" +
@@ -3255,6 +3296,45 @@
       '<p class="discret">' + esc(V.champs) + "</p>" +
       '<div class="champs-ligne">' + champ("exemple-debut-poste", M("champDebutCreneau"), 'value="09:30" disabled', "", "time") +
       champ("exemple-fin-poste", M("champFinCreneau"), 'value="19:00" disabled', "", "time") + "</div></section>";
+  }
+
+  // Demande 021 : la section « Inscription d'un volontaire » de la page Charte (association seulement), inerte : la fenêtre du parent
+  // à plat, rappel coché ; « Vous êtes Karim B. ? » et « Ce n'est pas moi » ; la fiche d'un inscrit ; la bande du message (N21).
+  function exemplesInscription() {
+    var V = M("charteVolontaires");
+    var quoi = { poste: V.postes[0], jour: V.exempleJour, horaire: V.exempleHoraire };
+    var ligne = M("rappelLigne", { moyen: M("rappelParSms"), jour: V.exempleVeille });
+    var bouton = function (classe, cle) { return '<button type="button" class="bouton bouton--' + classe + '" data-exemple>' + esc(M(cle)) + "</button>"; };
+    var fenetre = function (id, nom, contenu) {
+      return '<div class="voile-exemple"><div class="fenetre fenetre--exemple fenetre--volontaire" id="' + id + '" role="group" aria-label="' + esc(nom) + '">' + contenu + "</div></div>";
+    };
+    var rappel = '<label class="choix-option rappel-option"><input type="checkbox" checked disabled>' +
+      '<span class="choix-texte"><span class="choix-titre">' + esc(M("rappelCase")) + '</span><span class="choix-detail">' + esc(ligne) + "</span></span></label>";
+    var vousEtes = '<p class="vous-etes">' + esc(M("vousEtes", { nom: V.prises[0] })) + "</p>" +
+      '<button type="button" class="lien-bouton lien-bouton--ligne" data-exemple>' + esc(M("ceNEstPasMoi")) + "</button>";
+    return '<section class="section exemples-inscription" id="charte-inscription"><h2 class="section-titre">' + esc(V.inscriptionTitre) + "</h2>" +
+      '<p class="discret">' + esc(V.inscriptionFenetre) + "</p>" +
+      fenetre("exemple-fenetre-inscription", M("inscriptionQuestion", quoi),
+        '<p class="fenetre-phrase">' + esc(M("inscriptionQuestion", quoi)) + "</p>" +
+        champ("exemple-vol-prenom", M("msgLienChampPrenom"), "disabled", "") +
+        champ("exemple-vol-nom", M("champNomVolontaire"), "disabled", M("champNomVolontaireAide")) +
+        champ("exemple-vol-telephone", M("champTelephoneVolontaire"), 'value="' + esc(V.exempleTelephone) + '" disabled', M("champContactVolontaireAide"), "tel") +
+        champ("exemple-vol-email", M("champEmailVolontaire"), "disabled", "", "email") + rappel +
+        '<div class="fenetre-boutons">' + bouton("principal", "jeMInscris") + bouton("secondaire", "fenetreAnnuler") + "</div>") +
+      '<p class="discret">' + esc(V.inscriptionVousEtes) + "</p>" +
+      fenetre("exemple-fenetre-souvient", M("inscriptionQuestion", quoi),
+        '<p class="fenetre-phrase">' + esc(M("inscriptionQuestion", quoi)) + "</p>" + vousEtes +
+        '<div class="fenetre-boutons">' + bouton("principal", "jeMInscris") + bouton("secondaire", "fenetreAnnuler") + "</div>") +
+      '<p class="discret">' + esc(V.inscriptionFiche) + "</p>" +
+      fenetre("exemple-fiche-inscrit", V.exempleNomComplet,
+        '<p class="fenetre-titre">' + esc(V.exempleNomComplet) + '</p><p class="personne-detail">' + esc(M("fenetreCasesTitre", { poste: V.postes[0], horaire: V.exempleHoraire })) + "</p>" +
+        '<p class="personne-contact">' + esc(V.exempleTelephone) + "</p>" +
+        '<div class="fenetre-boutons">' + bouton("secondaire", "retirerCetInscrit") + bouton("secondaire", "fenetreFermer") + "</div>") +
+      '<p class="discret">' + esc(V.inscriptionBande) + "</p>" +
+      '<div class="bande-message bande-message--exemple" id="exemple-bande-message"><div class="message-ok"><p><strong>' + esc(M("inscriptionNotee")) + "</strong></p>" +
+      '<p class="bande-rappel">' + esc(ligne) + "</p>" +
+      '<p class="bande-liens"><button type="button" class="lien-bouton lien-bouton--ligne" data-exemple>' + esc(M("annulerMonInscription")) + "</button>" +
+      '<button type="button" class="lien-bouton lien-bouton--ligne" data-exemple>' + esc(M("garderMonLien")) + "</button></p></div></div></section>";
   }
 
   function exemplesCommentaires() {
@@ -3363,15 +3443,28 @@
       "</section>";
   }
 
+  // Demande 021 : un rappel de la veille demandé par un volontaire. La sorte, la ligne de la fenêtre, puis le texte entier ; pour une
+  // inscription par lien, il finit par le lien personnel. Ni nom complet, ni téléphone, ni e-mail. Rien n'est envoyé.
+  function entreeRappel(x) {
+    var g = G(), v = x.volontaire;
+    var texte = M("rappelTexte", { groupe: g.nom, poste: nomDuPoste(x.evenement, x.creneau), horaire: horaires(x.creneau.debut, x.creneau.fin), evenement: x.evenement.titre }) +
+      (v.personneId ? "" : " " + M("rappelTexteLien", { lien: lienPersonnel(v.jeton) }));
+    return '<section class="section confirmation envoi" id="envoi-rappel-' + esc(v.jeton) + '" data-sorte="rappel">' +
+      "<h2>" + esc(M("demoSorteRappel")) + "</h2>" +
+      '<p class="discret envoi-quand">' + esc(ligneRappel(x.evenement, x.creneau, v.rappel)) + "</p>" +
+      '<p class="confirmation-quoi">' + esc(texte) + "</p></section>";
+  }
+
   function ecranEnvois() {
     var liste = Msg.envois(G());
+    var rappelsVeille = estAsso() ? L.rappelsDemandes(G()) : [];
     var html = retour("#accueil", M("ongletAccueil")) + entete(D("etiquette"), M("msgEnvoiTitre"));
-    if (!liste.length) {
+    if (!liste.length && !rappelsVeille.length) {
       html += etatVide("panneau", M("msgDemoVide"), esc(M("msgDemoVideAide")));
     } else {
-      // Les cinq plus récentes, puis « Voir les N notifications plus anciennes », dépliées sur place.
+      // Les rappels demandés d'abord ; puis les cinq notifications les plus récentes, et « Voir les N notifications plus anciennes ».
       html += '<p class="astuce" id="envois-texte">' + esc(M("msgDemoEnvoisTexte")) + "</p>" +
-        '<div id="envois">' + liste.slice(0, 5).map(entreeEnvoi).join("") +
+        '<div id="envois">' + rappelsVeille.map(entreeRappel).join("") + liste.slice(0, 5).map(entreeEnvoi).join("") +
         (liste.length > 5
           ? '<div class="suite-liste" hidden>' + liste.slice(5).map(entreeEnvoi).join("") + "</div>" +
             '<button type="button" class="lien-bouton" data-voir-suite>' + esc(Mn("msgDemoVoirAnciennes", liste.length - 5)) + "</button>"
@@ -3440,7 +3533,7 @@
       confirmer(M("confirmerOuvrir", { nom: fichier.name }), M("fenetreOuvrirEssai"), function () {
         etat = Ev.reprendreTout(Gr.rattacherActions(r.etat)); // essais enregistrés avant la demande 005b ; postes repris (demande 020)
         sauver();
-        creneauOuvert = null; annulationFaite = null; moisAffiche = null;
+        annulationFaite = null; moisAffiche = null; noteVolontaire = null;
         appliquerCouleur();
         remplirOnglets();
         remplirDemo();
@@ -3453,7 +3546,7 @@
     lecteur.readAsText(fichier);
   }
 
-  // ---------- Espace parent : tableau des coups de main ----------
+  // ---------- Demande 021 : le tableau ouvert par lien, s'inscrire et se retirer ----------
   // Le lien des parents marche quel que soit le groupe ouvert dans la démo :
   // on cherche l'événement (ou l'inscription) dans tous les groupes.
 
@@ -3475,65 +3568,420 @@
     return null;
   }
 
-  function ecranInscription(id) {
+  // L'événement du tableau affiché : sur le tableau ouvert par lien, il peut être celui d'un autre groupe que celui de la démo.
+  function evenementAffiche(id) {
+    if (!parLien) { return L.trouverEvenement(G(), id); }
+    var t = evenementPartout(id);
+    return t ? t.evenement : null;
+  }
+
+  // Ce que l'appareil retient (stockage du navigateur, à part de l'état de l'appli) : prénom, nom, téléphone, e-mail, et les liens
+  // personnels des inscriptions faites d'ici. Jamais montré en clair : seulement « Karim B. ». Effacé par « Ce n'est pas moi » et par
+  // « Réinitialiser la démo » ; absent du fichier d'essai.
+  var volontaireGarde = null; // la même chose, gardée le temps de la visite quand le navigateur refuse d'écrire
+  function memoireVolontaire() {
+    var o;
+    try { var texte = window.localStorage.getItem(CLE_VOLONTAIRE); o = texte ? JSON.parse(texte) : null; } catch (err) { o = volontaireGarde; }
+    if (!o || typeof o !== "object" || typeof o.prenom !== "string" || typeof o.nom !== "string" || !o.prenom || !o.nom) { return null; }
+    return {
+      prenom: o.prenom, nom: o.nom, telephone: typeof o.telephone === "string" ? o.telephone : "", email: typeof o.email === "string" ? o.email : "",
+      jetons: Array.isArray(o.jetons) ? o.jetons.filter(function (j) { return typeof j === "string"; }) : []
+    };
+  }
+  function ecrireMemoireVolontaire(o) {
+    volontaireGarde = o;
+    try {
+      if (o) { window.localStorage.setItem(CLE_VOLONTAIRE, JSON.stringify(o)); } else { window.localStorage.removeItem(CLE_VOLONTAIRE); }
+    } catch (err) { /* la démo marche quand même */ }
+  }
+  function oublierJeton(jeton) {
+    var m = memoireVolontaire();
+    if (!m) { return; }
+    m.jetons = m.jetons.filter(function (j) { return j !== jeton; });
+    ecrireMemoireVolontaire(m);
+  }
+
+  // Qui regarde le tableau de cet événement. Dans l'appli : la personne choisie (sa fiche). Par lien : personne d'autre que ce que
+  // l'appareil a retenu, quel que soit le choix du menu Démo.
+  function contexteVolontaires(e) {
+    var t = parLien ? evenementPartout(e.id) : null;
+    return {
+      groupe: t ? t.groupe : G(), lien: parLien, bureau: !parLien && gere(), actif: !L.estPasse(e),
+      memoire: parLien ? memoireVolontaire() : null, moi: parLien ? null : moi()
+    };
+  }
+  function estAMoi(v, ctx) {
+    if (ctx.lien) { return !v.personneId && !!ctx.memoire && ctx.memoire.jetons.indexOf(v.jeton) >= 0; }
+    return !!ctx.moi && v.personneId === ctx.moi.id;
+  }
+
+  // Écran 2 : le même tableau que dans l'appli, sans menu ni connexion. En tête, l'association, l'événement, la date et le lieu.
+  function ecranTableauLien(id) {
     var trouve = evenementPartout(id);
-    var e = trouve && trouve.evenement;
-    if (!e || !e.creneaux.length || L.estPasse(e)) { return lienInconnu(); }
-    var asso = trouve.groupe;
-    var date = L.dateEvenement(e);
+    // Dans un groupe simple, un lien inconnu garde la page d'avant, sans mot d'association.
+    if (!trouve) { return estAsso() ? lienTableauInconnu() : lienInconnu(); }
+    var e = trouve.evenement, asso = trouve.groupe, passe = L.estPasse(e);
+    var vide = !postesDe(e).length || !e.creneaux.length;
     var html = '<header class="affiche">' +
-      '<p class="surtitre">' + esc(asso.nom) + (asso.ecole ? " · " + esc(asso.ecole) : "") + "</p>" +
+      '<p class="surtitre">' + esc(asso.nom) + "</p>" +
       '<h1 tabindex="-1">' + esc(e.titre) + "</h1>" +
-      '<p class="affiche-date">' + esc([dateLongue(date), e.lieu].filter(Boolean).join(" · ")) + "</p>" +
-      '<p class="affiche-texte">On cherche des parents pour tenir la journée. Choisissez un créneau : même une heure aide beaucoup. Pas besoin de compte.</p>' +
-      "</header>" +
-      '<ul class="creneaux">';
-    // Demande 020 : un créneau fermé (0 place) n'est pas proposé aux parents.
-    e.creneaux.filter(function (c) { return c.places > 0; }).forEach(function (c) {
-      var reste = L.placesRestantes(c);
-      var complet = reste === 0;
-      var ouvert = creneauOuvert === c.id && !complet;
-      html += '<li class="creneau' + (complet ? " creneau--complet" : "") + (ouvert ? " creneau--ouvert" : "") + '" id="creneau-' + esc(c.id) + '">' +
-        '<div class="creneau-haut">' +
-        '<div class="creneau-infos"><p class="creneau-horaire">' + esc(c.horaire) + "</p>" +
-        '<p class="creneau-titre">' + esc(c.titre) + "</p>" +
-        '<p class="creneau-places">' + jauge(c) + '<span class="creneau-reste">' + esc(textePlaces(reste)) + "</span></p></div>" +
-        (complet
-          ? '<span class="etiquette">Complet</span>'
-          : (ouvert ? "" : '<button type="button" class="bouton bouton--secondaire bouton--petit" data-ouvrir="' + esc(c.id) + '" aria-label="Je viens : ' + esc(c.titre) + ", " + esc(c.horaire) + '">Je viens</button>')) +
-        "</div>" +
-        (c.inscrits.length ? '<p class="creneau-noms">Avec ' + esc(c.inscrits.map(L.nomPublic).join(", ")) + "</p>" : '<p class="creneau-noms">Personne pour l\'instant.</p>') +
-        (ouvert ? formulaire(e, c) : "") +
-        "</li>";
+      '<p class="affiche-date">' + esc([dateLongue(L.dateEvenement(e)), e.lieu].filter(Boolean).join(" · ")) + "</p>" +
+      (passe || vide ? "" : '<p class="affiche-texte">' + esc(MA("tableauLienTexte")) + "</p>") +
+      "</header>";
+    if (passe) { html += etatVide("chemin", MA("lienTableauPasse"), ""); }
+    else if (vide) { html += etatVide("panneau", MA("aucunPoste"), esc(MA("aucunPosteAideMembre"))); }
+    else { html += compteurVolontaires(e) + tableauVolontaires(e); }
+    return { titre: MA("tableauVolontairesTitre", { nom: e.titre }), parent: true, groupe: asso, tableauLien: true, html: html };
+  }
+  function lienTableauInconnu() {
+    return {
+      titre: MA("lienTableauInconnu"), parent: true,
+      html: '<section class="confirmation"><h1 tabindex="-1">' + esc(MA("lienTableauInconnu")) + "</h1>" +
+        etatVide("chemin", MA("lienInconnuAide"), "") + "</section>"
+    };
+  }
+
+  // N21 · Le message d'après-inscription : une bande fixe en bas de l'écran, qui reste jusqu'au geste suivant. Aucun bouton.
+  // Jamais de nom complet ni de contact : « C'est noté. », la ligne du rappel s'il est demandé, puis les liens.
+  function bandeMessage(e) {
+    var n = noteVolontaire, h;
+    if (!n || n.evenement !== e.id) { return ""; }
+    if (n.sorte === "notee") {
+      h = "<p><strong>" + esc(MA("inscriptionNotee")) + "</strong></p>" +
+        (n.rappel ? '<p class="bande-rappel">' + esc(n.rappel) + "</p>" : "") +
+        '<p class="bande-liens"><button type="button" class="lien-bouton lien-bouton--ligne" data-annuler-note>' + esc(MA("annulerMonInscription")) + "</button>" +
+        (n.lien ? '<a class="lien-bouton lien-bouton--ligne" id="garder-mon-lien" href="#annuler/' + esc(n.jeton) + '">' + esc(MA("garderMonLien")) + "</a>" : "") + "</p>";
+    } else {
+      h = "<p>" + esc(n.sorte === "retiree" ? MA("inscriptionRetiree", { nom: n.nom }) : MA("placeLiberee")) + "</p>";
+    }
+    return '<div class="bande-message" id="bande-message"><div class="message-ok" role="status">' + h + "</div></div>";
+  }
+
+  // Après un geste : le curseur revient sur la case touchée (la sienne, sinon une case libre du créneau, sinon son résumé),
+  // et elle remonte au-dessus de la bande si elle était dessous.
+  function curseurSurCreneau(creneauId, jeton) {
+    var c = CSS.escape(creneauId || ""), j = CSS.escape(jeton || "");
+    var selecteurs = (jeton ? ['[data-ma-case="' + j + '"]', '[data-inscrit="' + j + '"]'] : [])
+      .concat(['[data-inscrire="' + c + '"]', '[data-resume="' + c + '"]']);
+    for (var i = 0; i < selecteurs.length; i++) {
+      var el = Array.prototype.filter.call(document.querySelectorAll("#vue " + selecteurs[i]), function (x) { return x.getClientRects().length > 0; })[0];
+      if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: "nearest" }); return; }
+    }
+  }
+
+  // ---------- Les fenêtres sans adresse : s'inscrire (3), se retirer (5), la fiche d'un inscrit pour le bureau (7) ----------
+  // Une seule fenêtre à la fois (#fenetre-volontaire, dans index.html), au même aspect que celle de la 017 : collée en bas au
+  // téléphone, au centre à l'ordinateur ; Échap, « Annuler » et le retour du navigateur la ferment ; le curseur revient sur la case.
+  // Tout ce qui est saisi passe par esc() : un nom s'affiche comme du texte, jamais comme du HTML.
+  var fenetreVol = null; // { sorte, evenement, creneau, jeton, retour, oublie, refus }
+
+  function fenetreVolontaire() { return document.getElementById("fenetre-volontaire"); }
+  // Le jour du créneau et ses heures (« samedi 13 juin », « 10 h – 11 h »), et non l'horaire écrit (« La veille, 18 h – 20 h »).
+  function quoiCreneau(e, c) { return { poste: nomDuPoste(e, c), jour: fmtLong.format(L.jourCreneau(e, c)), horaire: horaires(c.debut, c.fin) }; }
+  // « Rappel par SMS le vendredi 12 juin à 18 h. » ; sans moyen tant qu'aucun contact n'est bon.
+  function ligneRappel(e, c, moyen) {
+    var jour = fmtLong.format(L.ajouterJours(L.jourCreneau(e, c), -1));
+    return moyen ? MA("rappelLigne", { moyen: MA(moyen === "sms" ? "rappelParSms" : "rappelParEmail"), jour: jour }) : MA("rappelLigneSansMoyen", { jour: jour });
+  }
+  function boutonFermerSeul() {
+    return '<div class="fenetre-boutons"><button type="button" class="bouton bouton--secondaire" data-fermer-volontaire>' + esc(MA("fenetreFermer")) + "</button></div>";
+  }
+  function htmlVousEtes(memoire) {
+    return '<p class="vous-etes" id="vous-etes">' + esc(MA("vousEtes", { nom: L.nomPublic(memoire) })) + "</p>" +
+      '<button type="button" class="lien-bouton lien-bouton--ligne" data-pas-moi>' + esc(MA("ceNEstPasMoi")) + "</button>";
+  }
+  // Les contacts qui servent au rappel : ceux de la fiche pour un membre, ceux que l'appareil a retenus, sinon ceux des champs (null).
+  function contactsConnus(ctx) {
+    if (!ctx.lien) { return L.contactsDe({ personneId: ctx.moi.id }, ctx.groupe); }
+    return ctx.memoire ? { telephone: ctx.memoire.telephone, email: ctx.memoire.email } : null;
+  }
+
+  function htmlInscription(e, c, ctx, x) {
+    var deja = c.inscrits.some(function (v) { return estAMoi(v, ctx); });
+    if (deja) { return '<p class="fenetre-phrase" id="fenetre-volontaire-nom">' + esc(MA("refusDejaInscrit")) + "</p>" + boutonFermerSeul(); }
+    var h = '<form class="form-inscription" novalidate>' +
+      '<p class="fenetre-phrase" id="fenetre-volontaire-nom">' + esc(MA("inscriptionQuestion", quoiCreneau(e, c))) + "</p>";
+    var champNom = champ("nom", MA("champNomVolontaire"), 'autocomplete="family-name" autocapitalize="words" maxlength="' + L.LIMITES_VOLONTAIRE.nom + '"', MA("champNomVolontaireAide"));
+    if (ctx.lien && ctx.memoire) {
+      h += htmlVousEtes(ctx.memoire);
+    } else if (ctx.lien) {
+      h += (x.oublie ? '<p class="discret appareil-oublie" id="appareil-oublie" role="status">' + esc(MA("appareilOublie", { nom: x.oublie })) + "</p>" : "") +
+        champ("prenom", MA("msgLienChampPrenom"), 'autocomplete="given-name" autocapitalize="words" maxlength="' + L.LIMITES_VOLONTAIRE.prenom + '"', "") + champNom +
+        champ("telephone", MA("champTelephoneVolontaire"), 'autocomplete="tel" inputmode="tel"', MA("champContactVolontaireAide"), "tel") +
+        champ("email", MA("champEmailVolontaire"), 'autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false"', "", "email");
+    } else if (!String(ctx.moi.nom || "").trim()) {
+      // Une personne sans nom dans sa fiche le tape pour cette inscription seulement.
+      h += champNom;
+    }
+    // Pas de case de rappel : membre sans contact dans sa fiche ; veille du créneau, 18 h, déjà passée.
+    var connus = contactsConnus(ctx);
+    if (L.rappelPossible(e, c) && (!connus || L.moyensRappel(connus).length)) {
+      var option = function (valeur, cle, coche) {
+        return '<label class="choix-option"><input type="radio" name="moyen" value="' + valeur + '"' + (coche ? " checked" : "") + '><span class="choix-titre">' + esc(MA(cle)) + "</span></label>";
+      };
+      h += '<label class="choix-option rappel-option"><input type="checkbox" name="rappel" id="rappel-veille">' +
+        '<span class="choix-texte"><span class="choix-titre">' + esc(MA("rappelCase")) + '</span><span class="choix-detail" id="rappel-ligne" aria-live="polite" hidden></span></span></label>' +
+        '<fieldset class="choix rappel-moyen" id="rappel-moyen" hidden><legend class="visuellement-cache">' + esc(MA("rappelChoixTitre")) + "</legend>" +
+        option("sms", "rappelChoixSms", true) + option("email", "rappelChoixEmail", false) + "</fieldset>";
+    }
+    return h + '<p class="erreur-generale" id="erreur-inscription" role="alert"></p>' +
+      '<div class="fenetre-boutons"><button type="submit" class="bouton bouton--principal" id="je-m-inscris">' + esc(MA("jeMInscris")) + "</button>" +
+      '<button type="button" class="bouton bouton--secondaire" data-fermer-volontaire>' + esc(MA("fenetreAnnuler")) + "</button></div></form>";
+  }
+
+  function htmlRetrait(e, c, ctx) {
+    return '<p class="fenetre-phrase" id="fenetre-volontaire-nom">' + esc(MA("retraitQuestion", quoiCreneau(e, c))) + "</p>" +
+      (ctx.lien && ctx.memoire ? htmlVousEtes(ctx.memoire) : "") +
+      '<div class="fenetre-boutons"><button type="button" class="bouton bouton--principal" id="je-me-retire" data-me-retirer>' + esc(MA("jeMeRetire")) + "</button>" +
+      '<button type="button" class="bouton bouton--secondaire" data-fermer-volontaire>' + esc(MA("fenetreAnnuler")) + "</button></div>";
+  }
+
+  // Bureau seul : le nom complet, le poste et l'horaire, le contact en texte (le téléphone, puis l'e-mail), puis deux boutons secondaires.
+  function htmlFiche(e, c, ctx, v) {
+    var contacts = L.contactsDe(v, ctx.groupe);
+    var lignes = [contacts.telephone, contacts.email].filter(Boolean);
+    return '<h2 class="fenetre-titre" id="fenetre-volontaire-nom">' + esc(L.nomEntier(v, ctx.groupe)) + "</h2>" +
+      '<p class="personne-detail">' + esc(MA("fenetreCasesTitre", { poste: nomDuPoste(e, c), horaire: c.horaire })) + "</p>" +
+      (lignes.length
+        ? lignes.map(function (l) { return '<p class="personne-contact">' + esc(l) + "</p>"; }).join("")
+        : '<p class="calme" id="inscrit-sans-contact">' + esc(MA("inscritSansContact")) + "</p>") +
+      '<div class="fenetre-boutons">' +
+      (ctx.actif ? '<button type="button" class="bouton bouton--secondaire" data-retirer-inscrit>' + esc(MA("retirerCetInscrit")) + "</button>" : "") +
+      '<button type="button" class="bouton bouton--secondaire" data-fermer-volontaire>' + esc(MA("fenetreFermer")) + "</button></div>";
+  }
+
+  function dessinerFenetreVolontaire() {
+    var x = fenetreVol, f = fenetreVolontaire();
+    var e = evenementAffiche(x.evenement), c = e && L.trouverCreneau(e, x.creneau);
+    var html;
+    if (x.refus || !c) {
+      html = '<p class="fenetre-phrase" id="fenetre-volontaire-nom">' + esc(x.refus || MA("creneauIntrouvable")) + "</p>" + boutonFermerSeul();
+    } else {
+      var ctx = contexteVolontaires(e);
+      var t = x.jeton ? L.trouverInscription(ctx.groupe, x.jeton) : null;
+      html = x.sorte === "inscription" ? htmlInscription(e, c, ctx, x)
+        : !t ? boutonFermerSeul()
+        : x.sorte === "retrait" ? htmlRetrait(e, c, ctx) : htmlFiche(e, c, ctx, t.volontaire);
+    }
+    f.innerHTML = html;
+    var form = f.querySelector(".form-inscription");
+    if (form) { majRappel(form); }
+  }
+  // Curseur à l'ouverture : le premier champ s'il y en a un, sinon « Je m'inscris » ou « Je me retire » ; « Fermer » sur la fiche.
+  function curseurFenetreVolontaire() {
+    var f = fenetreVolontaire();
+    var el = f.querySelector(".champ input") || f.querySelector(".bouton--principal") || f.querySelector("[data-fermer-volontaire]");
+    if (el) { el.focus(); }
+  }
+
+  // sorte : « inscription » (une case « Libre »), « retrait » (sa propre case), « fiche » (une case prise, pour le bureau).
+  // Chaque droit est contrôlé ici : un geste fabriqué n'ouvre rien.
+  function ouvrirFenetreVolontaire(sorte, cible) {
+    var f = fenetreVolontaire();
+    if (!f || f.open || fenetreEnCours) { return; }
+    var e = evenementAffiche(cible.getAttribute("data-evenement") || "");
+    if (!e) { return; }
+    var ctx = contexteVolontaires(e);
+    var jeton = sorte === "inscription" ? "" : cible.getAttribute(sorte === "retrait" ? "data-ma-case" : "data-inscrit") || "";
+    var t = jeton ? L.trouverInscription(ctx.groupe, jeton) : null;
+    var c = sorte === "inscription" ? L.trouverCreneau(e, cible.getAttribute("data-inscrire") || "") : t && t.evenement === e ? t.creneau : null;
+    if (!c) { return; }
+    // Aucune fenêtre : événement passé, créneau fermé ou complet, case d'un autre (hors bureau).
+    if (sorte === "inscription" && (!ctx.actif || L.estComplet(c))) { return; }
+    if (sorte === "retrait" && (!ctx.actif || !estAMoi(t.volontaire, ctx))) { return; }
+    if (sorte === "fiche" && (!ctx.bureau || estAMoi(t.volontaire, ctx))) { return; }
+    // Jamais deux fenêtres : celle des cases laisse la place, et le curseur reviendra sur le résumé.
+    var retour = cible, cases = document.getElementById("fenetre-cases");
+    if (cases && cases.open) { retour = retourCases; fermerCases(false); }
+    // Le message d'après-inscription reste jusqu'au geste suivant : toucher une case l'efface.
+    if (noteVolontaire) {
+      noteVolontaire = null;
+      var bande = document.getElementById("bande-message");
+      if (bande) { bande.remove(); poserBande(); }
+    }
+    fenetreVol = { sorte: sorte, evenement: e.id, creneau: c.id, jeton: jeton, retour: retour, oublie: "", refus: "" };
+    dessinerFenetreVolontaire();
+    f.showModal();
+    curseurFenetreVolontaire();
+  }
+
+  // rendreCurseur : vrai pour « Annuler », « Fermer » et Échap ; faux quand l'écran change ou qu'il vient d'être redessiné.
+  function fermerFenetreVolontaire(rendreCurseur) {
+    var f = fenetreVolontaire(), x = fenetreVol;
+    if (!x) { return; }
+    fenetreVol = null;
+    if (f.open) { f.close(); }
+    f.innerHTML = "";
+    if (!rendreCurseur) { return; }
+    if (x.retour && document.body.contains(x.retour)) { x.retour.focus({ preventScroll: true }); } else { curseurSurCreneau(x.creneau, x.jeton); }
+  }
+
+  // La case du rappel, sa ligne et le choix du moyen suivent les contacts, sans redessiner aucun champ. Rend le moyen demandé, ou "".
+  function majRappel(form) {
+    var coche = form.querySelector("#rappel-veille"), x = fenetreVol;
+    if (!coche || !x) { return ""; }
+    var e = evenementAffiche(x.evenement), c = e && L.trouverCreneau(e, x.creneau);
+    if (!c) { return ""; }
+    var contacts = form.elements.telephone
+      ? { telephone: form.elements.telephone.value, email: form.elements.email.value }
+      : contactsConnus(contexteVolontaires(e)) || { telephone: "", email: "" };
+    var moyens = L.moyensRappel(contacts);
+    // Le moyen suit le contact ; on ne choisit que si les deux sont donnés, « Par SMS » d'abord.
+    var moyen = moyens.length === 2 ? (valeurRadio(form, "moyen") || "sms") : moyens[0] || "";
+    form.querySelector("#rappel-moyen").hidden = !(coche.checked && moyens.length === 2);
+    var ligne = form.querySelector("#rappel-ligne");
+    ligne.hidden = !coche.checked;
+    ligne.textContent = coche.checked ? ligneRappel(e, c, moyen) : "";
+    return coche.checked ? moyen : "";
+  }
+  // Pendant la frappe : la phrase « un téléphone ou un e-mail » porte sur les deux champs, elle s'efface si l'un des deux change.
+  function saisieInscription(champ) {
+    var form = champ.form;
+    if (champ.name === "email") {
+      var zone = form.querySelector("#erreur-telephone");
+      if (zone && zone.getAttribute("data-code") === "aucun") {
+        zone.textContent = ""; zone.removeAttribute("data-code");
+        form.elements.telephone.setAttribute("aria-invalid", "false");
+      }
+    }
+    erreurGenerale(form, "");
+    majRappel(form);
+  }
+
+  // Le refus qui remplace le contenu de la fenêtre (« Fermer » seul) ; le tableau est à jour derrière.
+  function refuserDansLaFenetre(phrase) {
+    fenetreVol.refus = phrase;
+    fenetreVol.retour = null;
+    rendre({ garderDefilement: true });
+    dessinerFenetreVolontaire();
+    curseurFenetreVolontaire();
+  }
+
+  function envoyerInscription(form) {
+    var x = fenetreVol;
+    if (!x || x.sorte !== "inscription") { return; }
+    var e = evenementAffiche(x.evenement), c = e && L.trouverCreneau(e, x.creneau);
+    if (!c) { refuserDansLaFenetre(MA("creneauIntrouvable")); return; }
+    var ctx = contexteVolontaires(e);
+    if (!ctx.actif) { fermerFenetreVolontaire(true); return; }
+    var el = form.elements;
+    var saisie = ctx.lien && ctx.memoire ? ctx.memoire
+      : { prenom: el.prenom ? el.prenom.value : "", nom: el.nom ? el.nom.value : "", telephone: el.telephone ? el.telephone.value : "", email: el.email ? el.email.value : "" };
+    var r = L.inscrire(ctx.groupe, e.id, c.id, saisie, { membre: ctx.lien ? null : ctx.moi, rappel: majRappel(form) });
+    if (!r.ok && r.raison === "saisie") {
+      montrerErreurs(form, ["prenom", "nom", "telephone", "email"], r.erreurs, {
+        "prenom:vide": MA("msgLienErreurPrenom"), "prenom:long": MA("msgLienErreurPrenomLong"),
+        "nom:vide": MA("erreurNomVolontaireVide"), "nom:sansLettre": MA("erreurNomVolontaireSansLettre"), "nom:long": MA("erreurNomVolontaireLong"),
+        "telephone:aucun": MA("erreurContactVolontaire"), "telephone:invalide": MA("erreurTelephoneVolontaire"), "email:invalide": MA("erreurEmailVolontaire")
+      });
+      return;
+    }
+    if (!r.ok && r.raison === "deja") {
+      // Une saisie qui est déjà celle d'un inscrit du créneau : le refus s'écrit au-dessus de « Je m'inscris », rien n'est vidé.
+      if (el.prenom) { erreurGenerale(form, MA("refusDejaInscrit")); } else { refuserDansLaFenetre(MA("refusDejaInscrit")); }
+      return;
+    }
+    if (!r.ok) { refuserDansLaFenetre(MA(r.raison === "complet" ? "refusPlacePrise" : "creneauIntrouvable")); return; }
+    sauver();
+    if (ctx.lien) {
+      var v = r.volontaire;
+      ecrireMemoireVolontaire({ prenom: v.prenom, nom: v.nom, telephone: v.telephone, email: v.email, jetons: (ctx.memoire ? ctx.memoire.jetons : []).concat([r.jeton]) });
+    }
+    noteVolontaire = { evenement: e.id, sorte: "notee", jeton: r.jeton, lien: ctx.lien, rappel: r.volontaire.rappel ? ligneRappel(e, c, r.volontaire.rappel) : "" };
+    fermerFenetreVolontaire(false);
+    rendre({ garderDefilement: true });
+    curseurSurCreneau(c.id, r.jeton);
+  }
+
+  // « Ce n'est pas moi » : un toucher, sans confirmation. L'appareil oublie le prénom, le nom, le contact et les liens personnels.
+  // Dans la fenêtre d'inscription, les quatre champs reviennent vides ; dans la fenêtre de retrait, elle se ferme et personne n'est retiré.
+  function pasMoi() {
+    var x = fenetreVol, m = memoireVolontaire();
+    if (!x) { return; }
+    ecrireMemoireVolontaire(null);
+    if (x.sorte !== "inscription") {
+      fermerFenetreVolontaire(false);
+      rendre({ garderDefilement: true });
+      curseurSurCreneau(x.creneau, x.jeton);
+      return;
+    }
+    x.oublie = m ? sansPointFinal(L.nomPublic(m)) : "";
+    x.retour = null;
+    rendre({ garderDefilement: true });
+    dessinerFenetreVolontaire();
+    curseurFenetreVolontaire();
+  }
+
+  // Se retirer de sa propre case : depuis la fenêtre (« Je me retire ») ou depuis le message (« Annuler mon inscription », sans fenêtre).
+  function retirerMaCase(evenementId, creneauId, jeton) {
+    var e = evenementAffiche(evenementId);
+    if (!e) { return; }
+    var ctx = contexteVolontaires(e);
+    var t = L.trouverInscription(ctx.groupe, jeton);
+    if (t && t.evenement === e && ctx.actif && estAMoi(t.volontaire, ctx)) {
+      creneauId = t.creneau.id;
+      L.annuler(ctx.groupe, jeton);
+      sauver();
+      if (ctx.lien) { oublierJeton(jeton); }
+      noteVolontaire = { evenement: e.id, sorte: "liberee" };
+    } else { noteVolontaire = null; }
+    rendre({ garderDefilement: true });
+    curseurSurCreneau(creneauId);
+  }
+  function meRetirer() {
+    var x = fenetreVol;
+    if (!x || x.sorte !== "retrait") { return; }
+    fermerFenetreVolontaire(false);
+    retirerMaCase(x.evenement, x.creneau, x.jeton);
+  }
+  function annulerNote() {
+    var n = noteVolontaire;
+    if (!n || n.sorte !== "notee") { return; }
+    retirerMaCase(n.evenement, "", n.jeton);
+  }
+
+  // « Retirer cet inscrit » (bureau seul, événement à venir) : la fiche se ferme, la fenêtre de confirmation de la 017 s'ouvre, rouge,
+  // le curseur sur « Annuler ». La personne n'est pas prévenue ; son lien personnel dira « C'est annulé. ».
+  function demanderRetraitInscrit() {
+    var x = fenetreVol;
+    if (!x || x.sorte !== "fiche") { return; }
+    var e = evenementAffiche(x.evenement);
+    var ctx = e ? contexteVolontaires(e) : null;
+    var t = ctx ? L.trouverInscription(ctx.groupe, x.jeton) : null;
+    fermerFenetreVolontaire(true);
+    if (!t || !ctx.bureau || !ctx.actif) { return; }
+    confirmer(MA("confirmerRetraitInscrit", { nom: L.nomEntier(t.volontaire, ctx.groupe) }), MA("fenetreRetirerInscrit"), function () {
+      if (parLien || !gere()) { return; }
+      // L'inscrit s'est retiré entre-temps : pas de phrase, la case est déjà « Libre ».
+      var r = L.retirerInscrit(G(), x.jeton);
+      if (r.ok) { sauver(); noteVolontaire = { evenement: x.evenement, sorte: "retiree", nom: r.nom }; }
+      rendre({ garderDefilement: true });
+      curseurSurCreneau(x.creneau);
     });
-    html += "</ul>" +
-      '<p class="discret pied-affiche">Votre prénom et l\'initiale de votre nom apparaissent sur ce tableau. Votre téléphone ou votre e-mail reste visible du bureau seulement.</p>';
-    return { titre: MA("tableauVolontairesTitre", { nom: e.titre }), parent: true, html: html };
   }
 
-  function textePlaces(reste) {
-    if (reste === 0) { return "Plus de place"; }
-    if (reste === 1) { return "Dernière place"; }
-    return "Encore " + reste + " places";
-  }
-
-  function jauge(c) {
-    var s = '<span class="jauge" aria-hidden="true">';
-    for (var i = 0; i < c.places; i++) { s += '<span class="' + (i < c.inscrits.length ? "pris" : "libre") + '"></span>'; }
-    return s + "</span>";
-  }
-
-  function formulaire(e, c) {
-    return '<form class="formulaire" data-evenement="' + esc(e.id) + '" data-creneau="' + esc(c.id) + '" novalidate>' +
-      '<p class="formulaire-titre">Je m\'inscris : ' + esc(minuscule(c.titre)) + ", " + esc(c.horaire) + "</p>" +
-      champ("prenom", "Votre prénom", 'autocomplete="given-name" autocapitalize="words" maxlength="40"', "") +
-      champ("initiale", "Première lettre de votre nom", 'autocomplete="off" autocapitalize="characters" maxlength="1" class="champ-court"', "Par exemple D pour Dupont.") +
-      champ("contact", "Téléphone ou e-mail", 'autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false"', "Pour vous prévenir en cas de changement. Seul le bureau le voit.") +
-      '<p class="erreur-generale" id="erreur-generale" role="alert"></p>' +
-      '<button type="submit" class="bouton bouton--principal">Je m\'inscris</button>' +
-      '<button type="button" class="lien-bouton" data-fermer>Finalement non</button>' +
-      "</form>";
-  }
+  (function () {
+    var f = fenetreVolontaire();
+    if (!f) { return; }
+    f.addEventListener("click", function (ev) {
+      var b = ev.target.closest ? ev.target.closest("button") : null;
+      if (!b || !fenetreVol) { return; } // un toucher sur le voile ne fait rien
+      if (b.hasAttribute("data-fermer-volontaire")) { fermerFenetreVolontaire(true); }
+      else if (b.hasAttribute("data-pas-moi")) { pasMoi(); }
+      else if (b.hasAttribute("data-me-retirer")) { meRetirer(); }
+      else if (b.hasAttribute("data-retirer-inscrit")) { demanderRetraitInscrit(); }
+    });
+    f.addEventListener("cancel", function (ev) { ev.preventDefault(); fermerFenetreVolontaire(true); });
+    f.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); fermerFenetreVolontaire(true); return; }
+      if (ev.key !== "Tab") { return; }
+      // Le curseur reste dans la fenêtre : après le dernier élément, le premier, et dans l'autre sens.
+      var tous = Array.prototype.filter.call(f.querySelectorAll("input, button, a[href]"), function (el) { return el.getClientRects().length > 0 && !el.disabled; });
+      var i = tous.indexOf(document.activeElement);
+      if (!tous.length) { return; }
+      if (ev.shiftKey ? i <= 0 : i === tous.length - 1) { ev.preventDefault(); tous[ev.shiftKey ? tous.length - 1 : 0].focus(); }
+    });
+  })();
 
   // sorte : "text" (par défaut), "date" ou "time" (saisie de date ou d'heure du téléphone).
   // note : une phrase en .discret sous le champ, qui n'est pas une erreur (demande 009).
@@ -3548,122 +3996,75 @@
       '<p class="champ-erreur" id="erreur-' + nom + '">' + esc(erreur || "") + "</p></div>";
   }
 
-  function ouvrirFormulaire(id) {
-    creneauOuvert = id;
-    rendre({ garderDefilement: true });
-    var li = document.getElementById("creneau-" + id);
-    if (li) {
-      li.querySelector("input[name=prenom]").focus({ preventScroll: true });
-      // Demande 020, essai 2 : « réduire les animations » coupe aussi ce défilement (017 : tout mouvement est coupé par ce réglage).
-      // Sans cela, la page glisse encore quand on touche un autre créneau, et le toucher peut tomber à côté.
-      li.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    }
-  }
-
-  function envoyerFormulaire(form) {
-    var saisie = {
-      prenom: form.elements.prenom.value,
-      initiale: form.elements.initiale.value,
-      contact: form.elements.contact.value
-    };
-    var trouve = evenementPartout(form.getAttribute("data-evenement"));
-    var r = trouve ? L.inscrire(trouve.groupe, trouve.evenement.id, form.getAttribute("data-creneau"), saisie) : { ok: false, raison: "introuvable" };
-    ["prenom", "initiale", "contact"].forEach(function (n) {
-      var msg = (r.erreurs && r.erreurs[n]) || "";
-      document.getElementById("erreur-" + n).textContent = msg;
-      form.elements[n].setAttribute("aria-invalid", msg ? "true" : "false");
-    });
-    if (r.ok) {
-      sauver();
-      creneauOuvert = null;
-      location.hash = "#merci/" + r.jeton;
-      return;
-    }
-    if (r.raison === "complet") {
-      document.getElementById("erreur-generale").textContent = "Ce créneau vient d'être complété. Choisissez-en un autre.";
-      return;
-    }
-    var premier = form.querySelector('[aria-invalid="true"]');
-    if (premier) { premier.focus(); }
-  }
-
-  // ---------- Espace parent : confirmation et annulation ----------
-
-  function ecranMerci(jeton) {
-    var t = inscriptionPartout(jeton);
-    if (!t) { return lienSansInscription(jeton); }
-    var lien = lienPersonnel(jeton);
-    var contact = L.analyserContact(t.volontaire.contact);
-    var parSms = contact && contact.type === "tel";
-    var corps = MA("messageLienPersonnel", {
-      nom: t.evenement.titre, creneau: minuscule(t.creneau.titre), date: fmtLong.format(L.dateEvenement(t.evenement)),
-      horaire: t.creneau.horaire, lien: lien
-    });
-    var envoi = L.lienEnvoi(t.volontaire.contact, MA("lienPersonnelSujet", { nom: t.evenement.titre }), corps);
-    var html = '<section class="confirmation">' +
-      '<span class="tampon-ok">Inscrit</span>' +
-      '<h1 tabindex="-1">C\'est noté, ' + esc(t.volontaire.prenom) + ".</h1>" +
-      '<p class="confirmation-quoi"><strong>' + esc(t.creneau.titre) + "</strong><br>" +
-      esc(dateLongue(L.dateEvenement(t.evenement))) + " · " + esc(t.creneau.horaire) + (t.evenement.lieu ? "<br>" + esc(t.evenement.lieu) : "") + "</p>" +
-      '<p>Merci. Sur le tableau, les autres parents voient seulement « <strong>' + esc(L.nomPublic(t.volontaire)) + "</strong> ».</p>" +
-      '<div class="lien-perso"><h2>Gardez votre lien pour annuler</h2>' +
-      '<p class="discret">Il sert à vous désinscrire si vous avez un empêchement. Il est à vous seul.</p>' +
-      (envoi ? '<a class="bouton bouton--principal" id="envoyer-lien" href="' + esc(envoi) + '">' + (parSms ? "M'envoyer le lien par SMS" : "M'envoyer le lien par e-mail") + "</a>" : "") +
-      '<button type="button" class="bouton bouton--secondaire" data-agenda="' + esc(jeton) + '">Ajouter à mon agenda</button>' +
-      '<p class="note-bas">L\'agenda vous le rappelle la veille, avec le lien pour annuler.</p>' +
-      '<details class="lien-details"><summary>Voir ou copier le lien</summary>' +
-      '<p class="lien-adresse" id="lien-perso">' + esc(lien) + "</p>" +
-      '<button type="button" class="lien-bouton" data-copier="lien-perso">Copier le lien</button>' +
-      '<p class="copie-ok" id="copie-lien-perso" role="status"></p></details>' +
-      "</div>" +
-      '<a class="lien-suite" href="#inscription/' + esc(t.evenement.id) + '">Revenir au tableau</a>' +
-      "</section>";
-    return { titre: "Inscription confirmée", parent: true, html: html };
-  }
+  // ---------- Écran 8 : la page du lien personnel (#annuler/<jeton>, adresse inchangée) ----------
+  // Sans menu. « Je me retire » (un toucher), « M'envoyer mon lien », « Ajouter à mon agenda », « Voir le tableau ».
+  // L'adresse du lien n'est plus écrite à l'écran. Prénom et initiale seulement.
 
   function ajouterAgenda(jeton) {
     var t = inscriptionPartout(jeton);
-    if (!t) { return; }
+    if (!t || t.volontaire.personneId) { return; }
     var ics = L.fichierAgenda(t.groupe, t.evenement, t.creneau, lienPersonnel(jeton), null, jeton);
     var url = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
     telecharger(MA("agendaFichierVolontaire", { id: esc(t.evenement.id) }), url);
     setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
   }
 
+  // « C'est annulé. » : après son propre retrait (creneau connu), ou quand le bureau a retiré l'inscription (seul le jeton est gardé).
+  function pageAnnulee(evenementId, creneau) {
+    // Les textes de cette page sont ceux d'avant la 021, tels quels (parcours 021 : « la page actuelle « C'est annulé. » »).
+    return {
+      titre: "Inscription annulée", parent: true,
+      html: '<section class="confirmation"><h1 tabindex="-1">C\'est annulé.</h1>' +
+        (creneau ? "<p>Votre place au créneau <strong>" + esc(creneau) + "</strong> est libérée. Merci de nous avoir prévenus.</p>" : "") +
+        "<p class=\"discret\">Si vous l'aviez ajouté à votre agenda, pensez à l'en retirer.</p>" +
+        '<a class="bouton bouton--secondaire" href="#volontaires/' + esc(evenementId) + '">Choisir un autre créneau</a></section>'
+    };
+  }
+
   function ecranAnnuler(jeton) {
-    if (annulationFaite && annulationFaite.jeton === jeton) {
-      var a = annulationFaite;
-      return {
-        titre: "Inscription annulée", parent: true,
-        html: '<section class="confirmation"><h1 tabindex="-1">C\'est annulé.</h1>' +
-          "<p>Votre place au créneau <strong>" + esc(a.creneau) + "</strong> est libérée. Merci de nous avoir prévenus.</p>" +
-          "<p class=\"discret\">Si vous l'aviez ajouté à votre agenda, pensez à l'en retirer.</p>" +
-          '<a class="bouton bouton--secondaire" href="#inscription/' + esc(a.evenementId) + '">Choisir un autre créneau</a></section>'
-      };
-    }
+    if (annulationFaite && annulationFaite.jeton === jeton) { return pageAnnulee(annulationFaite.evenementId, annulationFaite.creneau); }
     var t = inscriptionPartout(jeton);
-    if (!t) { return lienSansInscription(jeton); }
+    // Un membre inscrit dans l'appli n'a pas de lien personnel : il se retire dans l'appli.
+    if (!t || t.volontaire.personneId) {
+      for (var i = 0; i < etat.groupes.length; i++) {
+        var retire = etat.groupes[i].evenements ? L.evenementDuRetrait(etat.groupes[i], jeton) : null;
+        if (retire) { return pageAnnulee(retire.id, ""); }
+      }
+      return lienSansInscription(jeton);
+    }
+    var v = t.volontaire, e = t.evenement, c = t.creneau;
     var inscritAuNom = MA("lienInscritAuNom").split("{nom}");
+    // « M'envoyer mon lien » ouvre le SMS ou l'e-mail du parent, déjà rempli ; le SMS s'il a donné les deux contacts.
+    var contacts = L.contactsDe(v, t.groupe);
+    var corps = MA("messageLienPersonnel", {
+      nom: e.titre, creneau: minuscule(c.titre), date: fmtLong.format(L.dateEvenement(e)), horaire: c.horaire, lien: lienPersonnel(jeton)
+    });
+    var sujet = MA("lienPersonnelSujet", { nom: e.titre });
+    var envoi = L.lienEnvoi(contacts.telephone, sujet, corps) || L.lienEnvoi(contacts.email, sujet, corps);
     var html = '<section class="confirmation">' +
       '<p class="surtitre">' + esc(t.groupe.nom) + "</p>" +
       '<h1 tabindex="-1">' + esc(MA("inscriptionVousEtesVolontaire")) + "</h1>" +
-      '<p class="confirmation-quoi"><strong>' + esc(t.creneau.titre) + "</strong><br>" +
-      esc(dateLongue(L.dateEvenement(t.evenement))) + " · " + esc(t.creneau.horaire) + "<br>" + esc(t.evenement.titre) + "</p>" +
+      '<p class="confirmation-quoi"><strong>' + esc(c.titre) + "</strong><br>" +
+      esc(dateLongue(L.jourCreneau(e, c))) + " · " + esc(horaires(c.debut, c.fin)) + "<br>" + esc(e.titre) + "</p>" +
       // Demande 007d : un seul point, celui de l'initiale ; la phrase vient de mots.js.
-      '<p id="inscrit-au-nom">' + esc(inscritAuNom[0]) + "<strong>" + esc(L.nomPublic(t.volontaire)) + "</strong>" + esc(inscritAuNom[1] || "") + "</p>" +
-      "<p>Un empêchement ? Annulez ici : la place sera libérée pour un autre parent.</p>" +
-      '<button type="button" class="bouton bouton--alerte" data-annuler="' + esc(jeton) + '">Annuler mon inscription</button>' +
-      '<a class="lien-suite" href="#inscription/' + esc(t.evenement.id) + '">Garder mon inscription</a>' +
+      '<p id="inscrit-au-nom">' + esc(inscritAuNom[0]) + "<strong>" + esc(L.nomPublic(v, t.groupe)) + "</strong>" + esc(inscritAuNom[1] || "") + "</p>" +
+      (v.rappel ? '<p id="rappel-demande">' + esc(ligneRappel(e, c, v.rappel)) + "</p>" : "") +
+      '<button type="button" class="bouton bouton--principal" id="je-me-retire" data-annuler="' + esc(jeton) + '">' + esc(MA("jeMeRetire")) + "</button>" +
+      (envoi ? '<a class="bouton bouton--secondaire" id="envoyer-lien" href="' + esc(envoi) + '">' + esc(MA("mEnvoyerMonLien")) + "</a>" : "") +
+      '<button type="button" class="bouton bouton--secondaire" data-agenda="' + esc(jeton) + '">' + esc(MA("msgAjouterAgenda")) + "</button>" +
+      '<a class="lien-suite" id="voir-le-tableau" href="#volontaires/' + esc(e.id) + '">' + esc(MA("voirLeTableau")) + "</a>" +
       "</section>";
     return { titre: MA("inscriptionJeSuisVolontaire"), parent: true, html: html };
   }
 
   function annulerInscription(jeton) {
     var t = inscriptionPartout(jeton);
-    if (!t) { return; }
+    if (!t || t.volontaire.personneId) { return; }
     annulationFaite = { jeton: jeton, creneau: t.creneau.titre + ", " + t.creneau.horaire, evenementId: t.evenement.id };
     L.annuler(t.groupe, jeton);
     sauver();
+    // Sur l'appareil qui a servi à s'inscrire, ce lien personnel est oublié, pas le reste.
+    oublierJeton(jeton);
     rendre();
   }
 
@@ -4165,19 +4566,32 @@
     if (!h || h === "aujourdhui" || h === "reunions") { return "accueil"; }
     if (h === "aujourdhui/toutes") { return "mes-actions/toutes"; }
     if (h === "asso") { return "association"; }
-    if ((m = h.match(/^coups-de-main\/(.+)$/))) { return "inscription/" + m[1]; }
     if (h === "bilan/fete-juin") { return "evenement/fete-ecole/bilan"; }
     return h;
+  }
+
+  // Demande 021 (journal du 2026-11-29) : les adresses en « coups de main », l'ancienne page des parents et l'ancien écran « C'est noté »
+  // mènent aux nouvelles adresses ; l'adresse est remplacée dans la barre du navigateur, sans page intermédiaire.
+  function adresseRemplacee() {
+    var h = location.hash.replace(/^#/, ""), m;
+    if ((m = h.match(/^evenement\/([^/]+)\/coups-de-main$/))) { return "evenement/" + m[1] + "/volontaires"; }
+    if ((m = h.match(/^(?:inscription|coups-de-main)\/([^/]+)(?:\/.*)?$/))) { return "volontaires/" + m[1]; }
+    if ((m = h.match(/^merci\/(.+)$/))) { return "annuler/" + m[1]; }
+    return "";
   }
 
   // Écrans propres aux associations : un groupe simple n'en a pas.
   var ECRANS_ASSOCIATION = ["mes-actions", "rappels", "creneaux-manquants", "evenements", "evenement"];
 
   function rendre(options) {
+    var remplacee = adresseRemplacee();
+    if (remplacee) { location.replace("#" + remplacee); return; }
     garderBrouillon();
     var saisie = options && options.neuf ? [] : garderSaisie();
     var morceaux = adresseActuelle().split("/").map(decodeURIComponent);
     var r;
+    // Demande 021 : le tableau ouvert par lien ne tient pas compte du groupe ni de la personne choisis dans le menu Démo.
+    parLien = morceaux[0] === "volontaires" && !morceaux[2] && !!evenementPartout(morceaux[1]);
     if (!estAsso() && ECRANS_ASSOCIATION.indexOf(morceaux[0]) >= 0) { morceaux = ["introuvable"]; }
     switch (morceaux[0]) {
       case "accueil": r = ecranAccueil(); break;
@@ -4216,8 +4630,7 @@
       // Demande 010 : les pages ouvertes par lien. Quand le téléphone a déjà répondu, l'adresse est remplacée par celle de sa réponse.
       case "reponse": r = ecranReponse(morceaux[1], morceaux[2], morceaux[3]); if (!r) { return; } break;
       case "ma-reponse": r = morceaux[2] ? lienReponseInconnue() : ecranMaReponse(morceaux[1]); break;
-      case "inscription": r = ecranInscription(morceaux[1]); break;
-      case "merci": r = ecranMerci(morceaux[1]); break;
+      case "volontaires": r = morceaux[2] ? lienInconnu() : ecranTableauLien(morceaux[1]); break;
       case "annuler": r = ecranAnnuler(morceaux[1]); break;
       default: r = introuvable();
     }
@@ -4226,6 +4639,8 @@
     document.body.classList.toggle("espace-bureau", !parent);
     // Demande 007d : un écran qui porte la bande du bouton garde en bas de page une réserve de sa hauteur.
     document.body.classList.toggle("avec-bande", !!r.bande);
+    // Demande 021 : le tableau ouvert par lien prend la largeur du tableau de l'appli (feuille de style).
+    document.body.classList.toggle("tableau-lien", !!r.tableauLien);
     // Demande 016 : la disposition de l'écran à l'ordinateur (la feuille de style ne s'en sert qu'à partir de 1024 px).
     colonnes = !parent && r.liste ? r.liste : null;
     document.body.classList.toggle("deux-colonnes", !!colonnes);
@@ -4288,12 +4703,6 @@
       if (champ && ((options && options.focus) || r.curseur)) { champ.focus({ preventScroll: true }); }
       else if (repris && options && options.focus) { repris.focus({ preventScroll: true }); }
       else if (h1 && options && options.focus) { h1.focus({ preventScroll: true }); }
-    }
-    // Demande 020 : arrivé par une case « Libre », le formulaire de ce créneau est ouvert, à l'écran, le curseur dans le prénom.
-    var formulaireOuvert = r.parent && creneauOuvert ? document.querySelector("#creneau-" + CSS.escape(creneauOuvert) + " input[name=prenom]") : null;
-    if (formulaireOuvert && !(options && options.garderDefilement)) {
-      formulaireOuvert.focus({ preventScroll: true });
-      formulaireOuvert.closest(".creneau").scrollIntoView({ block: "start" });
     }
     aReprendre = null;
   }
@@ -4550,11 +4959,16 @@
 
   // La bande du bouton se pose juste au-dessus du menu, quelle que soit sa hauteur réelle (marge basse du téléphone comprise).
   function poserBande() {
-    var bande = document.getElementById("bande-action"), menu = document.getElementById("onglets");
-    if (!bande) { return; }
-    // Demande 016 : à l'ordinateur, le menu est sur le côté ; la bande est en bas de la fenêtre (feuille de style).
-    if (ORDI.matches) { bande.style.bottom = ""; return; }
-    if (menu && !menu.hidden && menu.offsetHeight) { bande.style.bottom = menu.offsetHeight + "px"; }
+    var menu = document.getElementById("onglets");
+    // Demande 021 : la bande du message (N21) se pose comme la bande du bouton ; la page garde en bas une réserve de sa hauteur.
+    var message = document.getElementById("bande-message");
+    [document.getElementById("bande-action"), message].forEach(function (bande) {
+      if (!bande) { return; }
+      // Demande 016 : à l'ordinateur, le menu est sur le côté ; la bande est en bas de la fenêtre (feuille de style).
+      if (!ORDI.matches && menu && !menu.hidden && menu.offsetHeight) { bande.style.bottom = menu.offsetHeight + "px"; } else { bande.style.bottom = ""; }
+    });
+    document.body.classList.toggle("avec-bande-message", !!message);
+    document.documentElement.style.setProperty("--bande-message", (message ? message.offsetHeight : 0) + "px");
   }
   window.addEventListener("resize", poserBande);
   // Demande 020 : le tableau des volontaires suit la largeur (nombre de colonnes, cases ou résumé).
@@ -4644,7 +5058,7 @@
       '<a class="demo-ligne" href="#demo/groupe">' + esc(D("creerUnGroupe")) + "</a>" +
       // Demande 010 : la page publique d'une question ouverte, pour les deux sortes de groupe.
       '<a class="demo-ligne" href="#demo/invite" data-voir-invite>' + esc(D("voirEnInvite")) + "</a>" +
-      (vg && vg.creneaux.length ? '<a class="demo-ligne" href="#inscription/vide-grenier">' + esc(D("voirEspaceParent")) + "</a>" : "") +
+      (vg && vg.creneaux.length ? '<a class="demo-ligne" href="#volontaires/vide-grenier">' + esc(D("voirEspaceParent")) + "</a>" : "") +
       '<a class="demo-ligne" href="#demo/envois">' + esc(D("voirEnvois")) + "</a>" +
       '<a class="demo-ligne" href="#demo/enregistrer">' + esc(D("enregistrerMonEssai")) + "</a>" +
       '<a class="demo-ligne" href="#demo/ouvrir">' + esc(D("ouvrirUnEssai")) + "</a>" +
@@ -4683,6 +5097,8 @@
     }
     // Demande 017 : les boutons de la fenêtre de confirmation ont leur propre écoute (plus haut).
     if (ev.target.closest && ev.target.closest("#fenetre")) { return; }
+    // Demande 021 : la fenêtre d'inscription, de retrait et la fiche d'un inscrit ont leur propre écoute.
+    if (ev.target.closest && ev.target.closest("#fenetre-volontaire")) { return; }
     // Demande 017 : un repli ouvert par la personne se déplie avec un mouvement court ; pas celui qu'un nouveau dessin rouvre.
     var titreRepli = ev.target.closest("summary");
     if (titreRepli && titreRepli.parentNode && titreRepli.parentNode.tagName === "DETAILS") { titreRepli.parentNode.classList.add("anime"); }
@@ -4715,8 +5131,11 @@
       if (Msg.noterRelance(G(), moi(), cible.getAttribute("data-relancer")).ok) { sauver(); }
     }
     if (cible.classList.contains("statut")) { changerStatut(cible); return; }
-    if (cible.hasAttribute("data-ouvrir")) { ouvrirFormulaire(cible.getAttribute("data-ouvrir")); return; }
-    if (cible.hasAttribute("data-fermer")) { creneauOuvert = null; rendre({ garderDefilement: true }); return; }
+    // Demande 021 : une case « Libre », sa propre case, la case d'un inscrit (bureau) ; « Annuler mon inscription » du message.
+    if (cible.hasAttribute("data-inscrire")) { ouvrirFenetreVolontaire("inscription", cible); return; }
+    if (cible.hasAttribute("data-ma-case")) { ouvrirFenetreVolontaire("retrait", cible); return; }
+    if (cible.hasAttribute("data-inscrit")) { ouvrirFenetreVolontaire("fiche", cible); return; }
+    if (cible.hasAttribute("data-annuler-note")) { annulerNote(); return; }
     if (cible.hasAttribute("data-copier")) { copier(cible.getAttribute("data-copier")); return; }
     if (cible.hasAttribute("data-agenda")) { ajouterAgenda(cible.getAttribute("data-agenda")); return; }
     if (cible.hasAttribute("data-annuler")) { annulerInscription(cible.getAttribute("data-annuler")); return; }
@@ -4778,6 +5197,9 @@
       if (c.name === "personnes") { compterPersonnes(c.form); }
     } else if (c.form && c.form.classList.contains("form-poste")) {
       apercuPoste(c.form);
+    } else if (c.form && c.form.classList.contains("form-inscription")) {
+      // Demande 021 : cocher le rappel ou changer de moyen ne redessine aucun champ.
+      majRappel(c.form);
     } else if (c.form && c.form.classList.contains("form-ecrire")) {
       // Demande 009 : le même « À qui ? » sur « Nouvelle idée » et « Nouvelle info ».
       if (c.name === "a-qui") { c.form.querySelector("#zone-personnes").hidden = valeurRadio(c.form, "a-qui") !== "personnes"; }
@@ -4791,6 +5213,7 @@
     if (ev.target.id === "champ-question") { compterCaracteres(ev.target); }
     if (ev.target.id === "champ-commentaire") { compterCommentaire(ev.target); }
     if (ev.target.form && ev.target.form.classList.contains("form-poste")) { apercuPoste(ev.target.form); }
+    if (ev.target.form && ev.target.form.classList.contains("form-inscription") && ev.target.type !== "checkbox" && ev.target.type !== "radio") { saisieInscription(ev.target); }
     if (ev.target.form && ev.target.form.classList.contains("form-ecrire") && ["idee", "explication", "info"].indexOf(ev.target.name) >= 0) { compterChamp(ev.target); }
     if ((ev.target.name === "autre-date" || ev.target.name === "autre-heure") && ev.target.form && ev.target.form.classList.contains("form-question")) {
       effacerErreursRendezVous(ev.target.form, ev.target.name);
@@ -4800,7 +5223,7 @@
   document.addEventListener("submit", function (ev) {
     var f = ev.target;
     var envois = {
-      formulaire: envoyerFormulaire, "form-personne": envoyerPersonne, "form-equipe": envoyerEquipe, "form-groupe": envoyerGroupe,
+      "form-inscription": envoyerInscription, "form-personne": envoyerPersonne, "form-equipe": envoyerEquipe, "form-groupe": envoyerGroupe,
       "form-evenement": envoyerEvenement, "form-action": envoyerAction, "form-poste": envoyerPoste,
       "form-question": envoyerQuestion, "form-commentaire": publierCommentaire, "form-ecrire": envoyerEcrit,
       "form-invite": envoyerInvite
@@ -4815,10 +5238,9 @@
   window.addEventListener("hashchange", function () {
     // Demande 017 : l'écran change (retour du navigateur) pendant qu'une fenêtre de confirmation est ouverte : elle se ferme, sans rien faire.
     fermerFenetre(false, true);
-    creneauOuvert = null;
-    // Demande 020 : une case « Libre » ouvre la page d'inscription sur son créneau (#inscription/<événement>/<créneau>, pont jusqu'à la 021).
-    var ouvert = location.hash.match(/^#inscription\/[^/]+\/([^/]+)$/);
-    if (ouvert) { creneauOuvert = decodeURIComponent(ouvert[1]); }
+    // Demande 021 : la fenêtre d'inscription, de retrait ou la fiche se ferme aussi ; le message d'après-inscription ne suit pas.
+    fermerFenetreVolontaire(false);
+    noteVolontaire = null;
     fermerCases(false);
     posteGarde = null;
     reponseAccueil = null;
@@ -4835,6 +5257,5 @@
   appliquerCouleur();
   remplirOnglets();
   remplirDemo();
-  (function () { var o = location.hash.match(/^#inscription\/[^/]+\/([^/]+)$/); if (o) { creneauOuvert = decodeURIComponent(o[1]); } })();
   rendre();
 })();

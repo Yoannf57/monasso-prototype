@@ -402,7 +402,8 @@ var MOTS = {
     msgLienAfficherQr: "Afficher le QR code",
     msgLienMasquerQr: "Masquer le QR code",
     msgLienQrTexte: "Faites scanner ce QR code : il ouvre la page de réponse.",
-    msgLienQrPrototype: "Dans ce prototype, le QR code est un dessin : il ne se scanne pas.",
+    // \u00A0 est une espace insécable : les deux-points ne passent jamais seuls à la ligne (corrections du 1er déc. 2026, demande 020).
+    msgLienQrPrototype: "Dans ce prototype, le QR code est un dessin\u00A0: il ne se scanne pas.",
     msgLienPartager: "Partager le lien",
     msgLienPartageTexte: "Répondez Oui ou Non ici, sans créer de compte : {lien}",
     msgLienPartageImpossible: "Partage impossible ici : copiez le lien.",
@@ -883,6 +884,8 @@ var MOTS = {
     caseLibre: "Libre",
     creneauFerme: "Fermé",
     caseLibreLue: "{poste}, {horaire} : libre. Toucher pour s'inscrire.",
+    // Événement passé : la case ne réagit plus, elle n'invite pas à toucher (corrections du 1er déc. 2026).
+    caseLibreLuePassee: "{poste}, {horaire} : libre",
     casePriseLue: "{poste}, {horaire} : {nom}",
     creneauFermeLu: "{poste}, {horaire} : fermé",
     // Un créneau dont les cases ne tiennent pas dans sa hauteur, à l'ordinateur (0 libre : « Complet », msgComplet).
@@ -907,11 +910,75 @@ var MOTS = {
     partageCopieImpossible: "Copie impossible ici : envoyez le lien sur WhatsApp, ou faites scanner le QR code.",
     voirCeQueVoientParents: "Voir ce que voient les parents",
 
+    // ---------- Demande 021 : s'inscrire comme volontaire ----------
+    //   : espace insécable, avant « ? » et « : », dans les guillemets et dans « 18 h ».
+    // La fenêtre d'inscription : {jour} s'écrit « samedi 13 juin », {horaire} « 10 h – 11 h ».
+    inscriptionQuestion: "{poste} · {jour}, {horaire}. Vous vous inscrivez ?",
+    jeMInscris: "Je m'inscris",
+    champNomVolontaire: "Votre nom",
+    champNomVolontaireAide: "Le tableau montre votre prénom et la première lettre de votre nom.",
+    champTelephoneVolontaire: "Téléphone",
+    champEmailVolontaire: "E-mail",
+    champContactVolontaireAide: "Seul le bureau le voit, pour vous joindre. Cet appareil s'en souviendra pour la prochaine fois.",
+    vousEtes: "Vous êtes {nom} ?",
+    ceNEstPasMoi: "Ce n'est pas moi",
+    appareilOublie: "Cet appareil a oublié {nom}.",
+    // Le rappel de la veille : la case, la ligne ({moyen} : rappelParSms ou rappelParEmail), le choix quand les deux contacts sont donnés.
+    rappelCase: "Me rappeler la veille",
+    rappelLigne: "Rappel {moyen} le {jour} à 18 h.",
+    rappelLigneSansMoyen: "Rappel le {jour} à 18 h.",
+    rappelParSms: "par SMS",
+    rappelParEmail: "par e-mail",
+    rappelChoixSms: "Par SMS",
+    rappelChoixEmail: "Par e-mail",
+    rappelChoixTitre: "Moyen du rappel",
+    // Le texte entier du rappel, lu au menu Démo seulement ; une inscription par lien y ajoute rappelTexteLien.
+    rappelTexte: "{groupe} · Rappel : demain, {poste}, {horaire} ({evenement}).",
+    rappelTexteLien: "Pour vous retirer : {lien}",
+    demoSorteRappel: "Rappel de la veille",
+    // Le message d'après-inscription (la bande fixe en bas de l'écran)
+    inscriptionNotee: "C'est noté.",
+    annulerMonInscription: "Annuler mon inscription",
+    garderMonLien: "Garder mon lien personnel",
+    placeLiberee: "Votre place est libérée.",
+    // Se retirer : la fenêtre, et la page du lien personnel
+    retraitQuestion: "{poste} · {jour}, {horaire}. Vous vous retirez ?",
+    jeMeRetire: "Je me retire",
+    mEnvoyerMonLien: "M'envoyer mon lien",
+    voirLeTableau: "Voir le tableau",
+    // La fiche d'un inscrit (bureau seul) et son retrait : {nom} est le nom complet dans la phrase de confirmation,
+    // le prénom et l'initiale dans le message.
+    retirerCetInscrit: "Retirer cet inscrit",
+    confirmerRetraitInscrit: "Retirer {nom} de ce créneau ? Cette personne ne sera pas prévenue.",
+    fenetreRetirerInscrit: "Retirer l'inscrit",
+    inscriptionRetiree: "L'inscription de {nom} est retirée. La place est libre.",
+    inscritSansContact: "Pas de contact dans sa fiche.",
+    // Les cases, lues par le lecteur d'écran
+    caseAMoiLue: "{poste}, {horaire} : vous, {nom}. Toucher pour vous retirer.",
+    caseAMoiLuePassee: "{poste}, {horaire} : vous, {nom}",
+    casePriseLueBureau: "{poste}, {horaire} : {nom}. Toucher pour voir son nom et son contact.",
+    // Le tableau ouvert par lien
+    tableauLienTexte: "Touchez une case « Libre » pour vous inscrire. Pas besoin de compte.",
+    lienTableauPasse: "Cet événement est passé. On ne s'inscrit plus.",
+    lienTableauInconnu: "Ce lien ne mène à aucun tableau des volontaires.",
+    // Les refus de la fenêtre d'inscription
+    erreurNomVolontaireVide: "Indiquez votre nom.",
+    erreurNomVolontaireSansLettre: "Écrivez votre nom avec des lettres.",
+    erreurNomVolontaireLong: "Ce nom est un peu long : 40 lettres au plus.",
+    erreurContactVolontaire: "Indiquez un numéro de téléphone (10 chiffres) ou une adresse e-mail.",
+    erreurTelephoneVolontaire: "Ce numéro doit avoir 10 chiffres.",
+    erreurEmailVolontaire: "Cette adresse e-mail n'est pas complète.",
+    refusDejaInscrit: "Vous avez déjà une place sur ce créneau. Chacun s'inscrit pour soi.",
+    refusPlacePrise: "Cette place vient d'être prise. Choisissez-en une autre.",
+
     // La page Charte (direction artistique, parcours 020 : « Ce qu'il faudra ajouter à la page Charte »), association seulement.
     charteVolontaires: {
       titre: "Tableau des volontaires",
-      regleCouleur: "Une couleur n'est jamais seule : une case libre a un trait foncé et un texte gras, une case prise est un aplat gris sans trait, un créneau fermé est rayé ; les résumés reprennent les deux premières formes.",
+      regleCouleur: "Une couleur n'est jamais seule : une case libre a un trait foncé et un texte gras, une case prise est un aplat gris sans trait, votre case porte en plus une barre foncée et un nom en gras, un créneau fermé est rayé ; les résumés reprennent les deux premières formes.",
       regleTailles: "Les cases font 44 px de haut partout, tableau de l'ordinateur compris, sans exception.",
+      // Précision de la règle « verbe et objet » (verdict de Yoann du 2026-12-01). \u00A0 : espace insécable.
+      regleFermer: "«\u00A0{fermer}\u00A0» reste tel quel\u00A0: c'est le mot attendu pour fermer une fenêtre.",
+      regleCasesFiltres: "Les résumés («\u00A0{resume}\u00A0», «\u00A0{complet}\u00A0») et les pastilles («\u00A0{tous}\u00A0», un poste) sont des cases et des filtres, pas des boutons d'action\u00A0: la règle «\u00A0verbe + objet\u00A0» ne s'y applique pas.",
       cases: "Les trois cases. Libre : {libre} sur le fond pâle. Prise : {prise} sur le gris. 44 px de haut.",
       tableau: "Le tableau de l'ordinateur : une colonne par poste, 2 px par minute. Un créneau d'1 h montre ses cases côte à côte ; un créneau de 30 min, son résumé ; un créneau fermé est rayé.",
       resumes: "Les deux résumés d'un créneau trop petit pour ses cases : il reste des places, ou c'est complet. Un clic ouvre ses cases dans une fenêtre.",
@@ -919,6 +986,19 @@ var MOTS = {
       pastilles: "Au téléphone : l'interrupteur « Places libres », éteint puis allumé, et les pastilles des postes.",
       compteur: "Le compteur, en tête de l'onglet : il compte des places, pas des personnes.",
       champs: "Deux champs sur une ligne, à partir de 640 px ; l'un sous l'autre en dessous.",
+      // Demande 021 : sa propre case (N20), l'horaire d'un résumé (journal du 2026-12-01), la section « Inscription d'un volontaire ».
+      caseMoi: "Une barre foncée en bas et le nom en gras : c'est votre case.",
+      regleHoraireResume: "Dans un résumé, l'horaire reste dans la couleur du texte (--texte), pas en gris.",
+      inscriptionTitre: "Inscription d'un volontaire",
+      inscriptionFenetre: "La fenêtre du parent : la phrase, quatre champs l'un sous l'autre, la case du rappel cochée avec sa ligne, puis les deux boutons.",
+      inscriptionVousEtes: "L'appareil qui se souvient : le prénom et l'initiale, jamais le nom complet ni le contact.",
+      inscriptionFiche: "La fiche d'un inscrit, pour le bureau seul : le nom complet, le poste et l'horaire, le contact, puis deux boutons secondaires.",
+      inscriptionBande: "La bande du message (N21) : fixe en bas de l'écran après une inscription, avec ses deux liens. Aucun bouton.",
+      exempleJour: "samedi 13 juin",
+      exempleVeille: "vendredi 12 juin",
+      exempleHoraire: "10 h – 11 h",
+      exempleNomComplet: "Karim Bouzid",
+      exempleTelephone: "06 00 00 01 07",
       postes: ["Buvette", "Caisse"],
       prises: ["Karim B.", "Léa D."],
       horaires: ["9 h – 10 h", "10 h – 10 h 30", "10 h 30 – 11 h"]
@@ -1008,7 +1088,10 @@ var MOTS = {
       ["Comment partager le bilan de la fête ?",
         "Dans l'événement passé, onglet « Bilan », touchez « Partager sur WhatsApp » ou « Enregistrer l'image »."],
       ["Un parent veut annuler, que faire ?",
-        "Rien : il a reçu un lien personnel pour annuler lui-même. La place se libère toute seule."],
+        "Rien : il se retire lui-même, en touchant sa case sur l'appareil qui a servi à s'inscrire, ou avec son lien personnel. La place se libère toute seule."],
+      // Demande 021 : la vue du bureau.
+      ["Comment joindre un volontaire ?",
+        "Dans l'événement, onglet « Volontaires », touchez sa case : son nom complet et son contact s'affichent. Seul le bureau les voit."],
       ["Comment ajouter une personne ou une équipe ?",
         "Ouvrez « Association », puis « Personnes » ou « Équipes ». Seul le bureau peut modifier ces listes ; l'équipe « Le bureau » se forme d'office."],
       ["Comment demander qui est partant ?",
