@@ -3310,20 +3310,27 @@
     };
     var rappel = '<label class="choix-option rappel-option"><input type="checkbox" checked disabled>' +
       '<span class="choix-texte"><span class="choix-titre">' + esc(M("rappelCase")) + '</span><span class="choix-detail">' + esc(ligne) + "</span></span></label>";
+    var option = function (cle, coche) {
+      return '<label class="choix-option"><input type="radio" name="exemple-moyen"' + (coche ? " checked" : "") + ' disabled><span class="choix-titre">' + esc(M(cle)) + "</span></label>";
+    };
+    var moyen = '<fieldset class="choix rappel-moyen" id="exemple-rappel-moyen"><legend class="visuellement-cache">' + esc(M("rappelChoixTitre")) + "</legend>" +
+      option("rappelChoixSms", true) + option("rappelChoixEmail", false) + "</fieldset>";
     var vousEtes = '<p class="vous-etes">' + esc(M("vousEtes", { nom: V.prises[0] })) + "</p>" +
       '<button type="button" class="lien-bouton lien-bouton--ligne" data-exemple>' + esc(M("ceNEstPasMoi")) + "</button>";
     return '<section class="section exemples-inscription" id="charte-inscription"><h2 class="section-titre">' + esc(V.inscriptionTitre) + "</h2>" +
       '<p class="discret">' + esc(V.inscriptionFenetre) + "</p>" +
+      '<p class="discret" id="regle-marges-inscription">' + esc(V.inscriptionMarges) + "</p>" +
+      '<p class="discret">' + esc(V.inscriptionChoixMoyen) + "</p>" +
       fenetre("exemple-fenetre-inscription", M("inscriptionQuestion", quoi),
-        '<p class="fenetre-phrase">' + esc(M("inscriptionQuestion", quoi)) + "</p>" +
+        '<p class="fenetre-phrase">' + horaireInsecable(M("inscriptionQuestion", reperHoraire(quoi)), quoi.horaire) + "</p>" +
         champ("exemple-vol-prenom", M("msgLienChampPrenom"), "disabled", "") +
         champ("exemple-vol-nom", M("champNomVolontaire"), "disabled", M("champNomVolontaireAide")) +
         champ("exemple-vol-telephone", M("champTelephoneVolontaire"), 'value="' + esc(V.exempleTelephone) + '" disabled', M("champContactVolontaireAide"), "tel") +
-        champ("exemple-vol-email", M("champEmailVolontaire"), "disabled", "", "email") + rappel +
+        champ("exemple-vol-email", M("champEmailVolontaire"), 'value="' + esc(V.exempleEmail) + '" disabled', "", "email") + rappel + moyen +
         '<div class="fenetre-boutons">' + bouton("principal", "jeMInscris") + bouton("secondaire", "fenetreAnnuler") + "</div>") +
       '<p class="discret">' + esc(V.inscriptionVousEtes) + "</p>" +
       fenetre("exemple-fenetre-souvient", M("inscriptionQuestion", quoi),
-        '<p class="fenetre-phrase">' + esc(M("inscriptionQuestion", quoi)) + "</p>" + vousEtes +
+        '<p class="fenetre-phrase">' + horaireInsecable(M("inscriptionQuestion", reperHoraire(quoi)), quoi.horaire) + "</p>" + vousEtes +
         '<div class="fenetre-boutons">' + bouton("principal", "jeMInscris") + bouton("secondaire", "fenetreAnnuler") + "</div>") +
       '<p class="discret">' + esc(V.inscriptionFiche) + "</p>" +
       fenetre("exemple-fiche-inscrit", V.exempleNomComplet,
@@ -3678,6 +3685,19 @@
   function fenetreVolontaire() { return document.getElementById("fenetre-volontaire"); }
   // Le jour du créneau et ses heures (« samedi 13 juin », « 10 h – 11 h »), et non l'horaire écrit (« La veille, 18 h – 20 h »).
   function quoiCreneau(e, c) { return { poste: nomDuPoste(e, c), jour: fmtLong.format(L.jourCreneau(e, c)), horaire: horaires(c.debut, c.fin) }; }
+  // Essai 2 de la demande 021 (direction artistique) : dans une phrase de mots.js, l'horaire ne se coupe pas au tiret. Il est mis
+  // dans un span.insecable ; s'il ne tient pas sur la ligne, il passe à la ligne en bloc. Tout reste du texte : la phrase et
+  // l'horaire sont échappés, seul le span est écrit ici. La phrase est d'abord lue avec un repère à la place de l'horaire
+  // (reperHoraire), puis le repère est remplacé (horaireInsecable).
+  var REPERE_HORAIRE = "\u0001";
+  function reperHoraire(valeurs) {
+    var v = {};
+    Object.keys(valeurs).forEach(function (k) { v[k] = k === "horaire" ? REPERE_HORAIRE : String(valeurs[k]).split(REPERE_HORAIRE).join(""); });
+    return v;
+  }
+  function horaireInsecable(phrase, horaire) {
+    return esc(phrase).split(REPERE_HORAIRE).join('<span class="insecable">' + esc(horaire) + "</span>");
+  }
   // « Rappel par SMS le vendredi 12 juin à 18 h. » ; sans moyen tant qu'aucun contact n'est bon.
   function ligneRappel(e, c, moyen) {
     var jour = fmtLong.format(L.ajouterJours(L.jourCreneau(e, c), -1));
@@ -3699,8 +3719,9 @@
   function htmlInscription(e, c, ctx, x) {
     var deja = c.inscrits.some(function (v) { return estAMoi(v, ctx); });
     if (deja) { return '<p class="fenetre-phrase" id="fenetre-volontaire-nom">' + esc(MA("refusDejaInscrit")) + "</p>" + boutonFermerSeul(); }
+    var q = quoiCreneau(e, c);
     var h = '<form class="form-inscription" novalidate>' +
-      '<p class="fenetre-phrase" id="fenetre-volontaire-nom">' + esc(MA("inscriptionQuestion", quoiCreneau(e, c))) + "</p>";
+      '<p class="fenetre-phrase" id="fenetre-volontaire-nom">' + horaireInsecable(MA("inscriptionQuestion", reperHoraire(q)), q.horaire) + "</p>";
     var champNom = champ("nom", MA("champNomVolontaire"), 'autocomplete="family-name" autocapitalize="words" maxlength="' + L.LIMITES_VOLONTAIRE.nom + '"', MA("champNomVolontaireAide"));
     if (ctx.lien && ctx.memoire) {
       h += htmlVousEtes(ctx.memoire);
@@ -3730,7 +3751,8 @@
   }
 
   function htmlRetrait(e, c, ctx) {
-    return '<p class="fenetre-phrase" id="fenetre-volontaire-nom">' + esc(MA("retraitQuestion", quoiCreneau(e, c))) + "</p>" +
+    var q = quoiCreneau(e, c);
+    return '<p class="fenetre-phrase" id="fenetre-volontaire-nom">' + horaireInsecable(MA("retraitQuestion", reperHoraire(q)), q.horaire) + "</p>" +
       (ctx.lien && ctx.memoire ? htmlVousEtes(ctx.memoire) : "") +
       '<div class="fenetre-boutons"><button type="button" class="bouton bouton--principal" id="je-me-retire" data-me-retirer>' + esc(MA("jeMeRetire")) + "</button>" +
       '<button type="button" class="bouton bouton--secondaire" data-fermer-volontaire>' + esc(MA("fenetreAnnuler")) + "</button></div>";
@@ -4010,19 +4032,20 @@
   }
 
   // « C'est annulé. » : après son propre retrait (creneau connu), ou quand le bureau a retiré l'inscription (seul le jeton est gardé).
-  function pageAnnulee(evenementId, creneau) {
+  // Essai 2 de la demande 021 : l'horaire, s'il est donné à part, ne se coupe pas (span.insecable) ; les mots ne changent pas.
+  function pageAnnulee(evenementId, creneau, horaire) {
     // Les textes de cette page sont ceux d'avant la 021, tels quels (parcours 021 : « la page actuelle « C'est annulé. » »).
     return {
       titre: "Inscription annulée", parent: true,
       html: '<section class="confirmation"><h1 tabindex="-1">C\'est annulé.</h1>' +
-        (creneau ? "<p>Votre place au créneau <strong>" + esc(creneau) + "</strong> est libérée. Merci de nous avoir prévenus.</p>" : "") +
+        (creneau ? "<p>Votre place au créneau <strong>" + esc(creneau) + (horaire ? ', <span class="insecable">' + esc(horaire) + "</span>" : "") + "</strong> est libérée. Merci de nous avoir prévenus.</p>" : "") +
         "<p class=\"discret\">Si vous l'aviez ajouté à votre agenda, pensez à l'en retirer.</p>" +
         '<a class="bouton bouton--secondaire" href="#volontaires/' + esc(evenementId) + '">Choisir un autre créneau</a></section>'
     };
   }
 
   function ecranAnnuler(jeton) {
-    if (annulationFaite && annulationFaite.jeton === jeton) { return pageAnnulee(annulationFaite.evenementId, annulationFaite.creneau); }
+    if (annulationFaite && annulationFaite.jeton === jeton) { return pageAnnulee(annulationFaite.evenementId, annulationFaite.creneau, annulationFaite.horaire); }
     var t = inscriptionPartout(jeton);
     // Un membre inscrit dans l'appli n'a pas de lien personnel : il se retire dans l'appli.
     if (!t || t.volontaire.personneId) {
@@ -4060,7 +4083,7 @@
   function annulerInscription(jeton) {
     var t = inscriptionPartout(jeton);
     if (!t || t.volontaire.personneId) { return; }
-    annulationFaite = { jeton: jeton, creneau: t.creneau.titre + ", " + t.creneau.horaire, evenementId: t.evenement.id };
+    annulationFaite = { jeton: jeton, creneau: t.creneau.titre, horaire: t.creneau.horaire, evenementId: t.evenement.id };
     L.annuler(t.groupe, jeton);
     sauver();
     // Sur l'appareil qui a servi à s'inscrire, ce lien personnel est oublié, pas le reste.

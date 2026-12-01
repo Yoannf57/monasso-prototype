@@ -991,6 +991,9 @@ var MOTS = {
       regleHoraireResume: "Dans un résumé, l'horaire reste dans la couleur du texte (--texte), pas en gris.",
       inscriptionTitre: "Inscription d'un volontaire",
       inscriptionFenetre: "La fenêtre du parent : la phrase, quatre champs l'un sous l'autre, la case du rappel cochée avec sa ligne, puis les deux boutons.",
+      // Essai 2 de la demande 021 (direction artistique) : les marges serrées de cette fenêtre seule, et le choix du moyen du rappel.
+      inscriptionMarges: "Dans cette fenêtre seule\u00A0: 8\u00A0px entre deux champs, aides en 16\u00A0px, 12\u00A0px sous la phrase\u00A0; au téléphone, elle monte jusqu'à 16\u00A0px du haut de l'écran. Nulle part ailleurs.",
+      inscriptionChoixMoyen: "Le choix du moyen, quand les deux contacts sont donnés\u00A0: «\u00A0Par SMS\u00A0» et «\u00A0Par e-mail\u00A0», deux options de 44\u00A0px côte à côte.",
       inscriptionVousEtes: "L'appareil qui se souvient : le prénom et l'initiale, jamais le nom complet ni le contact.",
       inscriptionFiche: "La fiche d'un inscrit, pour le bureau seul : le nom complet, le poste et l'horaire, le contact, puis deux boutons secondaires.",
       inscriptionBande: "La bande du message (N21) : fixe en bas de l'écran après une inscription, avec ses deux liens. Aucun bouton.",
@@ -999,6 +1002,7 @@ var MOTS = {
       exempleHoraire: "10 h – 11 h",
       exempleNomComplet: "Karim Bouzid",
       exempleTelephone: "06 00 00 01 07",
+      exempleEmail: "karim.essai@exemple.fr",
       postes: ["Buvette", "Caisse"],
       prises: ["Karim B.", "Léa D."],
       horaires: ["9 h – 10 h", "10 h – 10 h 30", "10 h 30 – 11 h"]

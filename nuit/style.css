@@ -981,7 +981,7 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
 .case {
   display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 44px; padding: 9px 8px;
   border: 2px solid transparent; border-radius: var(--rayon-petit); font-size: 1rem; line-height: 22px; text-align: center;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere; /* essai 2 de la 021 : un nom long sans espace passe à la ligne dans sa case (break-word ne joue pas dans une case en flex) */
 }
 .case--libre { background: var(--accent-pale); border-color: var(--accent); color: var(--accent); font-weight: 600; text-decoration: none; }
 .case--prise { background: var(--surface-douce); color: var(--texte); font-weight: 400; cursor: default; }
@@ -1083,7 +1083,8 @@ button.case--prise:hover { background: var(--trait); }
 .bande-message .lien-bouton--ligne { display: inline-flex; justify-content: flex-start; width: auto; min-height: 44px; margin: 0; padding: 0; color: var(--texte); }
 .bande-message--exemple { position: static; padding-left: 0; padding-right: 0; margin-bottom: 16px; }
 .exemples-inscription > .discret { margin: 14px 0 8px; }
-.exemples-inscription .fenetre--exemple { overflow: visible; }
+/* max-height : l'exemple se montre en entier (au téléphone, la vraie fenêtre est limitée à la hauteur de l'écran). */
+.exemples-inscription .fenetre--exemple { overflow: visible; max-height: none; }
 .avec-bande-message .vue { padding-bottom: calc(var(--barre-bas) + 40px + var(--bande-message, 0px) + env(safe-area-inset-bottom)); }
 .espace-parent.avec-bande-message .vue { padding-bottom: calc(56px + var(--bande-message, 0px)); }
 html:has(.avec-bande-message) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--bande-message, 0px) + 8px + env(safe-area-inset-bottom)); }
