@@ -5,7 +5,7 @@
   Trois listes :
   - commun : les mêmes mots pour toutes les sortes de groupe ;
   - simple : un groupe simple (organisateurs, membres). Ne jamais y écrire
-    les mots du bureau, des événements ni des coups de main ;
+    les mots du bureau, des événements ni des volontaires ;
   - association : une association (bureau, membres, visiteurs).
   Un mot cherché dans « simple » ou « association » est pris dans « commun » s'il n'y est pas.
   {nom}, {n}… sont remplacés au moment de l'affichage.
@@ -586,6 +586,9 @@ var MOTS = {
     fenetreSupprimerEquipe: "Supprimer l'équipe",
     fenetreOuvrirEssai: "Ouvrir l'essai",
     msgLienFenetreRetirer: "Retirer la réponse",
+    // Demande 020 : le bouton seul de la fenêtre des cases d'un créneau ; le partage du tableau des volontaires.
+    fenetreFermer: "Fermer",
+    envoyerSurWhatsapp: "Envoyer sur WhatsApp",
 
     // Demande 017 : ce que la page Charte ajoute (direction artistique, point 9). Les mêmes pour toutes les sortes de groupe.
     charteFinition: {
@@ -713,6 +716,23 @@ var MOTS = {
     accueilRienEnRetard: "rien en retard",
     accueilToutEstFait: "tout est fait",
 
+    // Mise à jour V5 (journal du 2026-11-29 : « volontaires » remplace « coups de main ») : textes écrits jusque-là dans js/app.js et js/logique.js.
+    // Le bloc « Prochain événement » de l'accueil : places prises sur places prévues (demande 020 : on compte des places, pas des personnes).
+    accueilVolontairesSurPlaces: ["{n} place prise sur {total}", "{n} places prises sur {total}"],
+    // Le nom de l'onglet de l'événement (aussi dans le titre de la page).
+    ongletVolontaires: "Volontaires",
+    // Le bilan : à l'écran et dans le texte partagé, après le nombre ; dans l'image, sur deux lignes à droite du nombre.
+    bilanParentsVolontaires: "parents volontaires",
+    bilanImageLignes: ["parents", "volontaires"],
+    // Les pages des parents : titre du tableau, sujet du message avec le lien personnel, page pour annuler, agenda.
+    tableauVolontairesTitre: "Volontaires — {nom}",
+    lienPersonnelSujet: "Je suis volontaire — {nom}",
+    inscriptionVousEtesVolontaire: "Vous êtes volontaire",
+    inscriptionJeSuisVolontaire: "Je suis volontaire",
+    agendaVolontaire: "Volontaire : {creneau} ({nom})",
+    // Le nom du fichier d'agenda que le parent télécharge ({id} : l'identifiant de l'événement).
+    agendaFichierVolontaire: "volontaire-{id}.ics",
+
     // Demande 017 : les boutons de la fenêtre de confirmation qui nomment une action ou un créneau (liste « association » seulement).
     fenetreSupprimerAction: "Supprimer l'action",
     fenetreSupprimerCreneau: "Supprimer le créneau",
@@ -795,9 +815,9 @@ var MOTS = {
     erreurDateEcheanceApres: "La date limite doit tomber le jour de l'événement ou avant.",
     actionIntrouvable: "Cette action n'existe plus.",
 
-    // Créneaux de coups de main
+    // Créneaux pour les volontaires
     ajouterUnCreneau: "Ajouter un créneau",
-    aucunCreneau: "Aucun créneau de coups de main pour cet événement.",
+    aucunCreneau: "Aucun créneau pour les volontaires de cet événement.",
     aucunCreneauAide: "Ajoutez un créneau : le lien à envoyer aux parents apparaîtra ici.",
     champIntituleCreneau: "Intitulé du créneau",
     champIntituleCreneauAide: "Par exemple : Tenir le stand.",
@@ -825,6 +845,84 @@ var MOTS = {
       "{n} personnes sont déjà inscrites : indiquez au moins {n}."
     ],
     creneauIntrouvable: "Ce créneau n'existe plus.",
+
+    // ---------- Demande 020 : postes et créneaux, le tableau des volontaires ----------
+    // Les mots du formulaire de créneau de la 006 (ci-dessus) ne servent plus à aucun écran : ils sont gardés pour la 020b.
+
+    // Créer un poste
+    creerUnPoste: "Créer un poste",
+    creerLePoste: "Créer le poste",
+    champNomPoste: "Nom du poste",
+    champNomPosteAide: "Par exemple : Buvette.",
+    champDureeCreneaux: "Durée de chaque créneau",
+    dureeMinutes: "{min} min",
+    dureeAutre: "Autre durée",
+    champDureeAutre: "Durée, en minutes",
+    champDureeAutreAide: "Par exemple 45, ou 150 pour 2 h 30.",
+    champPlacesPoste: "Places par créneau",
+    apercuCreneaux: ["Cela fait {n} créneau de {duree}, de {debut} à {fin}.", "Cela fait {n} créneaux de {duree}, de {debut} à {fin}."],
+    apercuDernierPlusCourt: "Le dernier, {horaire}, dure {duree}.",
+    posteCree: [
+      "Le poste « {nom} » est créé, avec {n} créneau. Créez le suivant, ou revenez à l'événement.",
+      "Le poste « {nom} » est créé, avec {n} créneaux. Créez le suivant, ou revenez à l'événement."
+    ],
+    erreurNomPosteVide: "Indiquez le nom du poste.",
+    erreurNomPosteDouble: "Un poste porte déjà ce nom dans cet événement.",
+    erreurDureeAutre: "Indiquez une durée de 15 à 480 minutes.",
+    erreurDureeTropLongue: "Un créneau durerait plus que la période : raccourcissez la durée, ou allongez la période.",
+    erreurTropDeCreneaux: "Cela ferait plus de 48 créneaux : allongez la durée, ou raccourcissez la période.",
+    erreurPlacesPoste: "Indiquez un nombre de places, de 1 à 30.",
+
+    // L'onglet Volontaires : le compteur (des places, pas des personnes), les pastilles du téléphone, les cases
+    compteurPlacesLibres: ["{n} place libre sur {total}", "{n} places libres sur {total}"],
+    compteurComplet: "Toutes les places sont prises.",
+    posteNPlacesLibres: ["{n} place libre", "{n} places libres"],
+    pastilleTous: "Tous",
+    pastillePlacesLibres: "Places libres",
+    pastillesTitre: "Choisir un poste",
+    caseLibre: "Libre",
+    creneauFerme: "Fermé",
+    caseLibreLue: "{poste}, {horaire} : libre. Toucher pour s'inscrire.",
+    casePriseLue: "{poste}, {horaire} : {nom}",
+    creneauFermeLu: "{poste}, {horaire} : fermé",
+    // Un créneau dont les cases ne tiennent pas dans sa hauteur, à l'ordinateur (0 libre : « Complet », msgComplet).
+    creneauResumeLibres: ["{n} libre sur {total}", "{n} libres sur {total}"],
+    creneauResumeLu: [
+      "{poste}, {horaire} : {n} place libre sur {total}. Toucher pour voir les places.",
+      "{poste}, {horaire} : {n} places libres sur {total}. Toucher pour voir les places."
+    ],
+    creneauResumeCompletLu: "{poste}, {horaire} : complet. Toucher pour voir les places.",
+    fenetreCasesTitre: "{poste}, {horaire}",
+    autresCreneaux: "Autres créneaux",
+    aucunPoste: "Aucun poste pour les volontaires de cet événement.",
+    aucunPosteAide: "Un poste, c'est un stand ou une mission : Buvette, Caisse, Stand crêpes.",
+    aucunPosteAideMembre: "Le bureau n'a pas encore préparé le tableau.",
+    placesLibresVidePoste: "Plus aucune place libre pour ce poste.",
+
+    // Partager le tableau (le lien n'est jamais écrit à l'écran)
+    partagerLeTableau: "Partager le tableau",
+    partageTitre: "Partager le tableau des volontaires",
+    partageTexte: "Les parents s'inscrivent avec ce lien, sans créer de compte.",
+    partageQrTexte: "Faites scanner ce QR code : il ouvre le tableau des volontaires.",
+    partageCopieImpossible: "Copie impossible ici : envoyez le lien sur WhatsApp, ou faites scanner le QR code.",
+    voirCeQueVoientParents: "Voir ce que voient les parents",
+
+    // La page Charte (direction artistique, parcours 020 : « Ce qu'il faudra ajouter à la page Charte »), association seulement.
+    charteVolontaires: {
+      titre: "Tableau des volontaires",
+      regleCouleur: "Une couleur n'est jamais seule : une case libre a un trait foncé et un texte gras, une case prise est un aplat gris sans trait, un créneau fermé est rayé ; les résumés reprennent les deux premières formes.",
+      regleTailles: "Les cases font 44 px de haut partout, tableau de l'ordinateur compris, sans exception.",
+      cases: "Les trois cases. Libre : {libre} sur le fond pâle. Prise : {prise} sur le gris. 44 px de haut.",
+      tableau: "Le tableau de l'ordinateur : une colonne par poste, 2 px par minute. Un créneau d'1 h montre ses cases côte à côte ; un créneau de 30 min, son résumé ; un créneau fermé est rayé.",
+      resumes: "Les deux résumés d'un créneau trop petit pour ses cases : il reste des places, ou c'est complet. Un clic ouvre ses cases dans une fenêtre.",
+      fenetre: "La fenêtre des cases : le titre, les cases, puis « Fermer », seul, sur toute la largeur.",
+      pastilles: "Au téléphone : l'interrupteur « Places libres », éteint puis allumé, et les pastilles des postes.",
+      compteur: "Le compteur, en tête de l'onglet : il compte des places, pas des personnes.",
+      champs: "Deux champs sur une ligne, à partir de 640 px ; l'un sous l'autre en dessous.",
+      postes: ["Buvette", "Caisse"],
+      prises: ["Karim B.", "Léa D."],
+      horaires: ["9 h – 10 h", "10 h – 10 h 30", "10 h 30 – 11 h"]
+    },
 
     // ---------- Demande 006b : modifier, supprimer et refaire un événement ----------
     // \u00A0 est une espace insécable : après « et avant », avant ? et :, pour qu'aucun de ces signes ne passe seul à la ligne.
@@ -867,7 +965,7 @@ var MOTS = {
 
     // Messages à envoyer : le nom de l'événement entre guillemets, jamais précédé de « le » ou « la »
     messageCoupsDeMain: "Bonjour, on cherche des parents pour « {nom} », {date}. Même une heure aide beaucoup, sans créer de compte : {lien}",
-    messageLienPersonnel: "Mon coup de main pour « {nom} » : {creneau}, {date}, {horaire}. Pour annuler : {lien}",
+    messageLienPersonnel: "Je suis volontaire pour « {nom} » : {creneau}, {date}, {horaire}. Pour annuler : {lien}",
 
     // ---------- Demande 007 : les mots des messages propres à une association ----------
     msgChampQuestionAide: "Par exemple : Qui peut tenir la buvette samedi ?",
@@ -900,13 +998,13 @@ var MOTS = {
 
     aideQuestions: [
       ["Comment créer un événement ?",
-        "Ouvrez « Événements » et touchez « Créer un événement ». Seuls le nom et la date sont obligatoires. Ajoutez ensuite ses actions, puis ses créneaux de coups de main. Seul le bureau peut le faire."],
+        "Ouvrez « Événements » et touchez « Créer un événement ». Seuls le nom et la date sont obligatoires. Ajoutez ensuite ses actions, puis ses postes pour les volontaires. Seul le bureau peut le faire."],
       ["Comment changer le statut d'une action ?",
         "Ouvrez l'événement, touchez l'échéance, puis l'étiquette de l'action : « À faire » passe à « En cours », puis à « Fait »."],
       ["Comment trouver des parents pour aider ?",
-        "Dans l'événement, ouvrez l'onglet « Coups de main » et touchez « Copier le lien ». Collez-le dans le groupe de la classe ou envoyez-le sur WhatsApp."],
+        "Dans l'événement, onglet « Volontaires », touchez « Partager le tableau », puis « Copier le lien ». Collez-le dans le groupe de la classe ou envoyez-le sur WhatsApp."],
       ["Que voient les parents ?",
-        "Seulement le tableau des créneaux, avec le prénom et l'initiale de ceux qui viennent. Ils n'ont pas besoin de compte et ne voient jamais les coordonnées."],
+        "Seulement le tableau des volontaires, avec le prénom et l'initiale de ceux qui viennent. Ils n'ont pas besoin de compte et ne voient jamais les coordonnées."],
       ["Comment partager le bilan de la fête ?",
         "Dans l'événement passé, onglet « Bilan », touchez « Partager sur WhatsApp » ou « Enregistrer l'image »."],
       ["Un parent veut annuler, que faire ?",
@@ -931,7 +1029,7 @@ var MOTS = {
     charteCouleurTexte: "Essayez une autre couleur principale : tout l'affichage suit, en restant lisible.",
     charteCouleurDetail: "Aplats, repères, illustrations. Remplaçable par celle de l'association.",
     charteExemplePrincipal: "Créer un événement",
-    charteRegleVocabulaire: "« Actions » côté bureau, « coups de main » côté parents."
+    charteRegleVocabulaire: "« Actions » côté bureau, « volontaires » côté parents."
   }
 };
 

@@ -39,6 +39,16 @@
     </div>
   </dialog>
 
+  <!-- Demande 020 : la fenêtre des cases d'un créneau trop petit pour elles, à l'ordinateur. Même aspect et même comportement que la
+       fenêtre de confirmation ; son titre la nomme. Textes remplis par js/app.js, depuis mots.js. -->
+  <dialog class="fenetre fenetre--cases" id="fenetre-cases" aria-labelledby="fenetre-cases-titre">
+    <p class="fenetre-phrase" id="fenetre-cases-titre"></p>
+    <div id="fenetre-cases-liste"></div>
+    <div class="fenetre-boutons">
+      <button type="button" class="bouton bouton--secondaire" id="fenetre-cases-fermer"></button>
+    </div>
+  </dialog>
+
   <noscript><p class="vue">Ce prototype a besoin de JavaScript pour fonctionner.</p></noscript>
 
   <script src="mots.js"></script>
