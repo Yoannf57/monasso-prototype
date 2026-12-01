@@ -19,6 +19,8 @@
 
   Créneaux : jour (0 = le jour J, -1 = la veille), debut et fin ("HH:MM") servent
   à l'ajout dans l'agenda ; horaire est le texte affiché.
+  Postes (demande 020) : ils ne sont pas écrits ici. À l'ouverture, chaque créneau rejoint le poste qui porte son nom
+  (titre), créé s'il n'existe pas (js/evenements.js, reprendrePostes). places: 0 fait un créneau fermé.
   Heures : dans « 9 h » ou « 9 h 30 », l'espace est celle qui ne se coupe pas (elle ressemble à une espace ordinaire),
   pour qu'une heure tienne d'un seul morceau en fin de ligne (décision du 2026-11-19, soir). En recopier une existante.
   Un événement passé a une date fixe (date: "AAAA-MM-JJ") et peut avoir un bilan.
@@ -140,7 +142,7 @@ var DONNEES = {
             { id: "vg-directrice", libelle: "Prévenir la directrice et le conseil d'école", referent: "Claire", echeance: "6 semaines avant", joursAvant: 42, statut: "fait" },
 
             { id: "vg-reservations", libelle: "Ouvrir les réservations exposants", referent: "Sophie", echeance: "4 semaines avant", joursAvant: 28, statut: "fait" },
-            { id: "vg-tableau", libelle: "Préparer le tableau des coups de main", referent: "Nadia", echeance: "4 semaines avant", joursAvant: 28, statut: "fait" },
+            { id: "vg-tableau", libelle: "Préparer le tableau des volontaires", referent: "Nadia", echeance: "4 semaines avant", joursAvant: 28, statut: "fait" },
             { id: "vg-affiches", libelle: "Imprimer les affiches", referent: "Julien", echeance: "4 semaines avant", joursAvant: 28, statut: "a-faire" },
             { id: "vg-assurance", libelle: "Vérifier l'assurance de l'association", referent: "Malik", echeance: "4 semaines avant", joursAvant: 28, statut: "a-faire" },
 
@@ -182,6 +184,8 @@ var DONNEES = {
               { prenom: "Fatou", initiale: "S", contact: "06 00 00 00 07", jeton: "33a741d058a66489ecc0cdbb" }
             ] },
             { id: "vg-buvette-midi", jour: 0, debut: "12:00", fin: "15:00", titre: "Buvette", horaire: "12 h – 15 h", places: 3, inscrits: [] },
+            // Demande 020 : un créneau fermé (0 place), seulement dans les données d'exemple jusqu'à la 020b : la buvette s'arrête pendant la tombola.
+            { id: "vg-buvette-fermee", jour: 0, debut: "15:00", fin: "17:00", titre: "Buvette", horaire: "15 h – 17 h", places: 0, inscrits: [] },
             { id: "vg-gateaux-matin", jour: 0, debut: "09:00", fin: "13:00", titre: "Stand gâteaux", horaire: "9 h – 13 h", places: 2, inscrits: [
               { prenom: "Léonie", initiale: "G", contact: "06 00 00 00 08", jeton: "4ea32513bd2a37227d607ffd" },
               { prenom: "Romain", initiale: "V", contact: "romain.demo@exemple.fr", jeton: "dfbf7af060446603dc5095b3" }

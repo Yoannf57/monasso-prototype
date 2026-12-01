@@ -967,6 +967,130 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
   .ecran-accueil .vue > #bloc-prochain, .ecran-accueil .vue > #bloc-rendez-vous { grid-column: 2; grid-row: 3 / -1; }
 }
 
+/* ---------- Demande 020 : postes et créneaux, le tableau des volontaires ----------
+   Le compteur ; N16, les cases (libre, prise, créneau fermé), les mêmes partout ; N18, l'interrupteur « Places libres » et les
+   pastilles des postes (au téléphone) ; N17, le tableau (à l'ordinateur, à partir de 1024 px) ; .champs-ligne (Créer un poste). */
+.compteur-volontaires { margin: 0 0 12px; font-size: 1.25rem; line-height: 1.3; font-weight: 600; color: var(--texte); }
+.boutons-volontaires { display: block; }
+.seulement-ordi { display: none; }
+.grille-volontaires { display: none; }
+
+/* N16 · Les cases : côte à côte, elles passent à la ligne ; 44 px de haut partout. La couleur n'est jamais seule :
+   libre = trait foncé tout autour et gras ; prise = aplat gris sans trait, texte maigre ; fermé = rayures et pointillé. */
+.cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 6px; margin-top: 8px; }
+.case {
+  display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 44px; padding: 9px 8px;
+  border: 2px solid transparent; border-radius: var(--rayon-petit); font-size: 1rem; line-height: 22px; text-align: center;
+  overflow-wrap: break-word;
+}
+.case--libre { background: var(--accent-pale); border-color: var(--accent); color: var(--accent); font-weight: 600; text-decoration: none; }
+a.case--libre { cursor: pointer; transition: background-color var(--duree-courte) var(--courbe); }
+a.case--libre:hover { background: var(--surface); }
+.case--prise { background: var(--surface-douce); color: var(--texte); font-weight: 400; cursor: default; }
+.creneau--ferme, .bloc-creneau--ferme { background: repeating-linear-gradient(135deg, var(--surface-douce) 0 6px, var(--fond) 6px 12px); }
+.creneau.creneau--ferme { border: 1px dashed var(--contour); }
+.creneau--ferme .etiquette { display: table; margin: 8px auto 0; background: var(--surface); }
+.creneaux .creneau-titre + .cases { margin-top: 8px; }
+
+/* N18 · « Places libres » : un interrupteur, seul sur sa ligne. Allumé : l'aspect de « En cours » et une coche devant le mot. */
+.liste-volontaires { margin-top: 20px; }
+.interrupteur {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 16px;
+  font: inherit; font-size: 1rem; font-weight: 600; border-radius: 999px; cursor: pointer;
+  border: 2px solid var(--texte); color: var(--texte); background: var(--surface);
+  transition: background-color var(--duree-courte) var(--courbe), border-color var(--duree-courte) var(--courbe), color var(--duree-courte) var(--courbe);
+}
+.interrupteur[aria-pressed="true"] { background: var(--accent-pale); border-color: var(--accent); color: var(--accent); }
+.interrupteur[aria-pressed="true"]::before {
+  content: ""; flex-shrink: 0; width: 12px; height: 6px; margin-bottom: 4px;
+  border-left: 3px solid currentColor; border-bottom: 3px solid currentColor; transform: rotate(-45deg);
+}
+/* Les pastilles des postes : l'aspect de .choix-couleur, sans le rond ; elles passent à la ligne, jamais de défilement de côté. */
+.choix-pastilles { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
+.choix-pastille {
+  display: inline-flex; align-items: center; min-height: 48px; max-width: 100%; padding: 6px 14px;
+  font: inherit; font-weight: 400; text-align: left; overflow-wrap: anywhere; color: var(--texte);
+  background: var(--surface); border: 1px solid var(--contour); border-radius: 999px; cursor: pointer;
+  transition: border-color var(--duree-courte) var(--courbe), box-shadow var(--duree-courte) var(--courbe);
+}
+.choix-pastille[aria-pressed="true"] { border-color: var(--texte); box-shadow: inset 0 0 0 1px var(--texte); font-weight: 600; }
+.section-poste .section-titre > span:first-child { overflow-wrap: anywhere; min-width: 0; }
+.section-poste .section-titre .discret { flex-shrink: 0; }
+.vide-places { margin-top: 16px; }
+
+/* .champs-ligne : deux champs côte à côte à partir de 640 px ; en dessous, l'un sous l'autre. */
+@media (min-width: 640px) {
+  .champs-ligne { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  /* « Durée de chaque créneau » : les quatre durées et « Autre durée » sur une ligne, comme la ligne des heures (N13). */
+  .choix--duree { grid-template-columns: repeat(4, 1fr) auto; gap: 6px; }
+  .choix--duree .choix-option { padding: 4px; }
+  .choix--duree .choix-option:last-of-type { padding: 4px 6px; }
+  .choix--duree .choix-option:has(input:checked)::after { right: -6px; }
+  .choix--duree .choix-option:has(input:checked)::before { right: -1px; }
+}
+
+/* La fenêtre des cases : la fenêtre de la 017 ; son seul bouton prend toute la largeur. */
+.fenetre--cases .cases { margin: 0 0 20px; }
+.fenetre--cases .fenetre-boutons .bouton { grid-column: 1 / -1; }
+
+/* N17 · Le tableau : une rangée = l'échelle des heures (48 px) puis des colonnes de 196 px au moins, à parts égales, 8 px d'écart ;
+   les postes suivants passent à une nouvelle rangée, 32 px plus bas. 2 px par minute : un créneau est aussi haut que sa durée. */
+.rangee { display: grid; grid-template-columns: 48px repeat(var(--colonnes), minmax(0, 1fr)); grid-template-rows: auto var(--hauteur); gap: 8px; }
+.rangee + .rangee { margin-top: 32px; }
+.tete-poste { align-self: end; margin: 0; font-size: 1.0625rem; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
+.heures, .colonne-poste { position: relative; height: var(--hauteur); background: repeating-linear-gradient(to bottom, var(--trait) 0 1px, transparent 1px 120px); }
+.heure { position: absolute; right: 4px; margin-top: 2px; font-size: 1rem; line-height: 1.2; white-space: nowrap; }
+.bloc-creneau {
+  position: absolute; left: 0; right: 0; overflow: hidden; padding: 6px;
+  background: var(--surface); border: 2px solid var(--fond); border-radius: var(--rayon-petit); box-shadow: inset 0 0 0 1px var(--trait);
+}
+.bloc-creneau > .creneau-horaire { margin: 0; font-size: 1rem; line-height: 22px; }
+.bloc-creneau .cases { gap: 4px; margin-top: 4px; }
+.bloc-creneau .case { padding-left: 4px; padding-right: 4px; }
+.bloc-creneau--ferme {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; box-shadow: none;
+  background: repeating-linear-gradient(135deg, var(--surface-douce) 0 6px, var(--fond) 6px 12px);
+}
+.bloc-creneau--ferme::before { content: ""; position: absolute; inset: 0; border: 1px dashed var(--contour); border-radius: inherit; pointer-events: none; }
+.bloc-creneau--ferme > .creneau-horaire { color: var(--texte); }
+.bloc-creneau--ferme .etiquette { background: var(--surface); }
+/* Le résumé d'un créneau trop petit pour ses cases : il prend tout le bloc, et reprend les deux formes des cases. */
+.resume-creneau { display: none; }
+.bloc-creneau--resume { padding: 0; box-shadow: none; }
+.bloc-creneau--resume > :not(.resume-creneau) { display: none; }
+.bloc-creneau--resume > .resume-creneau {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; width: 100%; height: 100%; padding: 4px 8px;
+  font: inherit; font-size: 1rem; line-height: 22px; font-weight: 600; text-align: left; cursor: pointer;
+  color: var(--accent); background: var(--accent-pale); border: 2px solid var(--accent); border-radius: var(--rayon-petit);
+  transition: background-color var(--duree-courte) var(--courbe);
+}
+.resume-creneau .creneau-horaire { display: block; color: var(--texte); font-weight: 400; }
+.bloc-creneau--resume > .resume-creneau:hover { background: var(--surface); }
+.bloc-creneau--resume > .resume-creneau--complet { color: var(--texte); background: var(--surface-douce); border-color: transparent; font-weight: 400; }
+.bloc-creneau--resume > .resume-creneau--complet:hover { background: var(--trait); }
+/* La page Charte montre le tableau à toutes les largeurs. */
+.tableau-exemple { display: none; margin: 8px 0 16px; }
+.resumes-exemple { margin: 8px 0 16px; }
+.resumes-exemple { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.resumes-exemple > .resume-creneau {
+  display: flex; flex-direction: column; align-items: flex-start; height: 56px; padding: 4px 8px; font: inherit; font-size: 1rem; line-height: 22px; font-weight: 600;
+  text-align: left; color: var(--accent); background: var(--accent-pale); border: 2px solid var(--accent); border-radius: var(--rayon-petit);
+}
+.resumes-exemple > .resume-creneau--complet { color: var(--texte); background: var(--surface-douce); border-color: transparent; font-weight: 400; }
+.cases--exemple { margin-bottom: 12px; }
+.interrupteur-exemple { margin-top: 8px; }
+
+@media screen and (min-width: 1024px) {
+  .tableau-exemple { display: block; }
+  .boutons-volontaires { display: grid; }
+  .boutons-volontaires .seulement-ordi { display: flex; }
+  .autres-creneaux.seulement-ordi { display: block; }
+  .liste-volontaires { display: none; }
+  .grille-volontaires { display: block; margin-top: 24px; }
+
+  .autres-creneaux { margin-top: 32px; }
+}
+
 /* ---------- Impression (demande 016) : la page de liste ou le détail affiché, sans menu, sans bandeau du testeur,
    sans boutons, en texte noir sur fond blanc. Les replis sont ouverts le temps de l'impression (js/app.js). ---------- */
 
@@ -975,7 +1099,8 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
   body { padding: 0 !important; font-size: 12pt; }
   *, *::before, *::after { color: #000 !important; background: transparent !important; box-shadow: none !important; text-shadow: none !important; }
   .demo, #onglets, .bande-action, .lien-aide, .retour, .bouton, .lien-bouton, .lien-suite, .choix-couleur, .bascule, .sous-onglets,
-  .rien-choisi, .illustration, .calendrier-mois, .qr, .barre, .jauge, .note-bas, .avertissement, .copie-ok { display: none !important; }
+  .rien-choisi, .illustration, .calendrier-mois, .qr, .barre, .jauge, .note-bas, .avertissement, .copie-ok,
+  .interrupteur, .choix-pastilles { display: none !important; }
   .vue, .espace-bureau .vue, .avec-bande .vue { display: block; max-width: none; margin: 0; padding: 0; }
   /* Sur une page de liste, la liste s'imprime, où qu'elle soit ; à côté d'un détail ouvert, seul le détail s'imprime. */
   .liste { display: none; position: static; width: auto; padding: 0; border: 0; overflow: visible; }

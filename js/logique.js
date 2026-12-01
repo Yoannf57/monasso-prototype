@@ -8,6 +8,11 @@
   var JOUR = 24 * 60 * 60 * 1000;
   var STATUTS = ["a-faire", "en-cours", "fait"];
   var LIBELLES_STATUT = { "a-faire": "À faire", "en-cours": "En cours", "fait": "Fait" };
+  // Mise à jour V5 : les mots de l'agenda et du bilan viennent de mots.js (liste « association »).
+  var MOTS = typeof module !== "undefined" ? require("../mots.js") : racine.MOTS;
+  function motAsso(cle, valeurs) {
+    return MOTS.association[cle].replace(/\{(\w+)\}/g, function (tout, k) { return valeurs && Object.prototype.hasOwnProperty.call(valeurs, k) ? valeurs[k] : tout; });
+  }
 
   // ---------- Dates ----------
 
@@ -416,6 +421,12 @@
     return evenement.creneaux.reduce(function (n, c) { return n + c.places; }, 0);
   }
 
+  // Demande 020 : le compteur de l'onglet Volontaires compte des places, pas des personnes. C'est la somme, sur les créneaux
+  // ouverts, de « places moins inscrits » ; un créneau fermé (0 place) compte pour 0.
+  function compterPlacesLibres(evenement) {
+    return evenement.creneaux.reduce(function (n, c) { return n + placesRestantes(c); }, 0);
+  }
+
   // ---------- Envoi du lien et agenda (espace parent) ----------
 
   function lienEnvoi(contact, sujet, corps) {
@@ -463,7 +474,7 @@
       "DTSTAMP:" + stamp,
       "DTSTART:" + horodatageLocal(jour, creneau.debut),
       "DTEND:" + horodatageLocal(jour, creneau.fin),
-      "SUMMARY:" + echapperIcs("Coup de main : " + creneau.titre + " (" + evenement.titre + ")"),
+      "SUMMARY:" + echapperIcs(motAsso("agendaVolontaire", { creneau: creneau.titre, nom: evenement.titre })),
       "LOCATION:" + echapperIcs([evenement.lieu, association.ecole].filter(Boolean).join(", ")),
       "DESCRIPTION:" + echapperIcs(association.nom + ". Un empêchement ? Annulez avec votre lien : " + lienAnnulation),
       "BEGIN:VALARM",
@@ -481,7 +492,7 @@
   function texteBilan(association, evenement) {
     var b = evenement.bilan;
     return "Merci à tous pour la " + evenement.titre.toLowerCase() + " : " +
-      b.benevoles + " parents ont donné un coup de main, " +
+      b.benevoles + " " + motAsso("bilanParentsVolontaires") + ", " +
       b.heures + " heures en tout, " +
       formaterEuros(b.recetteBuvette) + " à la buvette et " +
       b.exposants + " " + b.exposantsLibelle + ". " +
@@ -539,6 +550,7 @@
     creneauxEnManque: creneauxEnManque,
     compterInscrits: compterInscrits,
     compterPlaces: compterPlaces,
+    compterPlacesLibres: compterPlacesLibres,
     lienEnvoi: lienEnvoi,
     echapperIcs: echapperIcs,
     plierLigneIcs: plierLigneIcs,

@@ -278,8 +278,9 @@
       texteOuRien(a.echeance) && estNombre(a.joursAvant) && dateOuRien(a.dateLimite) && STATUTS_ACTION.indexOf(a.statut) >= 0;
   }
 
+  // posteId : le poste du créneau (demande 020) ; absent d'un essai enregistré avant, il est repris au chargement.
   function creneauValide(c) {
-    return estId(c.id) && estTexte(c.titre) && estTexte(c.horaire) &&
+    return estId(c.id) && idOuRien(c.posteId) && estTexte(c.titre) && estTexte(c.horaire) &&
       estTexte(c.debut) && HEURE_VALIDE.test(c.debut) && estTexte(c.fin) && HEURE_VALIDE.test(c.fin) &&
       nombreOuRien(c.jour) &&
       estNombre(c.places) && c.places >= 0 && Math.floor(c.places) === c.places &&
@@ -300,6 +301,8 @@
     // ideeId : l'idée d'où vient l'événement (demande 009).
     return estId(e.id) && estTexte(e.titre) && estTexte(e.lieu) && quand && heureOuRien(e.debut) && heureOuRien(e.fin) && idOuRien(e.ideeId) &&
       liste(e.actions, actionValide) && liste(e.creneaux, creneauValide) &&
+      // postes (demande 020) : un identifiant et un nom chacun ; absents d'un essai enregistré avant, ils sont repris au chargement.
+      (e.postes === undefined || e.postes === null || liste(e.postes, function (p) { return estId(p.id) && estTexte(p.nom); })) &&
       (e.bilan === undefined || e.bilan === null || bilanValide(e.bilan));
   }
 
