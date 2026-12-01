@@ -345,46 +345,101 @@
   function ecranAccueil() {
     if (!estAsso()) { return ecranAccueilGroupe(); }
     var p = moi();
-    var html = entete(G().nom, M("bonjour", { prenom: p.prenom }), esc(dateLongue(L.aujourdhui()))) + bandeauMessage() + blocARepondre();
-
     var prochain = L.evenementsAVenir(G())[0];
-    if (prochain) {
-      var retards = prochain.actions.filter(function (a) { return L.estEnRetard(a, prochain); }).length;
-      var infos = [];
-      // Demande 008 : la ligne « N actions en retard » de ce bloc n'est montrée qu'au bureau.
-      if (retards && gere()) { infos.push('<span class="texte-alerte">' + pluriel(retards, "action en retard", "actions en retard") + "</span>"); }
-      if (prochain.creneaux.length) { infos.push(esc(Mn("accueilVolontairesSurPlaces", L.compterInscrits(prochain), { total: L.compterPlaces(prochain) }))); }
+    // Demande 021b : l'appel à volontaires vient en tête. Quand il porte sur le prochain événement, il en tient lieu :
+    // le bloc « Prochain événement » n'est pas affiché, et le nom de l'événement s'écrit une fois.
+    var appels = L.appelsAVolontaires(G());
+    var fusion = !!appels.length && appels[0] === prochain;
+    var html = entete(G().nom, M("bonjour", { prenom: p.prenom }), esc(dateLongue(L.aujourdhui()))) + bandeauMessage() +
+      (appels.length ? blocAppel(appels, fusion) : "") + blocARepondre();
+
+    if (prochain && !fusion) {
+      var retards = actionsEnRetard(prochain);
+      // « Prochain événement » ne dit plus rien des volontaires (journal du 2026-11-30 : une seule place pour les places à prendre).
       html += '<a class="carte" id="bloc-prochain" href="#evenement/' + esc(prochain.id) + '">' +
-        '<span class="carte-etiquette">Prochain événement ' + etiquettePreparation(prochain) + "</span>" +
+        '<span class="carte-etiquette">' + esc(M("accueilProchainEvenement")) + " " + etiquettePreparation(prochain) + "</span>" +
         '<span class="carte-ligne">' + pastilleDate(L.dateEvenement(prochain)) +
         '<span><span class="carte-titre">' + esc(prochain.titre) + "</span>" +
-        '<span class="carte-quand">' + esc([quandEvenement(prochain), prochain.lieu].filter(Boolean).join(" · ")) + "</span></span></span>" +
-        (infos.length ? '<span class="carte-infos">' + infos.join(" · ") + "</span>" : "") + "</a>";
+        '<span class="carte-quand">' + esc(quandLieu(prochain)) + "</span></span></span>" +
+        (retards ? '<span class="carte-infos">' + retards + "</span>" : "") + "</a>";
     }
 
-    var m = L.actionsAFaire(G(), p);
-    var premiere = m.enRetard[0] || m.cetteSemaine[0] || m.plusTard[0];
-    var blocActions = '<a class="carte" id="bloc-actions" href="#mes-actions">' +
-      '<span class="carte-etiquette">' + esc(M("accueilMesActions")) + "</span>" +
-      '<span class="bloc-chiffre"><span class="grand-nombre">' + m.total + "</span><span>" +
-      // Demande 017 (journal du 2026-11-26) : les quatre textes de ce bloc viennent de mots.js, sans changer de mots.
-      (m.total ? (m.enRetard.length ? '<span class="texte-alerte">' + esc(M("accueilDontEnRetard", { n: m.enRetard.length })) + "</span>" : esc(M("accueilRienEnRetard"))) : esc(M("accueilToutEstFait"))) +
-      "</span></span>" +
-      (premiere ? '<span class="carte-infos">' + esc(premiere.action.libelle) + "</span>" : "") + "</a>";
-    // Demande 007c : pour le bureau, la ligne des créneaux est un lien à elle, vers la liste des créneaux en manque ;
-    // le reste du bloc ouvre toujours « Mes actions ». Sans la ligne, le bloc reste une carte.
-    var nbManque = rappels().length;
-    // Demande 008 (décisions du 2026-11-19) : pas de bloc pour qui n'a aucune action, faite ou à faire, quel que soit son rôle.
-    // Seule exception, pour tenir aussi « la ligne des créneaux reste dans Mes actions à faire » : une personne du bureau sans action
-    // garde le bloc tant qu'il reste des créneaux en manque ; il porte alors cette ligne (nbManque vaut toujours 0 hors du bureau).
-    if (L.aDesActions(G(), p) || nbManque) {
-      html += nbManque
-        ? '<div class="bloc-liens">' + blocActions +
-          '<a class="lien-suite" id="ligne-rappels" href="#creneaux-manquants">' + esc(Mn("accueilRappelsCreneaux", nbManque)) + "</a></div>"
-        : blocActions;
+    // Demande 008 (décisions du 2026-11-19), fermée par la demande 021b : pas de bloc pour qui n'a aucune action, faite ou à faire,
+    // quel que soit son rôle. La ligne des créneaux vit dans le bloc d'appel : « Mes actions à faire » est une carte seule.
+    if (L.aDesActions(G(), p)) {
+      var m = L.actionsAFaire(G(), p);
+      var premiere = m.enRetard[0] || m.cetteSemaine[0] || m.plusTard[0];
+      html += '<a class="carte" id="bloc-actions" href="#mes-actions">' +
+        '<span class="carte-etiquette">' + esc(M("accueilMesActions")) + "</span>" +
+        '<span class="bloc-chiffre"><span class="grand-nombre">' + m.total + "</span><span>" +
+        // Demande 017 (journal du 2026-11-26) : les quatre textes de ce bloc viennent de mots.js, sans changer de mots.
+        (m.total ? (m.enRetard.length ? '<span class="texte-alerte">' + esc(M("accueilDontEnRetard", { n: m.enRetard.length })) + "</span>" : esc(M("accueilRienEnRetard"))) : esc(M("accueilToutEstFait"))) +
+        "</span></span>" +
+        (premiere ? '<span class="carte-infos">' + esc(premiere.action.libelle) + "</span>" : "") + "</a>";
     }
 
     return { titre: M("ongletAccueil"), onglet: "accueil", html: html, accueil: true };
+  }
+
+  function quandLieu(e) { return [quandEvenement(e), e.lieu].filter(Boolean).join(" · "); }
+
+  // La ligne « N actions en retard » d'un événement, déjà écrite ; elle n'est montrée qu'au bureau (demande 008). Vide sinon.
+  function actionsEnRetard(e) {
+    var n = gere() ? e.actions.filter(function (a) { return L.estEnRetard(a, e); }).length : 0;
+    return n ? '<span class="texte-alerte">' + esc(Mn("accueilActionsEnRetard", n)) + "</span>" : "";
+  }
+
+  // Demande 021b, N19 : le bloc « Appel à volontaires », pour les trois accès. De haut en bas : le titre ; l'événement (toute la ligne
+  // ouvre sa fiche) ; pour le bureau, dans le bloc fusionné, les actions en retard ; les places libres, la phrase même de l'onglet ;
+  // « Je m'inscris », qui ouvre le tableau ; pour le bureau, la ligne des créneaux en manque ; les autres appels.
+  // x : ce qui est montré. La page Charte donne un exemple inerte (x.exemple) ; l'accueil, l'événement lui-même.
+  function htmlBlocAppel(x) {
+    var lien = function (id, href, texte) {
+      return '<a class="lien-suite"' + (x.exemple ? "" : ' id="' + id + '"') + ' href="' + href + '">' + esc(texte) + "</a>";
+    };
+    return '<section class="bloc-reponse bloc-appel"' + (x.exemple ? "" : ' id="bloc-appel" aria-labelledby="titre-appel"') + ">" +
+      '<h2 class="carte-etiquette"' + (x.exemple ? "" : ' id="titre-appel"') + ">" + esc(M("appelTitre")) + "</h2>" +
+      '<a class="carte-ligne"' + (x.exemple ? "" : ' id="appel-evenement"') + ' href="' + x.fiche + '">' + pastilleDate(x.date) +
+      '<span><span class="carte-titre">' + esc(x.titre) + "</span>" +
+      '<span class="carte-quand">' + esc(x.quand) + "</span></span></a>" +
+      (x.retards ? '<p class="carte-infos">' + x.retards + "</p>" : "") +
+      '<p class="compteur-volontaires"' + (x.exemple ? "" : ' id="appel-places"') + ">" + esc(Mn("compteurPlacesLibres", x.libres, { total: x.places })) + "</p>" +
+      '<a class="bouton bouton--' + (x.secondaire ? "secondaire" : "principal") + '"' + (x.exemple ? " data-exemple" : ' id="appel-inscrire"') +
+      ' href="' + x.tableau + '" aria-label="' + esc(M("appelJeMInscrisLu", { evenement: x.titre })) + '">' + esc(M("jeMInscris")) + "</a>" +
+      (x.manque ? lien("ligne-rappels", x.exemple ? "#charte" : "#creneaux-manquants", Mn("accueilRappelsCreneaux", x.manque)) : "") +
+      (x.autres ? lien("autres-appels", x.exemple ? "#charte" : "#appels", Mn("appelAutres", x.autres)) : "") + "</section>";
+  }
+
+  function blocAppel(appels, fusion) {
+    var e = appels[0];
+    // Décision du 2026-11-18, gardée (journal du 2026-12-01) : un seul bouton principal par écran, sauf la paire. « Je m'inscris »
+    // est le bouton principal de l'accueil, sauf quand « À répondre » en porte déjà un : « Oui » / « Non », ou « Vu ».
+    var attend = Msg.listes(G(), moi()).aRepondre[0];
+    return htmlBlocAppel({
+      titre: e.titre, date: L.dateEvenement(e), quand: quandLieu(e), fiche: "#evenement/" + esc(e.id), tableau: "#evenement/" + esc(e.id) + "/volontaires",
+      retards: fusion ? actionsEnRetard(e) : "", libres: L.compterPlacesLibres(e), places: L.compterPlaces(e),
+      secondaire: !!attend && Msg.sorte(attend) !== "idee", manque: rappels().length, autres: appels.length - 1
+    });
+  }
+
+  // Demande 021b, écran « Appels à volontaires » (ouvert par « + 1 autre appel ») : une ligne par événement à venir qui a des places
+  // libres, le plus proche d'abord, le premier compris. Un toucher ouvre le tableau de l'événement. Aucun bouton.
+  function ecranAppels() {
+    var appels = L.appelsAVolontaires(G());
+    var html = retour("#accueil", M("ongletAccueil")) + entete(null, M("appelsTitre"));
+    if (appels.length) {
+      html += '<div id="appels">' + appels.map(function (e) {
+        return '<a class="carte" href="#evenement/' + esc(e.id) + '/volontaires">' +
+          '<span class="carte-ligne">' + pastilleDate(L.dateEvenement(e)) +
+          '<span><span class="carte-titre">' + esc(e.titre) + "</span>" +
+          '<span class="carte-quand">' + esc(quandEvenement(e)) + "</span>" +
+          '<span class="carte-infos">' + esc(Mn("compteurPlacesLibres", L.compterPlacesLibres(e), { total: L.compterPlaces(e) })) + "</span>" +
+          "</span></span></a>";
+      }).join("") + "</div>";
+    } else {
+      html += etatVide("calme", M("appelsVide"), "", '<a class="lien-suite" href="#accueil">' + esc(M("revenirAccueil")) + "</a>");
+    }
+    return { titre: M("appelsTitre"), onglet: "accueil", html: html };
   }
 
   // Accueil d'un groupe simple (demande 008, décision du 2026-11-19) : deux blocs, « À répondre » et « Prochains rendez-vous ».
@@ -3090,7 +3145,7 @@
       etatVide("calme", "État vide", "Une petite illustration et une phrase qui dit quoi faire.") +
       exemplesFormulaire() +
       exemplesMessages() +
-      "</section>" + exemplesFinition() + exemplesLien() + (estAsso() ? exemplesVolontaires() + exemplesInscription() : "");
+      "</section>" + exemplesFinition() + exemplesLien() + (estAsso() ? exemplesAppel() + exemplesVolontaires() + exemplesInscription() : "");
     return { titre: "Charte graphique", onglet: "groupe", html: html };
   }
 
@@ -3199,10 +3254,6 @@
       '<span class="carte-quand">' + esc(M("msgDe", { prenom: C.de }) + " · " + C.rendezVous) + "</span>" +
       paireReponse("", "", true) +
       '<a class="lien-suite" href="#charte">' + esc(Mn("msgAccueilAutres", C.autres)) + "</a></div>" +
-      // Le bloc à deux liens de l'accueil (N12, demande 007c ; décision du 2026-11-19, soir) : deux zones, aucun bouton.
-      '<p class="discret">' + esc(M("charteBlocLiens").titre) + "</p>" +
-      '<div class="bloc-liens" id="charte-bloc-liens"><a class="carte" href="#charte"><span class="carte-titre">' + esc(M("charteBlocLiens").haut) + "</span></a>" +
-      '<a class="lien-suite" href="#charte">' + esc(M("charteBlocLiens").bas) + "</a></div>" +
       '<ul class="legende">' + legendeRendezVous() + "</ul>" +
       '<fieldset class="choix quand" id="exemple-choix-jour"><legend>' + esc(M("msgQuand")) + "</legend>" +
       choixCases("exemple-jour", M("msgChampJour"), exemplesJours, "0", "choix--cases", true) +
@@ -3247,6 +3298,23 @@
   // Les composants de la demande 008, montrés une fois chacun, tous inertes : un commentaire avec son lien de suppression (N8),
   // la zone de saisie sur plusieurs lignes et son compteur (N7), la pastille du menu, « 2 » et « 9+ » (N9),
   // les lignes d'un bloc avec son lien de fin (N10).
+  // Demande 021b : la section « Bloc d'appel » de la page Charte (association seulement), inerte : le bloc N19 deux fois,
+  // « Je m'inscris » principal puis secondaire, avec les actions en retard, la ligne du bureau et les autres appels.
+  function exemplesAppel() {
+    var C = M("charteAppel");
+    var bloc = function (secondaire) {
+      return htmlBlocAppel({
+        exemple: true, titre: C.evenement, date: new Date(2026, 5, 13), quand: C.quand, fiche: "#charte", tableau: "#charte",
+        retards: '<span class="texte-alerte">' + esc(Mn("accueilActionsEnRetard", C.retards)) + "</span>",
+        libres: C.libres, places: C.places, secondaire: secondaire, manque: C.creneaux, autres: C.autres
+      });
+    };
+    return '<section class="section exemples-appel" id="charte-appel"><h2 class="section-titre">' + esc(C.titre) + "</h2>" +
+      '<p class="discret" id="regle-bloc-appel">' + esc(C.regle) + "</p>" +
+      '<p class="discret">' + esc(C.principal) + "</p>" + bloc(false) +
+      '<p class="discret">' + esc(C.secondaire) + "</p>" + bloc(true) + "</section>";
+  }
+
   // Demande 020 : la section « Tableau des volontaires » de la page Charte (association seulement), inerte.
   function exemplesVolontaires() {
     var V = M("charteVolontaires"), h = V.horaires;
@@ -4604,7 +4672,7 @@
   }
 
   // Écrans propres aux associations : un groupe simple n'en a pas.
-  var ECRANS_ASSOCIATION = ["mes-actions", "rappels", "creneaux-manquants", "evenements", "evenement"];
+  var ECRANS_ASSOCIATION = ["mes-actions", "rappels", "creneaux-manquants", "appels", "evenements", "evenement"];
 
   function rendre(options) {
     var remplacee = adresseRemplacee();
@@ -4624,6 +4692,8 @@
       case "rappels": location.replace("#creneaux-manquants"); return;
       // Demande 007c : la liste des créneaux en manque, pour le bureau seul ; pour les autres, la page n'existe pas.
       case "creneaux-manquants": r = gere() && !morceaux[1] ? ecranCreneauxManquants() : introuvable(); break;
+      // Demande 021b : la liste des appels à volontaires, pour les trois accès de l'association.
+      case "appels": r = morceaux[1] ? introuvable() : ecranAppels(); break;
       case "messages":
         // Demande 009 : « Écrire un message » (le choix), puis l'un des trois formulaires.
         if (morceaux[1] === "nouveau") {
@@ -4707,6 +4777,7 @@
     poserPastille();
     // Demande 020 : le tableau des volontaires se dessine à la largeur de sa colonne ; l'aperçu de « Créer un poste » suit les champs.
     ajusterTableau();
+    mesurerAppel();
     var formPoste = document.querySelector("#vue .form-poste");
     if (formPoste) { apercuPoste(formPoste); }
     document.title = r.titre + " — " + (parent ? "" : G().nom + " — ") + "prototype";
@@ -4728,6 +4799,19 @@
       else if (h1 && options && options.focus) { h1.focus({ preventScroll: true }); }
     }
     aReprendre = null;
+  }
+
+  // Demande 021b : à l'ordinateur, quand l'appel porte sur un autre événement que le prochain, « Prochain événement » vient 12 px
+  // sous le bloc d'appel, dans la colonne de droite. La feuille de style le place ; ici, on lui donne la hauteur du bloc d'appel
+  // (--haut-appel), tenue à jour quand le bloc change de taille. Au téléphone, la feuille de style ne s'en sert pas.
+  var observateurAppel = null;
+  function mesurerAppel() {
+    if (observateurAppel) { observateurAppel.disconnect(); observateurAppel = null; }
+    var vue = document.getElementById("vue"), appel = document.getElementById("bloc-appel");
+    if (!appel || !document.getElementById("bloc-prochain")) { vue.style.removeProperty("--haut-appel"); return; }
+    var poser = function () { vue.style.setProperty("--haut-appel", appel.getBoundingClientRect().height + "px"); };
+    poser();
+    if (window.ResizeObserver) { observateurAppel = new ResizeObserver(poser); observateurAppel.observe(appel); }
   }
 
   // ---------- Demande 016 : l'ordinateur ----------

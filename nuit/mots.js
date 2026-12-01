@@ -383,14 +383,6 @@ var MOTS = {
       autres: 2
     },
 
-    // Page Charte : l'exemple du bloc à deux liens de l'accueil (décision du 2026-11-19, soir).
-    // Mots communs : la page s'ouvre aussi dans un groupe simple.
-    charteBlocLiens: {
-      titre: "Bloc à deux liens",
-      haut: "Le bloc ouvre un écran",
-      bas: "Ouvrir un autre écran"
-    },
-
     // ---------- Demande 010 : répondre par lien, sans compte ----------
 
     // Sur le message, pour ceux qui gèrent la question
@@ -717,9 +709,35 @@ var MOTS = {
     accueilRienEnRetard: "rien en retard",
     accueilToutEstFait: "tout est fait",
 
+    // Demande 021b : le bloc « Prochain événement » de l'accueil, textes écrits jusque-là dans js/app.js, sans changer de mots.
+    // Il ne dit plus rien des volontaires (journal du 2026-11-30 : une seule place pour les places à prendre, le bloc d'appel).
+    accueilProchainEvenement: "Prochain événement",
+    accueilActionsEnRetard: ["{n} action en retard", "{n} actions en retard"],
+
+    // ---------- Demande 021b : l'appel à volontaires à l'accueil ----------
+    // Le bouton du bloc reprend « jeMInscris » (demande 021). \u00A0 : espace insécable avant les deux-points.
+    appelTitre: "Appel à volontaires",
+    appelJeMInscrisLu: "Je m'inscris comme volontaire\u00A0: {evenement}",
+    appelAutres: ["+ {n} autre appel", "+ {n} autres appels"],
+    // L'écran « Appels à volontaires », ouvert par « + 1 autre appel »
+    appelsTitre: "Appels à volontaires",
+    appelsVide: "Aucun appel à volontaires en ce moment.",
+    // La page Charte : le bloc d'appel (N19), association seulement.
+    charteAppel: {
+      titre: "Bloc d'appel",
+      regle: "Un trait foncé tout autour\u00A0: il reste des places.",
+      principal: "«\u00A0Je m'inscris\u00A0» est le bouton principal de l'accueil.",
+      secondaire: "Quand «\u00A0À répondre\u00A0» montre «\u00A0Oui\u00A0» et «\u00A0Non\u00A0», ou «\u00A0Vu\u00A0»\u00A0: le même bouton, secondaire, à la même place et à la même taille.",
+      evenement: "Vide-grenier de l'école",
+      quand: "samedi 13 juin · Salle polyvalente",
+      retards: 3,
+      libres: 19,
+      places: 36,
+      creneaux: 5,
+      autres: 1
+    },
+
     // Mise à jour V5 (journal du 2026-11-29 : « volontaires » remplace « coups de main ») : textes écrits jusque-là dans js/app.js et js/logique.js.
-    // Le bloc « Prochain événement » de l'accueil : places prises sur places prévues (demande 020 : on compte des places, pas des personnes).
-    accueilVolontairesSurPlaces: ["{n} place prise sur {total}", "{n} places prises sur {total}"],
     // Le nom de l'onglet de l'événement (aussi dans le titre de la page).
     ongletVolontaires: "Volontaires",
     // Le bilan : à l'écran et dans le texte partagé, après le nombre ; dans l'image, sur deux lignes à droite du nombre.

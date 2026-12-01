@@ -582,6 +582,12 @@
     return evenement.creneaux.reduce(function (n, c) { return n + placesRestantes(c); }, 0);
   }
 
+  // Demande 021b : les appels à volontaires, c'est-à-dire les événements à venir qui ont au moins une place libre, le plus proche
+  // d'abord. « À venir » et « place libre » se comptent comme dans l'onglet Volontaires : un créneau fermé compte 0.
+  function appelsAVolontaires(etat, reference) {
+    return evenementsAVenir(etat, reference).filter(function (e) { return compterPlacesLibres(e) > 0; });
+  }
+
   // ---------- Envoi du lien et agenda (espace parent) ----------
 
   function lienEnvoi(contact, sujet, corps) {
@@ -720,6 +726,7 @@
     compterInscrits: compterInscrits,
     compterPlaces: compterPlaces,
     compterPlacesLibres: compterPlacesLibres,
+    appelsAVolontaires: appelsAVolontaires,
     lienEnvoi: lienEnvoi,
     echapperIcs: echapperIcs,
     plierLigneIcs: plierLigneIcs,

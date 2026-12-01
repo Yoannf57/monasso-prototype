@@ -566,11 +566,22 @@ p + .form-evenement { margin-top: 16px; }
 .bloc-reponse .lien-suite { display: flex; width: fit-content; }
 .message-ok a { display: inline-block; padding: 4px 0; color: var(--texte); }
 
-/* N12 · Un bloc, deux liens (demande 007c) : l'aspect d'une carte, sans marge intérieure. En haut, une carte sans cadre,
-   avec sa flèche ; un trait ; en bas, un lien sur toute la largeur, sa flèche sur le même axe. Deux liens au plus, jamais de bouton. */
-.bloc-liens { margin-bottom: 12px; background: var(--surface); border: 1px solid var(--trait); border-radius: var(--rayon); box-shadow: var(--ombre); }
-.bloc-liens .carte { margin-bottom: 0; background: none; border: 0; box-shadow: none; }
-.bloc-liens .lien-suite { display: flex; justify-content: space-between; min-height: var(--geste); margin-top: 0; padding: 8px 16px 8px 16px; border-top: 1px solid var(--trait); }
+/* N19 · Bloc d'appel (demande 021b) : une variante du bloc N2. Un trait plein de 2 px tout autour, la forme de la case « Libre » :
+   il reste des places. La marge intérieure perd 1 px, pour que le contenu reste aligné sur celui d'« À répondre ».
+   Aucune couleur de l'association, sauf la pastille de date. */
+.bloc-reponse.bloc-appel { padding: 15px; border: 2px solid var(--accent); }
+/* Toute la ligne de l'événement est le lien vers sa fiche (62 px de haut au moins), avec le chevron après le nom. */
+.bloc-appel a.carte-ligne { min-height: 62px; color: var(--texte); text-decoration: none; }
+.bloc-appel a.carte-ligne .carte-titre::after {
+  content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 8px; vertical-align: 2px;
+  border-right: 2px solid var(--texte-doux); border-top: 2px solid var(--texte-doux); transform: rotate(45deg); border-radius: 1px;
+}
+.bloc-appel .carte-quand { margin-bottom: 0; }
+.bloc-appel .carte-infos { margin-top: 2px; }
+.bloc-appel .compteur-volontaires { margin: 10px 0 12px; }
+.bloc-appel .lien-suite { margin-top: 4px; }
+.exemples-appel > * + * { margin-top: 14px; }
+.exemples-appel .bloc-appel { margin-bottom: 0; }
 
 /* N3 · Repère « Rendez-vous » d'un jour du calendrier : carré aux coins arrondis, trait plein. */
 .jour--rendez-vous { background: var(--accent-pale); border-color: var(--accent); }
@@ -963,8 +974,13 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
   .ecran-accueil .vue > .message-ok { grid-row: 2; }
   .ecran-accueil .vue > .lien-aide { grid-column: 2; grid-row: 1; justify-self: end; position: relative; z-index: 1; }
   .ecran-accueil .vue > #bloc-repondre { grid-row: 3; }
-  .ecran-accueil .vue > #bloc-actions, .ecran-accueil .vue > .bloc-liens { grid-row: 4; }
+  .ecran-accueil .vue > #bloc-actions { grid-row: 4; }
   .ecran-accueil .vue > #bloc-prochain, .ecran-accueil .vue > #bloc-rendez-vous { grid-column: 2; grid-row: 3 / -1; }
+  /* Demande 021b : le bloc d'appel prend le haut de la colonne de droite, sur la ligne de départ d'« À répondre ». Sans fusion,
+     « Prochain événement » vient 12 px dessous, dans la même case de la grille : l'écart ne dépend pas de la colonne de gauche
+     (--haut-appel, la hauteur du bloc d'appel, est posée par js/app.js). */
+  .ecran-accueil .vue > #bloc-appel { grid-column: 2; grid-row: 3 / -1; }
+  .ecran-accueil .vue > #bloc-appel ~ #bloc-prochain { margin-top: calc(var(--haut-appel, 0px) + 12px); }
 }
 
 /* ---------- Demande 020 : postes et créneaux, le tableau des volontaires ----------
@@ -1184,11 +1200,11 @@ html:has(.avec-bande-message) { scroll-padding: 44px 0 calc(var(--barre-bas) + v
   /* Demande 021 : une case qui se touche est un bouton ; sur le papier, elle n'en a pas le cadre (l'impression du tableau arrive en 020b). */
   button.case { border: 0 !important; padding: 11px 10px; }
   a, .action-texte--lien .action-libelle { text-decoration: none !important; }
-  .carte, .repli, .repli-corps, .actions, .action + .action, .bloc-reponse, .bloc-liens, .calendrier, .personnes, .personnes li + li, .fiche, .membres, .creneau { border-color: #999 !important; }
+  .carte, .repli, .repli-corps, .actions, .action + .action, .bloc-reponse, .calendrier, .personnes, .personnes li + li, .fiche, .membres, .creneau { border-color: #999 !important; }
   .carte { padding-right: 16px; }
-  .carte::after, .repli > summary::after, .personne--lien::after, .action-texte--lien .fin-libelle::after, .bloc-reponse a.carte-titre::after { display: none; }
+  .carte::after, .repli > summary::after, .personne--lien::after, .action-texte--lien .fin-libelle::after, .bloc-reponse a.carte-titre::after, .bloc-appel a.carte-ligne .carte-titre::after { display: none; }
   .fenetre { display: none !important; }
-  .carte, .bloc-reponse, .bloc-liens, .repli, .action, .creneau, .personnes li, .membres li { break-inside: avoid; }
+  .carte, .bloc-reponse, .repli, .action, .creneau, .personnes li, .membres li { break-inside: avoid; }
   h1, h2, summary { break-after: avoid; }
 }
 
