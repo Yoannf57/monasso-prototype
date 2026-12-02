@@ -566,11 +566,22 @@ p + .form-evenement { margin-top: 16px; }
 .bloc-reponse .lien-suite { display: flex; width: fit-content; }
 .message-ok a { display: inline-block; padding: 4px 0; color: var(--texte); }
 
-/* N12 · Un bloc, deux liens (demande 007c) : l'aspect d'une carte, sans marge intérieure. En haut, une carte sans cadre,
-   avec sa flèche ; un trait ; en bas, un lien sur toute la largeur, sa flèche sur le même axe. Deux liens au plus, jamais de bouton. */
-.bloc-liens { margin-bottom: 12px; background: var(--surface); border: 1px solid var(--trait); border-radius: var(--rayon); box-shadow: var(--ombre); }
-.bloc-liens .carte { margin-bottom: 0; background: none; border: 0; box-shadow: none; }
-.bloc-liens .lien-suite { display: flex; justify-content: space-between; min-height: var(--geste); margin-top: 0; padding: 8px 16px 8px 16px; border-top: 1px solid var(--trait); }
+/* N19 · Bloc d'appel (demande 021b) : une variante du bloc N2. Un trait plein de 2 px tout autour, la forme de la case « Libre » :
+   il reste des places. La marge intérieure perd 1 px, pour que le contenu reste aligné sur celui d'« À répondre ».
+   Aucune couleur de l'association, sauf la pastille de date. */
+.bloc-reponse.bloc-appel { padding: 15px; border: 2px solid var(--accent); }
+/* Toute la ligne de l'événement est le lien vers sa fiche (62 px de haut au moins), avec le chevron après le nom. */
+.bloc-appel a.carte-ligne { min-height: 62px; color: var(--texte); text-decoration: none; }
+.bloc-appel a.carte-ligne .carte-titre::after {
+  content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 8px; vertical-align: 2px;
+  border-right: 2px solid var(--texte-doux); border-top: 2px solid var(--texte-doux); transform: rotate(45deg); border-radius: 1px;
+}
+.bloc-appel .carte-quand { margin-bottom: 0; }
+.bloc-appel .carte-infos { margin-top: 2px; }
+.bloc-appel .compteur-volontaires { margin: 10px 0 12px; }
+.bloc-appel .lien-suite { margin-top: 4px; }
+.exemples-appel > * + * { margin-top: 14px; }
+.exemples-appel .bloc-appel { margin-bottom: 0; }
 
 /* N3 · Repère « Rendez-vous » d'un jour du calendrier : carré aux coins arrondis, trait plein. */
 .jour--rendez-vous { background: var(--accent-pale); border-color: var(--accent); }
@@ -963,8 +974,13 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
   .ecran-accueil .vue > .message-ok { grid-row: 2; }
   .ecran-accueil .vue > .lien-aide { grid-column: 2; grid-row: 1; justify-self: end; position: relative; z-index: 1; }
   .ecran-accueil .vue > #bloc-repondre { grid-row: 3; }
-  .ecran-accueil .vue > #bloc-actions, .ecran-accueil .vue > .bloc-liens { grid-row: 4; }
+  .ecran-accueil .vue > #bloc-actions { grid-row: 4; }
   .ecran-accueil .vue > #bloc-prochain, .ecran-accueil .vue > #bloc-rendez-vous { grid-column: 2; grid-row: 3 / -1; }
+  /* Demande 021b : le bloc d'appel prend le haut de la colonne de droite, sur la ligne de départ d'« À répondre ». Sans fusion,
+     « Prochain événement » vient 12 px dessous, dans la même case de la grille : l'écart ne dépend pas de la colonne de gauche
+     (--haut-appel, la hauteur du bloc d'appel, est posée par js/app.js). */
+  .ecran-accueil .vue > #bloc-appel { grid-column: 2; grid-row: 3 / -1; }
+  .ecran-accueil .vue > #bloc-appel ~ #bloc-prochain { margin-top: calc(var(--haut-appel, 0px) + 12px); }
 }
 
 /* ---------- Demande 020 : postes et créneaux, le tableau des volontaires ----------
@@ -981,12 +997,18 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
 .case {
   display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 44px; padding: 9px 8px;
   border: 2px solid transparent; border-radius: var(--rayon-petit); font-size: 1rem; line-height: 22px; text-align: center;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere; /* essai 2 de la 021 : un nom long sans espace passe à la ligne dans sa case (break-word ne joue pas dans une case en flex) */
 }
 .case--libre { background: var(--accent-pale); border-color: var(--accent); color: var(--accent); font-weight: 600; text-decoration: none; }
-a.case--libre { cursor: pointer; transition: background-color var(--duree-courte) var(--courbe); }
-a.case--libre:hover { background: var(--surface); }
 .case--prise { background: var(--surface-douce); color: var(--texte); font-weight: 400; cursor: default; }
+/* Demande 021 : une case qui se touche est un bouton, au même aspect. « Libre » ouvre l'inscription ; pour le bureau, une case
+   prise ouvre la fiche de l'inscrit (fond --trait au survol, comme le résumé « Complet »). */
+button.case { margin: 0; font-family: inherit; cursor: pointer; transition: background-color var(--duree-courte) var(--courbe); }
+button.case--libre:hover { background: var(--surface); }
+button.case--prise:hover { background: var(--trait); }
+/* N20 · Sa propre case : la case prise, plus une barre pleine de 4 px en bas, à l'intérieur (ni la hauteur ni la largeur ne
+   bougent), et le nom en gras. Ni couleur nouvelle, ni mot. */
+.case--moi { box-shadow: inset 0 -4px 0 var(--texte); font-weight: 600; padding-left: 6px; padding-right: 6px; }
 .creneau--ferme, .bloc-creneau--ferme { background: repeating-linear-gradient(135deg, var(--surface-douce) 0 6px, var(--fond) 6px 12px); }
 .creneau.creneau--ferme { border: 1px dashed var(--contour); }
 .creneau--ferme .etiquette { display: table; margin: 8px auto 0; background: var(--surface); }
@@ -1029,9 +1051,75 @@ a.case--libre:hover { background: var(--surface); }
   .choix--duree .choix-option:has(input:checked)::before { right: -1px; }
 }
 
-/* La fenêtre des cases : la fenêtre de la 017 ; son seul bouton prend toute la largeur. */
+/* La fenêtre des cases : la fenêtre de la 017. Un bouton seul dans .fenetre-boutons prend toute la largeur (règle générale, 021). */
 .fenetre--cases .cases { margin: 0 0 20px; }
-.fenetre--cases .fenetre-boutons .bouton { grid-column: 1 / -1; }
+.fenetre-boutons .bouton:only-child { grid-column: 1 / -1; }
+
+/* ---------- Demande 021 : s'inscrire comme volontaire ----------
+   La fenêtre d'inscription, de retrait et la fiche d'un inscrit : la fenêtre de la 017, avec les champs de la Charte l'un sous
+   l'autre. « Vous êtes Karim B. ? », puis le lien « Ce n'est pas moi » (gris souligné, 48 px, aligné à gauche). */
+.fenetre-titre { margin: 0 0 4px; font-size: 1.25rem; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
+.fenetre--volontaire .personne-detail { margin-bottom: 12px; font-size: 1rem; }
+.fenetre--volontaire .personne-contact { font-size: 1.0625rem; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.fenetre--volontaire .personne-contact + .fenetre-boutons, .fenetre--volontaire .calme + .fenetre-boutons { margin-top: 20px; }
+.fenetre--volontaire .vous-etes { margin: 0; }
+.fenetre--volontaire .lien-bouton--ligne { margin-bottom: 8px; }
+.fenetre--volontaire .appareil-oublie { margin: 0 0 12px; }
+.fenetre--volontaire .champ input { scroll-margin: 12px; }
+/* Critère 37 (« Je m'inscris » visible sans défiler à 375 × 812, pour le parent aussi, rappel coché ou non) : avec quatre champs, la
+   fenêtre du parent dépasse l'écran aux marges ordinaires (936 px mesurés). Les marges sont donc serrées dans cette fenêtre, sans
+   toucher aux champs (52 px), aux mots ni à l'ordre : 8 px entre deux champs, aides en 16 px, et la fenêtre monte jusqu'à 16 px
+   du haut de l'écran au téléphone. Choix à confirmer, noté dans la fiche de vérification. */
+.fenetre--volontaire .fenetre-phrase { margin-bottom: 12px; }
+.fenetre--volontaire .champ { margin-bottom: 8px; }
+.fenetre--volontaire .champ label { margin-bottom: 2px; }
+.fenetre--volontaire .champ-aide { margin-bottom: 4px; font-size: var(--taille-petit); line-height: 1.375; }
+@media (max-width: 639.98px) {
+  .fenetre--volontaire { max-height: calc(100dvh - 16px); padding-top: 16px; }
+}
+/* Le rappel : une case à cocher dans une .choix-option ; cochée, la ligne (date et moyen) s'écrit dans la même case. */
+.rappel-option { margin: 12px 0; }
+.rappel-option .choix-detail { font-size: var(--taille-petit); line-height: 1.375; }
+.rappel-moyen { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: -4px 0 12px; }
+.rappel-moyen[hidden] { display: none; }
+.rappel-moyen .choix-option { min-height: 44px; margin: 0; padding-top: 8px; padding-bottom: 8px; align-items: center; }
+.fenetre--volontaire .erreur-generale:not(:empty) { margin-top: 4px; }
+
+/* N21 · La bande du message : le cadre de N14 (fixe, juste au-dessus du menu dans l'appli, en bas de l'écran sur le tableau ouvert
+   par lien), avec un seul .message-ok dedans, sans marge. Aucun bouton. Les liens : l'un sous l'autre sous 640 px (44 px chacun),
+   côte à côte au-delà. La page garde en bas une réserve de la hauteur de la bande (--bande-message, mesurée par js/app.js). */
+.bande-message {
+  position: fixed; left: 0; right: 0; bottom: calc(var(--barre-bas) + env(safe-area-inset-bottom)); z-index: 8;
+  padding: 12px 16px; background: var(--fond); border-top: 1px solid var(--trait);
+}
+.espace-parent .bande-message { bottom: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+.bande-message .message-ok { max-width: 528px; margin: 0 auto; }
+.bande-message .bande-rappel { font-size: 1rem; color: var(--texte); }
+.bande-liens { display: flex; flex-direction: column; align-items: flex-start; }
+.bande-message .lien-bouton--ligne { display: inline-flex; justify-content: flex-start; width: auto; min-height: 44px; margin: 0; padding: 0; color: var(--texte); }
+.bande-message--exemple { position: static; padding-left: 0; padding-right: 0; margin-bottom: 16px; }
+.exemples-inscription > .discret { margin: 14px 0 8px; }
+/* max-height : l'exemple se montre en entier (au téléphone, la vraie fenêtre est limitée à la hauteur de l'écran). */
+.exemples-inscription .fenetre--exemple { overflow: visible; max-height: none; }
+.avec-bande-message .vue { padding-bottom: calc(var(--barre-bas) + 40px + var(--bande-message, 0px) + env(safe-area-inset-bottom)); }
+.espace-parent.avec-bande-message .vue { padding-bottom: calc(56px + var(--bande-message, 0px)); }
+html:has(.avec-bande-message) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--bande-message, 0px) + 8px + env(safe-area-inset-bottom)); }
+@media (min-width: 640px) {
+  .bande-message .message-ok { max-width: 688px; }
+  .bande-liens { flex-direction: row; gap: 24px; }
+  /* Le tableau ouvert par lien : la largeur du tableau de l'appli. */
+  .tableau-lien .vue { max-width: 720px; }
+}
+@media screen and (min-width: 1024px) {
+  .espace-bureau .bande-message { left: var(--menu); bottom: 0; padding-left: var(--marge-ordi); padding-right: var(--marge-ordi); }
+  .espace-bureau .bande-message .message-ok { max-width: 640px; margin: 0; }
+  .deux-colonnes .bande-message { left: calc(var(--menu) + var(--colonne-liste)); }
+  .deux-colonnes .bande-message .message-ok { max-width: 720px; }
+  .tableau-lien .bande-message .message-ok { max-width: 688px; }
+  .espace-bureau .bande-message--exemple { padding-left: 0; padding-right: 0; }
+  .espace-bureau.avec-bande-message .vue { padding-bottom: calc(var(--bande-message, 0px) + 40px); }
+  html:has(.avec-bande-message) { scroll-padding: 44px 0 calc(var(--bande-message, 0px) + 8px); }
+}
 
 /* N17 · Le tableau : une rangée = l'échelle des heures (48 px) puis des colonnes de 196 px au moins, à parts égales, 8 px d'écart ;
    les postes suivants passent à une nouvelle rangée, 32 px plus bas. 2 px par minute : un créneau est aussi haut que sa durée. */
@@ -1098,7 +1186,7 @@ a.case--libre:hover { background: var(--surface); }
   html, body { background: #fff !important; }
   body { padding: 0 !important; font-size: 12pt; }
   *, *::before, *::after { color: #000 !important; background: transparent !important; box-shadow: none !important; text-shadow: none !important; }
-  .demo, #onglets, .bande-action, .lien-aide, .retour, .bouton, .lien-bouton, .lien-suite, .choix-couleur, .bascule, .sous-onglets,
+  .demo, #onglets, .bande-action, .bande-message, .lien-aide, .retour, .bouton, .lien-bouton, .lien-suite, .choix-couleur, .bascule, .sous-onglets,
   .rien-choisi, .illustration, .calendrier-mois, .qr, .barre, .jauge, .note-bas, .avertissement, .copie-ok,
   .interrupteur, .choix-pastilles { display: none !important; }
   .vue, .espace-bureau .vue, .avec-bande .vue { display: block; max-width: none; margin: 0; padding: 0; }
@@ -1109,12 +1197,14 @@ a.case--libre:hover { background: var(--surface); }
   .suite-liste[hidden] { display: block !important; }
   /* L'état d'une action se lit, sans l'aspect d'un bouton. */
   .statut { min-width: 0; min-height: 0; padding: 0; border: 0 !important; }
+  /* Demande 021 : une case qui se touche est un bouton ; sur le papier, elle n'en a pas le cadre (l'impression du tableau arrive en 020b). */
+  button.case { border: 0 !important; padding: 11px 10px; }
   a, .action-texte--lien .action-libelle { text-decoration: none !important; }
-  .carte, .repli, .repli-corps, .actions, .action + .action, .bloc-reponse, .bloc-liens, .calendrier, .personnes, .personnes li + li, .fiche, .membres, .creneau { border-color: #999 !important; }
+  .carte, .repli, .repli-corps, .actions, .action + .action, .bloc-reponse, .calendrier, .personnes, .personnes li + li, .fiche, .membres, .creneau { border-color: #999 !important; }
   .carte { padding-right: 16px; }
-  .carte::after, .repli > summary::after, .personne--lien::after, .action-texte--lien .fin-libelle::after, .bloc-reponse a.carte-titre::after { display: none; }
+  .carte::after, .repli > summary::after, .personne--lien::after, .action-texte--lien .fin-libelle::after, .bloc-reponse a.carte-titre::after, .bloc-appel a.carte-ligne .carte-titre::after { display: none; }
   .fenetre { display: none !important; }
-  .carte, .bloc-reponse, .bloc-liens, .repli, .action, .creneau, .personnes li, .membres li { break-inside: avoid; }
+  .carte, .bloc-reponse, .repli, .action, .creneau, .personnes li, .membres li { break-inside: avoid; }
   h1, h2, summary { break-after: avoid; }
 }
 
