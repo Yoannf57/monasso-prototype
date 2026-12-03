@@ -53,6 +53,10 @@
        comportement que la fenêtre de confirmation ; jamais deux fenêtres à la fois. Contenu rempli par js/app.js, depuis mots.js. -->
   <dialog class="fenetre fenetre--volontaire" id="fenetre-volontaire" aria-labelledby="fenetre-volontaire-nom"></dialog>
 
+  <!-- Demande 020b : la feuille imprimée du tableau des volontaires (A4 paysage). Elle est écrite par js/app.js chaque fois que le
+       tableau est affiché ; l'écran ne la montre jamais, le papier ne montre qu'elle. Prénom et initiale seulement. -->
+  <div class="feuille" id="feuille" aria-hidden="true"></div>
+
   <noscript><p class="vue">Ce prototype a besoin de JavaScript pour fonctionner.</p></noscript>
 
   <script src="mots.js"></script>

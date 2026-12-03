@@ -21,7 +21,18 @@
   Chaque créneau appartient à un poste (posteId) et porte son nom (titre). Créer un poste fabrique ses créneaux d'un coup,
   de l'heure de début à l'heure de fin, par la durée choisie ; le dernier s'arrête à l'heure de fin, plus court s'il le faut.
   Les créneaux saisis à la main avant la 020 sont repris en postes par leur nom (reprendrePostes) : rien n'est perdu.
-  Un créneau à 0 place est fermé (données d'exemple seulement, jusqu'à la 020b).
+  Un créneau à 0 place est fermé (données d'exemple seulement, jusqu'à la 020c).
+
+  Demande 020b : un événement peut durer deux jours (deuxJours) : son second jour est le lendemain de sa date.
+  Le jour d'un créneau se compte depuis la date de l'événement : -1 la veille, 0 le jour même, 1 le second jour.
+  « Créer un poste » choisit ce jour ; un poste peut avoir des créneaux sur plusieurs jours.
+  L'export des inscrits (exporterInscrits) est réservé au bureau, pour un événement à venir : un fichier CSV, et rien pour les autres.
+
+  Demande 020c : le bureau ajuste un poste et ses créneaux, pour un événement à venir : changer le nom, les heures et les places,
+  ajouter, fermer, rouvrir et supprimer un créneau, supprimer le poste. Un créneau fermé a 0 place ; il garde le nombre d'avant
+  (placesAvant), que « rouvrir » lui rend. Fermer ou supprimer un créneau qui a des inscrits efface leurs inscriptions : seuls leurs
+  jetons sont gardés avec l'événement (retires), pour que leur lien personnel dise « C'est annulé. ». Ce qui serait envoyé aux
+  personnes est noté par Logique.noterAvis (prénom et initiale seulement).
 
   Demande 006b : le bureau seul modifie, supprime et refait un événement, à venir ou passé.
   Après une suppression, rien n'est gardé des inscrits (ni prénom, ni initiale, ni contact) : seuls leurs
@@ -97,14 +108,16 @@
     var lieu = nettoyer(saisie.lieu);
     var date = lireDate(String(saisie.date == null ? "" : saisie.date).trim());
     var debut = heure(saisie.debut), fin = heure(saisie.fin);
+    // Demande 020b : sur deux jours, l'événement finit le lendemain ; l'heure de fin peut être avant l'heure de début.
+    var deuxJours = saisie.deuxJours === true;
     var erreurs = {};
     if (!titre) { erreurs.titre = "vide"; } else if (titre.length > LIMITES.titre) { erreurs.titre = "long"; }
     if (!date) { erreurs.date = "vide"; } else if (L.joursJusqua(date, reference) < 0) { erreurs.date = "passee"; }
-    if (fin && !debut) { erreurs.fin = "sans-debut"; } else if (fin && fin <= debut) { erreurs.fin = "avant"; }
+    if (fin && !debut) { erreurs.fin = "sans-debut"; } else if (fin && fin <= debut && !deuxJours) { erreurs.fin = "avant"; }
     if (lieu.length > LIMITES.lieu) { erreurs.lieu = "long"; }
     return {
       ok: Object.keys(erreurs).length === 0, erreurs: erreurs,
-      valeurs: { titre: titre, date: date ? ecrireDate(date) : "", debut: debut, fin: fin, lieu: lieu }
+      valeurs: { titre: titre, date: date ? ecrireDate(date) : "", debut: debut, fin: fin, lieu: lieu, deuxJours: deuxJours }
     };
   }
 
@@ -118,6 +131,7 @@
       debut: v.valeurs.debut, fin: v.valeurs.fin, lieu: v.valeurs.lieu,
       actions: [], postes: [], creneaux: []
     };
+    if (v.valeurs.deuxJours) { e.deuxJours = true; }
     groupe.evenements.push(e);
     return { ok: true, evenement: e };
   }
@@ -141,9 +155,16 @@
     if (!o.ok) { return o; }
     var e = o.evenement;
     var actuelle = ecrireDate(L.dateEvenement(e, reference));
-    var v = validerEvenement(saisie, reference);
+    // Demande 020b : sans réponse sur « Sur deux jours » (anciens appels), l'événement garde sa durée.
+    var saisieComplete = {};
+    Object.keys(saisie || {}).forEach(function (k) { saisieComplete[k] = saisie[k]; });
+    if (saisieComplete.deuxJours === undefined) { saisieComplete.deuxJours = e.deuxJours === true; }
+    var v = validerEvenement(saisieComplete, reference);
     if (v.erreurs.date === "passee" && v.valeurs.date === actuelle) { delete v.erreurs.date; }
+    // Revenir à un seul jour est refusé tant que le second jour a des créneaux (on les supprime d'abord, par l'écran du poste).
+    if (e.deuxJours && !v.valeurs.deuxJours && e.creneaux.some(function (c) { return c.jour === 1; })) { v.erreurs.deuxJours = "creneaux"; }
     if (Object.keys(v.erreurs).length) { return { ok: false, raison: "saisie", erreurs: v.erreurs }; }
+    if (v.valeurs.deuxJours) { e.deuxJours = true; } else { delete e.deuxJours; }
     e.titre = v.valeurs.titre;
     e.debut = v.valeurs.debut;
     e.fin = v.valeurs.fin;
@@ -172,12 +193,15 @@
 
   // Supprimer est permis avec des inscrits. L'événement part avec ses actions, ses créneaux et ses inscrits :
   // de ces derniers, seuls les jetons sont gardés (identifiants au hasard, sans nom ni contact).
-  function supprimerEvenement(groupe, personne, evenementId) {
+  // Demande 020c (journal du 2026-12-02, « Prévenir ») : les personnes inscrites seraient prévenues ; une entrée « place annulée »
+  // par créneau qui avait des inscrits est notée pour le menu Démo, avec leur prénom et leur initiale, et rien d'autre.
+  function supprimerEvenement(groupe, personne, evenementId, reference) {
     var o = evenementDuBureau(groupe, personne, evenementId);
     if (!o.ok) { return o; }
     var e = o.evenement;
     var jetons = [];
     e.creneaux.forEach(function (c) {
+      if (c.inscrits.length) { L.noterAvis(groupe, e, c, "place-annulee", c.inscrits, null, reference); }
       c.inscrits.forEach(function (v) { if (v.jeton) { jetons.push(v.jeton); } });
     });
     groupe.evenements.splice(groupe.evenements.indexOf(e), 1);
@@ -216,6 +240,8 @@
     var copie = {
       id: nouvelId("ev"), titre: e.titre, date: v.valeurs.date,
       debut: e.debut || "", fin: e.fin || "", lieu: e.lieu || "",
+      // Demande 020b : la copie d'un événement de deux jours dure deux jours.
+      deuxJours: e.deuxJours === true || undefined,
       actions: e.actions.map(function (a) {
         var b = { id: nouvelId("a"), libelle: a.libelle, statut: "a-faire", joursAvant: a.joursAvant };
         if (a.referentId) { b.referentId = a.referentId; }
@@ -227,9 +253,13 @@
       }),
       postes: postesCopies,
       creneaux: e.creneaux.map(function (c) {
-        return { id: nouvelId("c"), posteId: nouveauxPostes[c.posteId], jour: c.jour || 0, debut: c.debut, fin: c.fin, titre: c.titre, horaire: c.horaire, places: c.places, inscrits: [] };
+        var k = { id: nouvelId("c"), posteId: nouveauxPostes[c.posteId], jour: c.jour || 0, debut: c.debut, fin: c.fin, titre: c.titre, horaire: c.horaire, places: c.places, inscrits: [] };
+        // Demande 020c : un créneau fermé reste fermé dans la copie, et garde le nombre de places que « rouvrir » lui rendra.
+        if (c.places === 0 && c.placesAvant) { k.placesAvant = c.placesAvant; }
+        return k;
       })
     };
+    if (!copie.deuxJours) { delete copie.deuxJours; }
     groupe.evenements.push(copie);
     return { ok: true, evenement: copie, original: o.evenement };
   }
@@ -447,18 +477,36 @@
     return liste;
   }
 
-  // saisie : nom, debut, fin ("HH:MM"), duree ("30", "60", "90", "120" ou "autre"), dureeAutre (minutes, si « autre »), places.
-  // Erreurs par champ (nom, debut, fin, duree, dureeAutre, places), puis, quand la période et la durée sont bonnes,
+  // Demande 020b : les jours où un poste peut avoir des créneaux : la veille (-1), le jour de l'événement (0) et,
+  // pour un événement de deux jours, le second jour (1).
+  function joursPoste(evenement) { return evenement && evenement.deuxJours ? [-1, 0, 1] : [-1, 0]; }
+
+  // saisie : nom, jour (-1, 0 ou 1 ; 0 sans réponse), debut, fin ("HH:MM"), duree ("30", "60", "90", "120" ou "autre"),
+  // dureeAutre (minutes, si « autre »), places.
+  // Erreurs par champ (nom, jour, debut, fin, duree, dureeAutre, places), puis, quand la période et la durée sont bonnes,
   // celle de l'ensemble (periode : "duree-longue" si un créneau dépasse la période, "trop" au-delà de 48 créneaux).
+  // Demande 020b : le même nom sur un autre jour est accepté, et ses créneaux rejoignent le poste qui existe (existant) ;
+  // le même nom le même jour est refusé ("double" le jour d'un événement d'un seul jour, "double-jour" sinon).
   function validerPoste(evenement, saisie) {
     var nom = nettoyer(saisie.nom);
     var debut = heure(saisie.debut), fin = heure(saisie.fin);
     var t = String(saisie.places == null ? "" : saisie.places).trim();
     var places = NOMBRE.test(t) ? Number(t) : NaN;
+    var jour = saisie.jour === undefined || saisie.jour === null || saisie.jour === "" ? 0 : Number(saisie.jour);
     var erreurs = {};
+    var existant = null;
+    if (joursPoste(evenement).indexOf(jour) < 0) { erreurs.jour = "invalide"; jour = 0; }
     if (!nom) { erreurs.nom = "vide"; }
     else if (nom.length > LIMITES_POSTE.nom) { erreurs.nom = "long"; }
-    else if (postesDe(evenement).some(function (p) { return cleNom(p.nom) === cleNom(nom); })) { erreurs.nom = "double"; }
+    else {
+      existant = postesDe(evenement).filter(function (p) { return cleNom(p.nom) === cleNom(nom); })[0] || null;
+      if (existant) {
+        var siens = creneauxDuPoste(evenement, existant);
+        if (!siens.length || siens.some(function (c) { return (c.jour || 0) === jour; })) {
+          erreurs.nom = jour === 0 && !evenement.deuxJours ? "double" : "double-jour";
+        }
+      }
+    }
     if (!debut) { erreurs.debut = "vide"; }
     if (!fin) { erreurs.fin = "vide"; } else if (debut && fin <= debut) { erreurs.fin = "avant"; }
     var duree = NaN;
@@ -479,12 +527,14 @@
       else { creneaux = fabriquerCreneaux(debut, fin, duree); }
     }
     return {
-      ok: Object.keys(erreurs).length === 0, erreurs: erreurs, creneaux: creneaux,
-      valeurs: { nom: nom, debut: debut, fin: fin, duree: duree, places: places }
+      ok: Object.keys(erreurs).length === 0, erreurs: erreurs, creneaux: creneaux, existant: existant,
+      valeurs: { nom: nom, jour: jour, debut: debut, fin: fin, duree: duree, places: places }
     };
   }
 
-  // Le bureau seul, événement à venir. horaire(debut, fin) rend le texte affiché (« 9 h 30 – 10 h 30 ») : ses mots sont dans mots.js.
+  // Le bureau seul, événement à venir. horaire(debut, fin, jour) rend le texte affiché (« 9 h 30 – 10 h 30 », ou
+  // « La veille, 18 h – 20 h » pour un créneau de la veille) : ses mots sont dans mots.js.
+  // complete : vrai quand les créneaux ont rejoint un poste qui existait (même nom, autre jour).
   function creerPoste(groupe, personne, evenementId, saisie, horaire, reference) {
     var o = evenementOuvert(groupe, personne, evenementId, reference);
     if (!o.ok) { return o; }
@@ -492,16 +542,19 @@
     reprendrePostes(e);
     var v = validerPoste(e, saisie);
     if (!v.ok) { return { ok: false, raison: "saisie", erreurs: v.erreurs }; }
-    var poste = { id: nouvelId("poste"), nom: v.valeurs.nom };
-    e.postes.push(poste);
+    var poste = v.existant;
+    if (!poste) {
+      poste = { id: nouvelId("poste"), nom: v.valeurs.nom };
+      e.postes.push(poste);
+    }
     var creneaux = v.creneaux.map(function (x) {
       return {
-        id: nouvelId("c"), posteId: poste.id, jour: 0, debut: x.debut, fin: x.fin, titre: poste.nom,
-        horaire: String(horaire(x.debut, x.fin)), places: v.valeurs.places, inscrits: []
+        id: nouvelId("c"), posteId: poste.id, jour: v.valeurs.jour, debut: x.debut, fin: x.fin, titre: poste.nom,
+        horaire: String(horaire(x.debut, x.fin, v.valeurs.jour)), places: v.valeurs.places, inscrits: []
       };
     });
     Array.prototype.push.apply(e.creneaux, creneaux);
-    return { ok: true, poste: poste, creneaux: creneaux, evenement: e };
+    return { ok: true, poste: poste, creneaux: creneaux, evenement: e, complete: !!v.existant, jour: v.valeurs.jour };
   }
 
   // Reprise des créneaux saisis à la main avant la 020 : chacun rejoint le poste qui porte son nom (même comparaison que
@@ -535,6 +588,348 @@
     return etat;
   }
 
+  // ---------- Demande 020c : ajuster un poste et ses créneaux ----------
+  // Le bureau seul, événement à venir : chaque geste passe par evenementOuvert (raisons "droits", "sorte", "introuvable", "passe").
+
+  var PLACES_AJUSTEES = { min: 0, max: 30, defaut: 2 };
+
+  // Les créneaux d'un poste dans l'ordre du tableau : le jour, l'heure de début, puis l'ordre de saisie.
+  function creneauxTries(evenement, poste) {
+    return creneauxDuPoste(evenement, poste).map(function (c, i) { return { c: c, i: i }; })
+      .sort(function (a, b) { return (a.c.jour || 0) - (b.c.jour || 0) || enMinutes(a.c.debut) - enMinutes(b.c.debut) || a.i - b.i; })
+      .map(function (x) { return x.c; });
+  }
+
+  // Le prénom et l'initiale de chaque inscrit d'un créneau, un nom par case prise, dans l'ordre des cases.
+  function nomsInscrits(groupe, creneau) {
+    return creneau.inscrits.map(function (v) { return L.nomPublic(v, groupe); });
+  }
+  // Correction du 2026-12-03 (verdict de Yoann) : « sera prévenue » ne s'écrit que pour une personne qui a laissé un contact. Les autres
+  // inscrits d'un créneau, en prénom et initiale : l'écran dira « Karim B. n'a pas laissé de contact. ».
+  // Sur une suite de créneaux : noms, les inscrits sans contact, dans l'ordre (un membre inscrit à plusieurs de ces créneaux n'est nommé
+  // qu'une fois) ; places, le nombre de leurs inscriptions (une par créneau).
+  function sansContactDe(groupe, creneaux) {
+    var vus = {}, noms = [], places = 0;
+    creneaux.forEach(function (c) {
+      c.inscrits.forEach(function (v) {
+        if (L.aUnContact(v, groupe)) { return; }
+        places += 1;
+        if (v.personneId) { if (vus[v.personneId]) { return; } vus[v.personneId] = true; }
+        noms.push(L.nomPublic(v, groupe));
+      });
+    });
+    return { noms: noms, places: places };
+  }
+  function nomsSansContact(groupe, creneau) { return sansContactDe(groupe, [creneau]).noms; }
+  // Tout un événement (pour l'écran « Supprimer cet événement ») : { noms, places }.
+  function inscritsSansContact(groupe, evenement) { return sansContactDe(groupe, evenement.creneaux); }
+  // Ce que perdrait le poste s'il était supprimé : son nombre de créneaux, et les personnes inscrites, dans l'ordre du tableau ;
+  // sansContact : celles d'entre elles qui n'ont laissé aucun contact ; prevenues : le nombre de places dont la personne serait prévenue.
+  function pertesPoste(groupe, evenement, poste) {
+    var siens = creneauxTries(evenement, poste), noms = siens.reduce(function (l, c) { return l.concat(nomsInscrits(groupe, c)); }, []);
+    var sans = sansContactDe(groupe, siens);
+    return { creneaux: siens.length, noms: noms, sansContact: sans.noms, prevenues: noms.length - sans.places };
+  }
+
+  // Les inscriptions d'un créneau sont effacées (prénom, nom, initiale, téléphone, e-mail, rappel). De chaque personne venue par lien,
+  // seul le jeton est gardé avec l'événement, pour la page « C'est annulé. » ; un membre inscrit n'a pas de lien personnel.
+  // L'entrée « place annulée » du menu Démo est notée avant. Rend les noms (prénom et initiale) des personnes qui perdent leur place.
+  function effacerInscrits(groupe, evenement, creneau, reference) {
+    var noms = nomsInscrits(groupe, creneau);
+    if (!noms.length) { return noms; }
+    L.noterAvis(groupe, evenement, creneau, "place-annulee", creneau.inscrits, null, reference);
+    var jetons = creneau.inscrits.filter(function (v) { return !v.personneId && !!v.jeton; }).map(function (v) { return v.jeton; });
+    if (jetons.length) { evenement.retires = (evenement.retires || []).concat(jetons); }
+    creneau.inscrits = [];
+    return noms;
+  }
+
+  function creneauOuvert(groupe, personne, evenementId, creneauId, reference) {
+    var o = evenementOuvert(groupe, personne, evenementId, reference);
+    if (!o.ok) { return o; }
+    var c = L.trouverCreneau(o.evenement, creneauId);
+    return c ? { ok: true, evenement: o.evenement, creneau: c } : { ok: false, raison: "introuvable" };
+  }
+
+  // Fermer : le créneau passe à 0 place et garde ses heures ; ses inscrits perdent leur place (réponse 1 du 2 déc. : c'est permis,
+  // l'écran les nomme d'abord dans une fenêtre). noms : les personnes qui ont perdu leur place. Un créneau déjà fermé ne change pas.
+  function fermerCreneau(groupe, personne, evenementId, creneauId, reference) {
+    var o = creneauOuvert(groupe, personne, evenementId, creneauId, reference);
+    if (!o.ok) { return o; }
+    var c = o.creneau;
+    if (c.places === 0) { return { ok: true, creneau: c, evenement: o.evenement, noms: [], deja: true }; }
+    var noms = effacerInscrits(groupe, o.evenement, c, reference);
+    c.placesAvant = c.places;
+    c.places = 0;
+    return { ok: true, creneau: c, evenement: o.evenement, noms: noms };
+  }
+
+  // Rouvrir rend au créneau ses places d'avant, pas ses inscrits (réponse 5 du 2 déc.) ; sans nombre connu, 2 places.
+  function rouvrirCreneau(groupe, personne, evenementId, creneauId, reference) {
+    var o = creneauOuvert(groupe, personne, evenementId, creneauId, reference);
+    if (!o.ok) { return o; }
+    var c = o.creneau;
+    if (c.places > 0) { return { ok: true, creneau: c, evenement: o.evenement, deja: true }; }
+    c.places = c.placesAvant >= 1 && c.placesAvant <= LIMITES.placesMax ? c.placesAvant : PLACES_AJUSTEES.defaut;
+    delete c.placesAvant;
+    return { ok: true, creneau: c, evenement: o.evenement };
+  }
+
+  // Supprimer un créneau d'un poste. Le seul créneau d'un poste ne se supprime pas seul (raison "dernier") : on supprime le poste.
+  function retirerCreneau(groupe, personne, evenementId, creneauId, reference) {
+    var o = creneauOuvert(groupe, personne, evenementId, creneauId, reference);
+    if (!o.ok) { return o; }
+    var e = o.evenement, c = o.creneau;
+    var p = trouverPoste(e, c.posteId);
+    if (p && creneauxDuPoste(e, p).length <= 1) { return { ok: false, raison: "dernier" }; }
+    var noms = effacerInscrits(groupe, e, c, reference);
+    e.creneaux.splice(e.creneaux.indexOf(c), 1);
+    return { ok: true, creneau: c, poste: p, evenement: e, noms: noms };
+  }
+
+  // Supprimer le poste : il part avec tous ses créneaux ; les personnes inscrites perdent leur place.
+  function supprimerPoste(groupe, personne, evenementId, posteId, reference) {
+    var o = evenementOuvert(groupe, personne, evenementId, reference);
+    if (!o.ok) { return o; }
+    var e = o.evenement;
+    var p = trouverPoste(e, posteId);
+    if (!p) { return { ok: false, raison: "introuvable" }; }
+    var siens = creneauxTries(e, p), noms = [];
+    siens.forEach(function (c) {
+      noms = noms.concat(effacerInscrits(groupe, e, c, reference));
+      e.creneaux.splice(e.creneaux.indexOf(c), 1);
+    });
+    e.postes.splice(e.postes.indexOf(p), 1);
+    return { ok: true, poste: p, evenement: e, noms: noms, creneaux: siens.length };
+  }
+
+  function lirePlacesAjustees(valeur) {
+    var t = String(valeur == null ? "" : valeur).trim();
+    var n = NOMBRE.test(t) ? Number(t) : NaN;
+    return n >= PLACES_AJUSTEES.min && n <= PLACES_AJUSTEES.max ? n : NaN;
+  }
+
+  // Le formulaire du poste, contrôlé d'un coup. saisie : { nom, creneaux: { <id du créneau> : { debut, fin, places } },
+  // ajouts: [{ jour, debut, fin, places }] }. Un créneau absent de la saisie ne change pas.
+  // Erreurs : nom ("vide", "long", "double" : le nom d'un autre poste de l'événement) ; par créneau (creneaux[id]) et par ligne
+  // ajoutée (ajouts[i]) : debut ("vide"), fin ("vide", "avant", "chevauche"), places ("invalide" : de 0 à 30 ; "inscrits" : entre 1
+  // et le nombre d'inscrits moins un), jour ("invalide"), et chevauche (les heures du premier créneau chevauché) ; trop (plus de 48 créneaux).
+  // 0 place n'est pas une erreur : c'est fermer le créneau.
+  // Deux créneaux du poste, le même jour, ne se chevauchent pas ; ils peuvent se suivre sans trou. Le contrôle porte sur l'état final.
+  // La phrase va sous la ligne modifiée ou ajoutée ; si les deux lignes en cause le sont, sous celle qui commence le plus tard.
+  function validerAjustement(evenement, poste, saisie) {
+    saisie = saisie || {};
+    var erreurs = { creneaux: {}, ajouts: [] }, n = 0;
+    var nom = nettoyer(saisie.nom === undefined ? poste.nom : saisie.nom);
+    if (!nom) { erreurs.nom = "vide"; n++; }
+    else if (nom.length > LIMITES_POSTE.nom) { erreurs.nom = "long"; n++; }
+    else if (postesDe(evenement).some(function (q) { return q !== poste && cleNom(q.nom) === cleNom(nom); })) { erreurs.nom = "double"; n++; }
+
+    function lire(l, s, inscrits) {
+      l.debut = heure(s.debut); l.fin = heure(s.fin); l.places = lirePlacesAjustees(s.places);
+      if (!l.debut) { l.e.debut = "vide"; }
+      if (!l.fin) { l.e.fin = "vide"; } else if (l.debut && l.fin <= l.debut) { l.e.fin = "avant"; }
+      if (isNaN(l.places)) { l.e.places = "invalide"; }
+      else if (l.places > 0 && l.places < inscrits) { l.e.places = "inscrits"; }
+    }
+    var lignes = [];
+    creneauxTries(evenement, poste).forEach(function (c) {
+      var s = saisie.creneaux && Object.prototype.hasOwnProperty.call(saisie.creneaux, c.id) ? saisie.creneaux[c.id] : null;
+      var l = { c: c, jour: c.jour || 0, debut: c.debut, fin: c.fin, places: c.places, change: false, e: {} };
+      if (s) { lire(l, s, c.inscrits.length); l.change = l.debut !== c.debut || l.fin !== c.fin; }
+      lignes.push(l);
+    });
+    var existants = lignes.length;
+    (saisie.ajouts || []).forEach(function (s) {
+      var jour = s.jour === undefined || s.jour === null || s.jour === "" ? 0 : Number(s.jour);
+      var l = { c: null, jour: jour, change: true, e: {} };
+      if (joursPoste(evenement).indexOf(jour) < 0) { l.e.jour = "invalide"; }
+      lire(l, s, 0);
+      lignes.push(l);
+    });
+    if (lignes.length > LIMITES_POSTE.creneauxMax && lignes.length > existants) { erreurs.trop = true; n++; }
+    // Les chevauchements, sur l'état final, entre les lignes dont les deux heures sont bonnes.
+    var bonnes = lignes.filter(function (l) { return !l.e.debut && !l.e.fin && !l.e.jour; });
+    bonnes.forEach(function (l, rang) {
+      if (!l.change) { return; }
+      var autres = bonnes.filter(function (m, r) {
+        if (m === l || m.jour !== l.jour || !(m.debut < l.fin && l.debut < m.fin)) { return false; }
+        return !m.change || l.debut > m.debut || (l.debut === m.debut && rang > r);
+      }).sort(function (a, b) { return enMinutes(a.debut) - enMinutes(b.debut); });
+      if (autres.length) { l.e.fin = "chevauche"; l.e.chevauche = { debut: autres[0].debut, fin: autres[0].fin }; }
+    });
+    lignes.forEach(function (l) {
+      if (!Object.keys(l.e).length) { if (!l.c) { erreurs.ajouts.push(null); } return; }
+      n++;
+      if (l.c) { erreurs.creneaux[l.c.id] = l.e; } else { erreurs.ajouts.push(l.e); }
+    });
+    return { ok: n === 0, erreurs: erreurs, nom: nom, lignes: lignes };
+  }
+
+  // « Enregistrer le poste » : le nom, les heures et les places de tous les créneaux, et les créneaux ajoutés. À la moindre erreur,
+  // rien n'est enregistré (raison "saisie"). Si un créneau qui a des inscrits passe à 0 place, il faut l'avoir confirmé
+  // (options.fermer) : sinon rien n'est enregistré non plus (raison "confirmer", avec les créneaux et les noms, pour la fenêtre).
+  // Changer l'heure d'un créneau qui a des inscrits ne retire personne ; prevenus : le nombre de personnes qui seraient prévenues ;
+  // sansContact : les autres, qui n'ont laissé aucun contact.
+  // horaire(debut, fin, jour) rend le texte affiché. Un horaire écrit à la main reste tant que les heures ne changent pas.
+  function enregistrerPoste(groupe, personne, evenementId, posteId, saisie, horaire, options, reference) {
+    var o = evenementOuvert(groupe, personne, evenementId, reference);
+    if (!o.ok) { return o; }
+    var e = o.evenement;
+    var p = trouverPoste(e, posteId);
+    if (!p) { return { ok: false, raison: "introuvable" }; }
+    var v = validerAjustement(e, p, saisie);
+    if (!v.ok) { return { ok: false, raison: "saisie", erreurs: v.erreurs }; }
+    var aFermer = v.lignes.filter(function (l) { return !!l.c && l.places === 0 && l.c.places > 0 && l.c.inscrits.length > 0; });
+    if (aFermer.length && !(options && options.fermer)) {
+      var perdus = aFermer.reduce(function (liste, l) { return liste.concat(nomsInscrits(groupe, l.c)); }, []);
+      var sans = sansContactDe(groupe, aFermer.map(function (l) { return l.c; }));
+      return { ok: false, raison: "confirmer", creneaux: aFermer.map(function (l) { return l.c; }), noms: perdus, sansContact: sans.noms, prevenues: perdus.length - sans.places };
+    }
+    // Les fermetures d'abord, sous le nom et aux heures que les personnes connaissaient.
+    var fermes = [];
+    v.lignes.forEach(function (l) {
+      if (!l.c) { return; }
+      if (l.places === 0 && l.c.places > 0) { fermes = fermes.concat(effacerInscrits(groupe, e, l.c, reference)); l.c.placesAvant = l.c.places; }
+      else if (l.places > 0) { delete l.c.placesAvant; }
+    });
+    p.nom = v.nom;
+    var prevenus = 0, ajoutes = 0, deplaces = [];
+    v.lignes.forEach(function (l) {
+      var c = l.c;
+      if (!c) {
+        e.creneaux.push({
+          id: nouvelId("c"), posteId: p.id, jour: l.jour, debut: l.debut, fin: l.fin, titre: p.nom,
+          horaire: String(horaire(l.debut, l.fin, l.jour)), places: l.places, inscrits: []
+        });
+        ajoutes++;
+        return;
+      }
+      c.titre = p.nom;
+      if (l.change) {
+        var anciens = { ancienDebut: c.debut, ancienFin: c.fin };
+        c.debut = l.debut;
+        c.fin = l.fin;
+        c.horaire = String(horaire(c.debut, c.fin, c.jour || 0));
+        var avis = c.inscrits.length ? L.noterAvis(groupe, e, c, "heure-changee", c.inscrits, anciens, reference) : null;
+        if (avis) { prevenus += avis.a.length; }
+        deplaces.push(c);
+      }
+      c.places = l.places;
+    });
+    // Les créneaux du poste reprennent l'ordre des heures, aux places qu'ils occupaient parmi ceux des autres postes.
+    var tries = creneauxTries(e, p), k = 0;
+    e.creneaux = e.creneaux.map(function (c) { return c.posteId === p.id ? tries[k++] : c; });
+    // sansContact : les inscrits des créneaux dont l'heure a changé qui n'ont laissé aucun contact (ils ne seraient pas prévenus).
+    return { ok: true, poste: p, evenement: e, prevenus: prevenus, sansContact: sansContactDe(groupe, deplaces).noms, fermes: fermes, ajoutes: ajoutes };
+  }
+
+  // ---------- Demande 020b : le tableau en lignes, la feuille et l'export ----------
+
+  function sansEspaces(t) { return String(t == null ? "" : t).replace(/[\s\u00A0\u202F]+/g, " ").trim(); }
+
+  // Un créneau « a ses heures » quand son horaire écrit est celui de ses heures, tel quel (« 9 h – 12 h ») ou la veille
+  // (« La veille, 18 h – 20 h ») ; « Le matin, avant 9 h » ne les a pas. horaire(debut, fin, jour) rend le texte écrit.
+  function aSesHeures(creneau, horaire) {
+    if (!HEURE.test(String(creneau.debut || "")) || !HEURE.test(String(creneau.fin || "")) || creneau.fin <= creneau.debut) { return false; }
+    var ecrit = sansEspaces(creneau.horaire);
+    return ecrit === sansEspaces(horaire(creneau.debut, creneau.fin, 0)) || ecrit === sansEspaces(horaire(creneau.debut, creneau.fin, -1));
+  }
+
+  // À l'ordinateur et sur le papier, un créneau prend place dans la grille de son jour s'il a ses heures et dure 30 minutes
+  // au moins ; les autres vont dans « Autres créneaux ». Un créneau du second jour d'un événement d'un seul jour n'existe pas.
+  var DUREE_MIN_GRILLE = 30;
+  function dansLaGrille(evenement, creneau, horaire) {
+    var jour = creneau.jour || 0;
+    return joursPoste(evenement).indexOf(jour) >= 0 && aSesHeures(creneau, horaire) && dureeCreneau(creneau) >= DUREE_MIN_GRILLE;
+  }
+
+  // Les jours de la grille, dans l'ordre : pour chacun, son premier début, sa dernière fin (en minutes), et ses postes
+  // (dans l'ordre du tableau) avec leurs créneaux de ce jour, par heure de début. Un jour sans créneau à heures n'y est pas.
+  function joursDeLaGrille(evenement, horaire) {
+    var jours = [];
+    joursPoste(evenement).forEach(function (j) {
+      var lignes = [];
+      postesDe(evenement).forEach(function (p) {
+        var siens = creneauxDuPoste(evenement, p).filter(function (c) { return (c.jour || 0) === j && dansLaGrille(evenement, c, horaire); })
+          .map(function (c, i) { return { c: c, i: i }; })
+          .sort(function (a, b) { return enMinutes(a.c.debut) - enMinutes(b.c.debut) || a.i - b.i; })
+          .map(function (x) { return x.c; });
+        if (siens.length) { lignes.push({ poste: p, creneaux: siens }); }
+      });
+      if (!lignes.length) { return; }
+      var tous = lignes.reduce(function (l, x) { return l.concat(x.creneaux); }, []);
+      jours.push({
+        jour: j, lignes: lignes,
+        debut: Math.min.apply(null, tous.map(function (c) { return enMinutes(c.debut); })),
+        fin: Math.max.apply(null, tous.map(function (c) { return enMinutes(c.fin); }))
+      });
+    });
+    return jours;
+  }
+
+  // Dans un tableur, un texte qui commence par « = », « + », « - » ou « @ » serait lu comme une formule (« =1+1 » serait calculé) :
+  // une tabulation en tête le garde comme du texte. Le téléphone n'en porte pas (correction du 2026-12-03) : voir telephoneEcrit.
+  function champCsv(valeur) {
+    var t = String(valeur == null ? "" : valeur).replace(/[\r\n]+/g, " ");
+    if (t && /^[=+\-@\t]/.test(t)) { t = "\t" + t; }
+    return '"' + t.replace(/"/g, '""') + '"';
+  }
+
+  // Correction du 2026-12-03 (verdict de Yoann) : dans le fichier, le téléphone s'écrit avec ses espaces, ce qui le garde en texte
+  // dans tous les tableurs, sans tabulation cachée. Un numéro saisi sans espaces, avec des points ou des tirets est regroupé de la même
+  // façon : un numéro français par deux chiffres (« 06 12 34 56 78 », « +33 6 12 34 56 78 ») ; un autre numéro en +, par trois chiffres
+  // après le + (« +352 621 123 456 »). Rend null si ce n'est pas un numéro de téléphone (le champ est alors écrit comme les autres).
+  function telephoneEcrit(valeur) {
+    var c = String(valeur == null ? "" : valeur).replace(/[\s.\-()\u00A0\u202F]/g, "");
+    var parDeux = function (t) { return t.replace(/(\d\d)(?=\d)/g, "$1 "); };
+    if (/^0\d{9}$/.test(c)) { return parDeux(c); }
+    if (/^\+33\d{9}$/.test(c)) { return "+33 " + c.charAt(3) + " " + parDeux(c.slice(4)); }
+    if (/^\+\d{8,15}$/.test(c)) { return "+" + c.slice(1).replace(/(\d{3})(?=\d)/g, "$1 "); }
+    return null;
+  }
+
+  // Le fichier : UTF-8 avec BOM, séparateur point-virgule, une ligne de titres puis une ligne par inscription.
+  // La colonne 7 (téléphone) : le numéro avec ses espaces.
+  function ecrireCsv(titres, lignes) {
+    var ligne = function (champs) {
+      return champs.map(function (x, i) { var tel = i === 6 ? telephoneEcrit(x) : null; return tel === null ? champCsv(x) : '"' + tel + '"'; }).join(";");
+    };
+    return "\uFEFF" + titres.map(function (x) { return champCsv(x); }).join(";") + "\r\n" + lignes.map(ligne).join("\r\n") + (lignes.length ? "\r\n" : "");
+  }
+
+  // L'export des inscrits : le bureau seul, pour un événement à venir (raisons "droits", "sorte", "introuvable", "passe").
+  // Une ligne par place prise : poste, jour, début, fin, prénom, nom, téléphone, e-mail ; rien d'autre (ni enfant, ni rappel,
+  // ni lien personnel). Lignes par jour, puis par heure de début, puis par poste.
+  // format : { colonnes (les 8 titres), jour(date) (« samedi 13 juin 2026 »), heure("HH:MM") (« 9 h 30 »), horaire(debut, fin, jour) }.
+  // Un créneau sans heure lisible : son horaire écrit dans « Début », « Fin » vide. Un inscrit d'avant la 021 : son initiale dans « Nom ».
+  function exporterInscrits(groupe, personne, evenementId, format, reference) {
+    var o = evenementOuvert(groupe, personne, evenementId, reference);
+    if (!o.ok) { return o; }
+    var e = o.evenement;
+    var rangs = [];
+    e.creneaux.forEach(function (c, i) {
+      var p = trouverPoste(e, c.posteId);
+      var heures = aSesHeures(c, format.horaire);
+      c.inscrits.forEach(function (v, k) {
+        var contacts = L.contactsDe(v, groupe);
+        var nom = L.nomDe(v, groupe), initiale = L.initialeDe(v, groupe);
+        rangs.push({
+          jour: c.jour || 0, debut: enMinutes(c.debut || "00:00"), poste: p ? postesDe(e).indexOf(p) : 9999, i: i, k: k,
+          champs: [
+            p ? p.nom : c.titre, format.jour(L.jourCreneau(e, c, reference)),
+            heures ? format.heure(c.debut) : c.horaire, heures ? format.heure(c.fin) : "",
+            L.prenomDe(v, groupe), nom || (initiale ? initiale + "." : ""),
+            contacts.telephone, contacts.email
+          ]
+        });
+      });
+    });
+    rangs.sort(function (a, b) { return a.jour - b.jour || a.debut - b.debut || a.poste - b.poste || a.i - b.i || a.k - b.k; });
+    var lignes = rangs.map(function (r) { return r.champs; });
+    return { ok: true, evenement: e, n: lignes.length, lignes: lignes, csv: ecrireCsv(format.colonnes, lignes) };
+  }
+
   var Evenements = {
     LIMITES: LIMITES,
     LIMITES_POSTE: LIMITES_POSTE,
@@ -548,6 +943,26 @@
     creerPoste: creerPoste,
     reprendrePostes: reprendrePostes,
     reprendreTout: reprendreTout,
+    joursPoste: joursPoste,
+    PLACES_AJUSTEES: PLACES_AJUSTEES,
+    creneauxTries: creneauxTries,
+    nomsInscrits: nomsInscrits,
+    nomsSansContact: nomsSansContact,
+    inscritsSansContact: inscritsSansContact,
+    pertesPoste: pertesPoste,
+    fermerCreneau: fermerCreneau,
+    rouvrirCreneau: rouvrirCreneau,
+    retirerCreneau: retirerCreneau,
+    supprimerPoste: supprimerPoste,
+    validerAjustement: validerAjustement,
+    enregistrerPoste: enregistrerPoste,
+    aSesHeures: aSesHeures,
+    dansLaGrille: dansLaGrille,
+    joursDeLaGrille: joursDeLaGrille,
+    champCsv: champCsv,
+    telephoneEcrit: telephoneEcrit,
+    ecrireCsv: ecrireCsv,
+    exporterInscrits: exporterInscrits,
     lireDate: lireDate,
     ecrireDate: ecrireDate,
     validerEvenement: validerEvenement,
