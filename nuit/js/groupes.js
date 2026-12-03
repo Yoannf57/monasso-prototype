@@ -110,11 +110,13 @@
     });
   }
 
+  // Demande 020b (journal du 2026-12-02) : le téléphone d'une personne du groupe suit la règle du volontaire (logique.js,
+  // analyserContact) : un numéro français de 10 chiffres qui commence par 0, ou un numéro en + de 8 à 15 chiffres, espaces permis.
   function contactValide(texte) {
     var t = nettoyer(texte);
     if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(t)) { return true; }
     var chiffres = t.replace(/[\s.\-()]/g, "");
-    return /^0\d{9}$/.test(chiffres) || /^\+\d{10,13}$/.test(chiffres);
+    return /^0\d{9}$/.test(chiffres) || /^\+\d{8,15}$/.test(chiffres);
   }
 
   function validerPersonne(groupe, saisie) {
@@ -311,6 +313,8 @@
       // postes (demande 020) : un identifiant et un nom chacun ; absents d'un essai enregistré avant, ils sont repris au chargement.
       (e.postes === undefined || e.postes === null || liste(e.postes, function (p) { return estId(p.id) && estTexte(p.nom); })) &&
       (e.bilan === undefined || e.bilan === null || bilanValide(e.bilan)) &&
+      // deuxJours (demande 020b) : vrai pour un événement de deux jours, sinon absent.
+      (e.deuxJours === undefined || e.deuxJours === null || typeof e.deuxJours === "boolean") &&
       // retires (demande 021) : jetons des inscriptions retirées par le bureau, des identifiants et rien d'autre.
       (e.retires === undefined || e.retires === null || (Array.isArray(e.retires) && e.retires.every(estId)));
   }

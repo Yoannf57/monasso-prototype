@@ -71,7 +71,8 @@ var MOTS = {
     champRole: "Rôle",
     erreurPrenomVide: "Indiquez le prénom.",
     erreurTropLong: "C'est un peu long : 40 lettres au plus.",
-    erreurContact: "Indiquez un numéro de téléphone (10 chiffres) ou une adresse e-mail, ou laissez vide.",
+    // Demande 020b (journal du 2026-12-02) : le téléphone d'une personne du groupe accepte aussi un numéro en +.
+    erreurContact: "Indiquez un numéro de téléphone (10 chiffres, ou + pour un numéro étranger) ou une adresse e-mail, ou laissez vide.",
     erreurRole: "Choisissez un rôle.",
     equipesDeLaPersonne: "Équipes : {liste}",
     aucuneEquipePersonne: "Aucune équipe",
@@ -983,11 +984,50 @@ var MOTS = {
     erreurNomVolontaireVide: "Indiquez votre nom.",
     erreurNomVolontaireSansLettre: "Écrivez votre nom avec des lettres.",
     erreurNomVolontaireLong: "Ce nom est un peu long : 40 lettres au plus.",
-    erreurContactVolontaire: "Indiquez un numéro de téléphone (10 chiffres) ou une adresse e-mail.",
-    erreurTelephoneVolontaire: "Ce numéro doit avoir 10 chiffres.",
+    // Demande 020b : la phrase ne dit plus « 10 chiffres » sans dire « + ».
+    erreurContactVolontaire: "Indiquez un numéro de téléphone ou une adresse e-mail.",
+    // Verdict du 2026-12-01 : 10 chiffres, ou un numéro étranger qui commence par +.
+    erreurTelephoneVolontaire: "Ce numéro doit avoir 10 chiffres, ou commencer par + pour un numéro étranger.",
     erreurEmailVolontaire: "Cette adresse e-mail n'est pas complète.",
     refusDejaInscrit: "Vous avez déjà une place sur ce créneau. Chacun s'inscrit pour soi.",
     refusPlacePrise: "Cette place vient d'être prise. Choisissez-en une autre.",
+
+    // ---------- Demande 020b : le tableau à l'ordinateur, les deux jours, l'impression et l'export ----------
+    // \u00A0 : espace insécable, avant « : » et « ? », dans les guillemets et dans les heures. {jour} s'écrit « dimanche 14 juin ».
+    // Les outils du bureau, à l'ordinateur
+    imprimerLeTableau: "Imprimer le tableau",
+    exporterLesInscrits: "Exporter les inscrits",
+    exportQuestion: [
+      "Le fichier liste {n} inscription, avec le nom, le téléphone et l'e-mail de la personne. Gardez-le pour le bureau, et supprimez-le après l'événement.",
+      "Le fichier liste les {n} inscriptions, avec le nom, le téléphone et l'e-mail de chacun. Gardez-le pour le bureau, et supprimez-le après l'événement."
+    ],
+    telechargerLeFichier: "Télécharger le fichier",
+    exportVide: "Aucun inscrit pour le moment\u00A0: le fichier serait vide.",
+    exportFichier: "volontaires-{id}.csv",
+    exportColonnes: ["Poste", "Jour", "Début", "Fin", "Prénom", "Nom", "Téléphone", "E-mail"],
+    // La feuille imprimée (A4 paysage)
+    feuilleEnTete: "{evenement} · {jour}",
+    feuilleCreneauxCourts: "Créneaux courts",
+    feuilleCreneauCourt: "{poste} · {horaire}",
+    // Le résumé d'un créneau trop étroit : le nombre, puis ce mot (« libre » pour 0 et pour 1, « libres » à partir de 2)
+    creneauResumeMot: ["libre", "libres"],
+    // Un événement sur deux jours
+    champDeuxJours: "Sur deux jours",
+    champDeuxJoursDetail: "Jusqu'au {jour}.",
+    erreurDeuxJoursCreneaux: "Des créneaux sont prévus le {jour}\u00A0: l'événement reste sur deux jours.",
+    evenementDeuxJours: "{premier} et {second}",
+    // Le jour d'un poste : « La veille, vendredi 12 juin », et l'horaire écrit d'un créneau créé la veille
+    champJourPoste: "Jour",
+    jourPosteVeille: "La veille, {jour}",
+    horaireVeille: "La veille, {horaire}",
+    apercuCreneauxJour: ["Cela fait {n} créneau de {duree}, {jour}, de {debut} à {fin}.", "Cela fait {n} créneaux de {duree}, {jour}, de {debut} à {fin}."],
+    posteComplete: [
+      "Le poste «\u00A0{nom}\u00A0» a {n} créneau de plus, {jour}. Créez le suivant, ou revenez à l'événement.",
+      "Le poste «\u00A0{nom}\u00A0» a {n} créneaux de plus, {jour}. Créez le suivant, ou revenez à l'événement."
+    ],
+    erreurNomPosteDoubleJour: "Ce poste a déjà des créneaux ce jour-là.",
+    creneauJourHoraire: "{jour} · {horaire}",
+    fenetreCasesTitreJour: "{poste} · {jour}, {horaire}",
 
     // La page Charte (direction artistique, parcours 020 : « Ce qu'il faudra ajouter à la page Charte »), association seulement.
     charteVolontaires: {
@@ -998,15 +1038,19 @@ var MOTS = {
       regleFermer: "«\u00A0{fermer}\u00A0» reste tel quel\u00A0: c'est le mot attendu pour fermer une fenêtre.",
       regleCasesFiltres: "Les résumés («\u00A0{resume}\u00A0», «\u00A0{complet}\u00A0») et les pastilles («\u00A0{tous}\u00A0», un poste) sont des cases et des filtres, pas des boutons d'action\u00A0: la règle «\u00A0verbe + objet\u00A0» ne s'y applique pas.",
       cases: "Les trois cases. Libre : {libre} sur le fond pâle. Prise : {prise} sur le gris. 44 px de haut.",
-      tableau: "Le tableau de l'ordinateur : une colonne par poste, 2 px par minute. Un créneau d'1 h montre ses cases côte à côte ; un créneau de 30 min, son résumé ; un créneau fermé est rayé.",
+      tableau: "Le tableau de l'ordinateur\u00A0: une ligne par poste, les heures de gauche à droite. Un créneau d'1\u00A0h montre ses cases\u00A0; un créneau trop étroit, son résumé\u00A0; un créneau fermé est rayé.",
       resumes: "Les deux résumés d'un créneau trop petit pour ses cases : il reste des places, ou c'est complet. Un clic ouvre ses cases dans une fenêtre.",
+      // Demande 020b : le résumé étroit, le créneau fermé étroit, les outils du bureau, la feuille imprimée.
+      resumesEtroits: "Dans un créneau trop étroit pour ses cases, le résumé s'écrit sur deux lignes\u00A0: le nombre de places libres, puis «\u00A0libres\u00A0». Si le mot ne tient pas, le nombre seul\u00A0: c'est un écart à la règle «\u00A0toujours un mot et une forme\u00A0». La phrase entière reste lue.",
+      fermeEtroit: "Un créneau fermé étroit\u00A0: le mot «\u00A0Fermé\u00A0» seul, sans cadre, sur les rayures. S'il ne tient pas à 16\u00A0px, les rayures seules\u00A0: c'est un endroit où le mot n'est pas écrit, et il reste lu.",
+      papier: "Sur le papier\u00A0: 12 points, un cadre pour une place libre, aucune case marquée comme la vôtre. Un créneau trop étroit pour un prénom s'imprime en liste, sous son jour.",
+      exempleEvenement: "Kermesse",
       fenetre: "La fenêtre des cases : le titre, les cases, puis « Fermer », seul, sur toute la largeur.",
       pastilles: "Au téléphone : l'interrupteur « Places libres », éteint puis allumé, et les pastilles des postes.",
       compteur: "Le compteur, en tête de l'onglet : il compte des places, pas des personnes.",
       champs: "Deux champs sur une ligne, à partir de 640 px ; l'un sous l'autre en dessous.",
-      // Demande 021 : sa propre case (N20), l'horaire d'un résumé (journal du 2026-12-01), la section « Inscription d'un volontaire ».
+      // Demande 021 : sa propre case (N20), la section « Inscription d'un volontaire ». La ligne sur l'horaire d'un résumé est retirée (journal du 2026-12-02).
       caseMoi: "Une barre foncée en bas et le nom en gras : c'est votre case.",
-      regleHoraireResume: "Dans un résumé, l'horaire reste dans la couleur du texte (--texte), pas en gris.",
       inscriptionTitre: "Inscription d'un volontaire",
       inscriptionFenetre: "La fenêtre du parent : la phrase, quatre champs l'un sous l'autre, la case du rappel cochée avec sa ligne, puis les deux boutons.",
       // Essai 2 de la demande 021 (direction artistique) : les marges serrées de cette fenêtre seule, et le choix du moyen du rappel.
@@ -1113,7 +1157,10 @@ var MOTS = {
         "Rien : il se retire lui-même, en touchant sa case sur l'appareil qui a servi à s'inscrire, ou avec son lien personnel. La place se libère toute seule."],
       // Demande 021 : la vue du bureau.
       ["Comment joindre un volontaire ?",
-        "Dans l'événement, onglet « Volontaires », touchez sa case : son nom complet et son contact s'affichent. Seul le bureau les voit."],
+        "Dans l'événement, onglet «\u00A0Volontaires\u00A0», touchez sa case\u00A0: son nom complet et son contact s'affichent. Pour la liste entière, à l'ordinateur\u00A0: «\u00A0Exporter les inscrits\u00A0». Seul le bureau les voit."],
+      // Demande 020b : la feuille imprimée.
+      ["Comment afficher le tableau à la buvette\u00A0?",
+        "À l'ordinateur, dans l'événement, onglet «\u00A0Volontaires\u00A0», touchez «\u00A0Imprimer le tableau\u00A0». La feuille montre le prénom et l'initiale, jamais les coordonnées."],
       ["Comment ajouter une personne ou une équipe ?",
         "Ouvrez « Association », puis « Personnes » ou « Équipes ». Seul le bureau peut modifier ces listes ; l'équipe « Le bureau » se forme d'office."],
       ["Comment demander qui est partant ?",

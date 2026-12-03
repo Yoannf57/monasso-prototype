@@ -160,11 +160,13 @@
     return nom ? prenomDe(volontaire, groupe) + " " + nom : nomPublic(volontaire, groupe);
   }
 
+  // Téléphone (verdict du 2026-12-01) : un numéro français de 10 chiffres, ou un numéro qui commence par + (de 8 à 15 chiffres) ;
+  // les espaces, points, tirets et parenthèses sont permis et ne comptent pas.
   function analyserContact(texte) {
     var t = (texte || "").trim();
     if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(t)) { return { type: "email", valeur: t }; }
     var chiffres = t.replace(/[\s.\-()]/g, "");
-    if (/^0\d{9}$/.test(chiffres) || /^\+\d{10,13}$/.test(chiffres)) { return { type: "tel", valeur: t }; }
+    if (/^0\d{9}$/.test(chiffres) || /^\+\d{8,15}$/.test(chiffres)) { return { type: "tel", valeur: t }; }
     return null;
   }
 
@@ -354,8 +356,12 @@
 
   // ---------- Vue d'ensemble (espace bureau) ----------
 
+  // Demande 020b : un événement de deux jours (deuxJours) finit le lendemain de sa date ; il est passé le lendemain de son second jour.
+  function dernierJour(evenement, reference) {
+    return ajouterJours(dateEvenement(evenement, reference), evenement.deuxJours ? 1 : 0);
+  }
   function estPasse(evenement, reference) {
-    return joursJusqua(dateEvenement(evenement, reference), reference) < 0;
+    return joursJusqua(dernierJour(evenement, reference), reference) < 0;
   }
 
   function evenementsAVenir(etat, reference) {
@@ -590,14 +596,16 @@
 
   // ---------- Envoi du lien et agenda (espace parent) ----------
 
+  // Verdict du 2026-12-01 : aucun contact dans une adresse. Le contact ne sert qu'à choisir le moyen (SMS pour un téléphone,
+  // e-mail pour une adresse) ; le SMS ou l'e-mail s'ouvre sans destinataire, la personne se choisit elle-même.
   function lienEnvoi(contact, sujet, corps) {
     var c = analyserContact(contact);
     if (!c) { return null; }
     if (c.type === "email") {
-      return "mailto:" + c.valeur + "?subject=" + encodeURIComponent(sujet) + "&body=" + encodeURIComponent(corps);
+      return "mailto:?subject=" + encodeURIComponent(sujet) + "&body=" + encodeURIComponent(corps);
     }
     // « ?&body= » est compris par iPhone et Android.
-    return "sms:" + c.valeur.replace(/[\s.\-()]/g, "") + "?&body=" + encodeURIComponent(corps);
+    return "sms:?&body=" + encodeURIComponent(corps);
   }
 
   function deuxChiffres(n) { return (n < 10 ? "0" : "") + n; }
@@ -704,6 +712,10 @@
     trouverInscription: trouverInscription,
     annuler: annuler,
     estPasse: estPasse,
+    dernierJour: dernierJour,
+    nomDe: nomDe,
+    prenomDe: prenomDe,
+    initialeDe: initialeDe,
     evenementsAVenir: evenementsAVenir,
     evenementsPasses: evenementsPasses,
     estReferent: estReferent,

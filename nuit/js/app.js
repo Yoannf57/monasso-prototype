@@ -168,12 +168,16 @@
   var fmtLongAnnee = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   var fmtCourt = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short" });
   var fmtMois = new Intl.DateTimeFormat("fr-FR", { month: "short" });
+  var fmtJour = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric" }); // « samedi 13 »
 
   function dateLongue(d) { return majuscule(fmtLong.format(d)); }
   function dateCourte(d) { return fmtCourt.format(d).replace(/\.$/, ""); }
 
   function quandEvenement(e) {
     var j = L.joursJusqua(L.dateEvenement(e));
+    // Demande 020b : le second jour d'un événement de deux jours, c'est encore aujourd'hui ; passé, il s'écrit avec ses deux jours.
+    if (e.deuxJours && j === -1) { j = 0; }
+    if (j < 0 && e.deuxJours) { return dateEvenementLongue(e) + " " + L.dateEvenement(e).getFullYear(); }
     if (j < 0) { return majuscule(fmtLongAnnee.format(L.dateEvenement(e))); }
     if (j === 0) { return "Aujourd'hui"; }
     if (j === 1) { return "Demain"; }
@@ -204,11 +208,6 @@
     return fin ? MA("horaireDeA", { debut: heureLisible(debut), fin: heureLisible(fin) }) : MA("horaireAPartirDe", { debut: heureLisible(debut) });
   }
 
-  // Date, puis horaires s'il y en a, puis lieu s'il y en a : rien à la place d'un champ vide.
-  function quandOu(e, date) {
-    return [date, horaires(e.debut, e.fin), e.lieu].filter(Boolean).join(" · ");
-  }
-
   // Nom d'une échéance dans la liste des actions. Les actions des données d'exemple gardent leur texte
   // (« 6 semaines avant ») ; celles créées à la main : « Le jour J », « La veille », « N jours avant »,
   // ou la date en toutes lettres pour une échéance à date précise.
@@ -236,8 +235,9 @@
   function lienParent(evenementId) { return location.href.split("#")[0] + "#volontaires/" + evenementId; }
   function lienPersonnel(jeton) { return location.href.split("#")[0] + "#annuler/" + jeton; }
 
-  function entete(surtitre, titre, sousTitre) {
-    return '<header class="entete">' + (surtitre ? '<p class="surtitre">' + esc(surtitre) + "</p>" : "") +
+  // surtitreHtml : un surtitre déjà écrit, texte échappé compris (la fiche d'un événement, dont l'horaire ne se coupe pas).
+  function entete(surtitre, titre, sousTitre, surtitreHtml) {
+    return '<header class="entete">' + (surtitreHtml ? '<p class="surtitre">' + surtitreHtml + "</p>" : surtitre ? '<p class="surtitre">' + esc(surtitre) + "</p>" : "") +
       '<h1 tabindex="-1">' + esc(titre) + "</h1>" +
       (sousTitre ? '<p class="sous-titre">' + sousTitre + "</p>" : "") + "</header>";
   }
@@ -733,10 +733,16 @@
       onglet = passe && e.bilan ? "bilan" : "volontaires";
     }
     var date = L.dateEvenement(e);
+    // Demande 020b : tant que le tableau est affiché (onglet Volontaires, au moins un poste), la fiche prend toute la largeur à
+    // côté du menu : la liste des événements n'est pas à l'écran, le lien « Événements » la rouvre.
+    var tableau = onglet === "volontaires" && postesDe(e).length > 0 && e.creneaux.length > 0;
     // Demande 009 : l'idée d'où vient l'événement, pour qui a le droit de la voir ; les autres ne voient rien à cette place.
     var idee = Msg.ideeDeLEvenement(G(), moi(), e);
     var html = retour("#evenements", "Événements") +
-      entete(quandOu(e, dateLongue(date) + (passe ? " " + date.getFullYear() : "")), e.titre, etiquettePreparation(e)) +
+      // Essai 2 de la 020b (direction artistique, C2) : dans le surtitre, l'horaire (« 14 h – 12 h ») tient d'un seul morceau ;
+      // la ligne se coupe au point médian. Chaque morceau est échappé ; seul le span est écrit ici.
+      entete("", e.titre, etiquettePreparation(e), [esc(dateEvenementLongue(e) + (passe ? " " + date.getFullYear() : "")),
+        horaires(e.debut, e.fin) ? '<span class="insecable">' + esc(horaires(e.debut, e.fin)) + "</span>" : "", esc(e.lieu || "")].filter(Boolean).join(" · ")) +
       (idee ? '<p><a class="lien-suite" id="vient-idee" href="#message/' + esc(idee.id) + '">' + esc(M("msgEvenementVientIdee", { titre: idee.texte })) + "</a></p>" : "") +
       bandeauMessage() +
       // Rubrique Actions, bureau seulement : « Modifier l'événement », entre l'en-tête et les rubriques.
@@ -751,6 +757,7 @@
     else if (onglet === "bilan") { r = ongletBilan(e); }
     else { r = ongletActions(e); }
     var noms = { actions: "Actions", "volontaires": M("ongletVolontaires"), bilan: "Bilan" };
+    if (tableau) { return { titre: noms[onglet] + " — " + e.titre, onglet: "evenements", html: html + r, large: true, feuille: e.id }; }
     return { titre: noms[onglet] + " — " + e.titre, onglet: "evenements", html: html + r, liste: { sorte: "evenements", ouvert: "#evenement/" + e.id } };
   }
 
@@ -803,17 +810,21 @@
     return html + refaire;
   }
 
-  // ---------- Demande 020 : l'onglet Volontaires, le tableau des postes et de leurs créneaux ----------
-  // Une case par place : « Libre », ou le prénom et l'initiale de l'inscrit.
-  // Un créneau à 0 place est fermé : un seul bloc « Fermé », sans case. À l'ordinateur (à partir de 1024 px), une colonne par poste,
-  // les heures de haut en bas, 2 px par minute ; au téléphone, des pastilles pour choisir un poste, puis ses créneaux de haut en bas.
-  // Les deux vues sont dans la page ; la feuille de style montre l'une ou l'autre selon la largeur. Le tableau de l'ordinateur est
-  // dessiné après l'affichage (ajusterTableau), parce qu'il dépend de la largeur de la colonne.
-  var PX_MINUTE = 2;           // l'échelle du tableau : 1 h = 120 px (direction artistique, N17)
-  var COLONNE_MIN = 196;       // largeur minimale d'une colonne de poste : deux cases côte à côte
-  var ECART_COLONNES = 8;
-  var LARGEUR_HEURES = 48;
-  var DUREE_MIN_TABLEAU = 24;  // choix à confirmer 13 : un créneau plus court va dans « Autres créneaux »
+  // ---------- Demandes 020 et 020b : l'onglet Volontaires, le tableau des postes et de leurs créneaux ----------
+  // Une case par place : « Libre », ou le prénom et l'initiale de l'inscrit. Un créneau à 0 place est fermé : « Fermé », sans case.
+  // Au téléphone (moins de 1024 px) : des pastilles pour choisir un poste, puis ses créneaux de haut en bas.
+  // À l'ordinateur (demande 020b, N22, journal du 2026-12-02) : une ligne par poste, les heures de gauche à droite, sur toute la largeur ;
+  // les jours l'un sous l'autre, chacun avec sa ligne des heures. Un créneau est un bloc aussi large que sa durée ; l'horaire se lit sur
+  // la ligne des heures. Les deux vues sont dans la page ; la feuille de style montre l'une ou l'autre selon la largeur. Le tableau de
+  // l'ordinateur est dessiné après l'affichage (ajusterTableau), parce que son échelle dépend de la largeur.
+  var DUREE_MIN_TABLEAU = 24;  // au téléphone : un créneau plus court va dans « Autres créneaux » (demande 020, inchangé)
+  var LARGE = 1440;            // à partir de cette largeur, le tableau ne défile jamais de côté (réponse 1 du 2 déc.)
+  var BLOC_MIN = 100;          // la place d'une case : 2 + 4 + 88 + 4 + 2 px (N22)
+  var CASE_MIN = 88, ECART_CASES = 4, MARGE_BLOC = 12;
+  var HEURE_MAX = 200;         // plafond : 1 h mesure 200 px au plus
+  var RANGEES_MAX = 6;         // au-delà de 6 rangées de cases : le résumé large
+  var CASE_ETROITE = 44;       // à 1440 px et plus, une case ne rétrécit pas sous 44 px : le créneau passe au résumé étroit
+  var BLOC_ETIQUETTE = 82;     // un créneau fermé d'au moins 82 px porte « Fermé » dans son étiquette
 
   // « 30 min », « 1 h », « 1 h 30 ».
   function texteDuree(min) {
@@ -821,14 +832,28 @@
     var h = Math.floor(min / 60), m = min % 60;
     return m ? M("heureMinutes", { h: h, min: (m < 10 ? "0" : "") + m }) : M("heureRonde", { h: h });
   }
+  function enHHMM(minutes) { return ("0" + Math.floor(minutes / 60)).slice(-2) + ":" + ("0" + (minutes % 60)).slice(-2); }
 
-  // Un créneau prend place dans le tableau s'il a lieu le jour de l'événement, si son horaire écrit est « début – fin »
-  // et s'il dure assez pour ses 44 px. Les autres (la veille, « Le matin, avant 9 h ») vont dans « Autres créneaux ».
-  function dansLeTableau(c) {
-    return !c.jour && c.horaire === horaires(c.debut, c.fin) && Ev.dureeCreneau(c) >= DUREE_MIN_TABLEAU;
+  // L'horaire écrit d'un créneau créé par « Créer un poste » : « 9 h 30 – 10 h 30 », ou « La veille, 18 h – 20 h ».
+  function horairePoste(debut, fin, jour) {
+    var h = horaires(debut, fin);
+    return jour === -1 ? MA("horaireVeille", { horaire: h }) : h;
   }
+
+  // Au téléphone, un créneau prend place sous son poste s'il a lieu un jour de l'événement, si son horaire écrit est « début – fin »
+  // et s'il dure assez. Les autres (la veille, « Le matin, avant 9 h ») restent dans « Autres créneaux » (choix 27 du parcours 020b).
+  function dansLaListe(e, c) {
+    var jour = c.jour || 0;
+    return (jour === 0 || (jour === 1 && !!e.deuxJours)) && c.horaire === horaires(c.debut, c.fin) && Ev.dureeCreneau(c) >= DUREE_MIN_TABLEAU;
+  }
+  // À l'ordinateur et sur le papier : dans la grille de son jour, la veille comprise, dès qu'il a ses heures (30 min au moins).
+  function dansLaGrille(e, c) { return Ev.dansLaGrille(e, c, horairePoste); }
   function postesDe(e) { return e.postes || []; }
   function nomDuPoste(e, c) { var p = Ev.trouverPoste(e, c.posteId); return p ? p.nom : c.titre; }
+  // Demande 020b : pour un événement de deux jours, l'horaire d'un créneau se lit avec son jour (« Dimanche 14 juin · 10 h – 11 h »).
+  function horaireLu(e, c) {
+    return e.deuxJours && dansLaListe(e, c) ? MA("creneauJourHoraire", { jour: dateLongue(L.jourCreneau(e, c)), horaire: c.horaire }) : c.horaire;
+  }
 
   // Les cases d'un créneau : les places prises d'abord, puis les libres. actif : événement à venir ; sinon rien ne réagit, et
   // l'étiquette lue n'invite pas à toucher. Demande 021 : « Libre » ouvre la fenêtre d'inscription ; sa propre case (N20) ouvre la
@@ -836,12 +861,12 @@
   // par lien, la case d'un autre ne réagit pas. Toujours le prénom et l'initiale, jamais le nom complet.
   function sansPointFinal(nom) { return String(nom).replace(/\.$/, ""); }
   function casesCreneau(e, c, actif) {
-    var poste = nomDuPoste(e, c), html = "", ctx = contexteVolontaires(e);
+    var poste = nomDuPoste(e, c), html = "", ctx = contexteVolontaires(e), horaire = horaireLu(e, c);
     var ou = ' data-evenement="' + esc(e.id) + '"';
     c.inscrits.forEach(function (v) {
-      var nom = L.nomPublic(v, ctx.groupe), mots = { poste: poste, horaire: c.horaire, nom: nom };
+      var nom = L.nomPublic(v, ctx.groupe), mots = { poste: poste, horaire: horaire, nom: nom };
       // Dans les phrases lues qui continuent après le nom (« … : vous, Karim B. Toucher… »), le point de l'initiale sert de point final.
-      var suite = { poste: poste, horaire: c.horaire, nom: sansPointFinal(nom) };
+      var suite = { poste: poste, horaire: horaire, nom: sansPointFinal(nom) };
       if (estAMoi(v, ctx)) {
         html += actif
           ? '<button type="button" class="case case--prise case--moi" data-ma-case="' + esc(v.jeton) + '"' + ou + ' aria-label="' + esc(M("caseAMoiLue", suite)) + '">' + esc(nom) + "</button>"
@@ -852,7 +877,7 @@
         html += '<span class="case case--prise" role="img" aria-label="' + esc(M("casePriseLue", mots)) + '">' + esc(nom) + "</span>";
       }
     });
-    var lu = esc(M(actif ? "caseLibreLue" : "caseLibreLuePassee", { poste: poste, horaire: c.horaire }));
+    var lu = esc(M(actif ? "caseLibreLue" : "caseLibreLuePassee", { poste: poste, horaire: horaire }));
     for (var i = 0; i < L.placesRestantes(c); i++) {
       html += actif
         ? '<button type="button" class="case case--libre" data-inscrire="' + esc(c.id) + '"' + ou + ' aria-label="' + lu + '">' + esc(M("caseLibre")) + "</button>"
@@ -861,15 +886,19 @@
     return '<div class="cases">' + html + "</div>";
   }
   function etiquetteFerme(e, c) {
-    return '<span class="etiquette" role="img" aria-label="' + esc(M("creneauFermeLu", { poste: nomDuPoste(e, c), horaire: c.horaire })) + '">' + esc(M("creneauFerme")) + "</span>";
+    return '<span class="etiquette" role="img" aria-label="' + esc(M("creneauFermeLu", { poste: nomDuPoste(e, c), horaire: horaireLu(e, c) })) + '">' + esc(M("creneauFerme")) + "</span>";
   }
   // Une ligne de créneau, au téléphone et dans « Autres créneaux » : l'horaire (et le poste dans « Autres créneaux »), puis les cases.
+  // Demande 020b : pour un événement de deux jours, le jour est écrit devant l'horaire ; si la ligne se coupe, c'est entre les deux.
   function ligneCreneau(e, c, actif, avecPoste) {
     var ferme = c.places === 0;
+    var titre = e.deuxJours && dansLaListe(e, c)
+      ? '<p class="creneau-titre suite"><span class="suite-part">' + esc(dateLongue(L.jourCreneau(e, c))) + '</span><span class="suite-part insecable"><span class="suite-point"> · </span>' + esc(c.horaire) + "</span></p>"
+      : '<p class="creneau-titre">' + esc(c.horaire) + "</p>";
     return '<li class="creneau' + (ferme ? " creneau--ferme" : "") + '" data-creneau="' + esc(c.id) + '">' +
       (avecPoste
         ? '<p class="creneau-titre">' + esc(nomDuPoste(e, c)) + '</p><p class="creneau-horaire">' + esc(c.horaire) + "</p>"
-        : '<p class="creneau-titre">' + esc(c.horaire) + "</p>") +
+        : titre) +
       (ferme ? etiquetteFerme(e, c) : casesCreneau(e, c, actif)) + "</li>";
   }
 
@@ -893,7 +922,18 @@
           '<a class="bouton bouton--secondaire seulement-ordi" id="creer-poste" href="' + hrefEvenement(e, "poste/nouveau") + '">' + esc(M("creerUnPoste")) + "</a></div>"
         : partager;
     }
-    return html + tableauVolontaires(e);
+    return html + outilsVolontaires(e) + tableauVolontaires(e);
+  }
+
+  // Demande 020b, les outils du bureau, à l'ordinateur seulement : deux liens gris côte à côte, jamais un bouton principal.
+  // « Imprimer le tableau » reste pour un événement passé ; « Exporter les inscrits » ne vaut que pour un événement à venir.
+  // Un membre, un visiteur ou la page ouverte par lien n'ont ni l'un ni l'autre ; l'export est contrôlé une seconde fois par sa règle.
+  function outilsVolontaires(e) {
+    if (parLien || !gere()) { return ""; }
+    return '<p class="outils-volontaires seulement-ordi" id="outils-volontaires">' +
+      '<button type="button" class="lien-bouton lien-bouton--ligne" id="imprimer-tableau" data-imprimer-tableau>' + esc(M("imprimerLeTableau")) + "</button>" +
+      (L.estPasse(e) ? "" : '<button type="button" class="lien-bouton lien-bouton--ligne" id="exporter-inscrits" data-exporter="' + esc(e.id) + '">' + esc(M("exporterLesInscrits")) + "</button>") +
+      "</p>";
   }
 
   // Le compteur et le tableau, les mêmes dans l'appli et sur le tableau ouvert par lien (demande 021).
@@ -904,9 +944,11 @@
   }
   function tableauVolontaires(e) {
     var passe = L.estPasse(e);
-    // À l'ordinateur : le tableau, dessiné par ajusterTableau à la largeur de la colonne.
+    // À l'ordinateur : le tableau, dessiné par ajusterTableau à la largeur de la page.
     var html = '<div class="grille-volontaires" data-evenement="' + esc(e.id) + '"></div>' + listeVolontaires(e, !passe);
-    var autres = e.creneaux.filter(function (c) { return !dansLeTableau(c); });
+    // À l'ordinateur, « Autres créneaux » ne garde que les créneaux sans heure lisible (ou de moins de 30 min) : un créneau de la
+    // veille qui a ses heures est dans le tableau, sous le titre de son jour (journal du 2026-12-02).
+    var autres = e.creneaux.filter(function (c) { return !dansLaGrille(e, c); });
     if (autres.length) {
       html += '<section class="section autres-creneaux seulement-ordi" aria-labelledby="titre-autres-ordi"><h2 class="section-titre" id="titre-autres-ordi">' + esc(M("autresCreneaux")) + "</h2>" +
         '<ul class="creneaux">' + autres.map(function (c) { return ligneCreneau(e, c, !passe, true); }).join("") + "</ul></section>";
@@ -926,6 +968,7 @@
   function listeVolontaires(e, actif) {
     var f = filtreDe(e);
     var garder = function (c) { return !f.libres || L.placesRestantes(c) > 0; };
+    var dansListe = function (c) { return dansLaListe(e, c); };
     var html = '<div class="liste-volontaires">' +
       '<button type="button" class="interrupteur" data-places-libres aria-pressed="' + f.libres + '">' + esc(M("pastillePlacesLibres")) + "</button>" +
       '<div class="choix-pastilles" role="group" aria-labelledby="titre-pastilles"><p class="visuellement-cache" id="titre-pastilles">' + esc(M("pastillesTitre")) + "</p>" +
@@ -936,7 +979,13 @@
     var vus = 0;
     postesDe(e).forEach(function (p) {
       if (f.poste !== "tous" && f.poste !== p.id) { return; }
-      var liste = Ev.creneauxDuPoste(e, p).filter(dansLeTableau);
+      var liste = Ev.creneauxDuPoste(e, p).filter(dansListe);
+      // Demande 020b : sur deux jours, les créneaux d'un poste viennent par jour, puis par heure.
+      if (e.deuxJours) {
+        liste = liste.map(function (c, i) { return { c: c, i: i }; })
+          .sort(function (a, b) { return (a.c.jour || 0) - (b.c.jour || 0) || Ev.enMinutes(a.c.debut) - Ev.enMinutes(b.c.debut) || a.i - b.i; })
+          .map(function (x) { return x.c; });
+      }
       var montres = liste.filter(garder);
       if (!montres.length) { return; }
       vus += montres.length;
@@ -944,7 +993,7 @@
       html += '<section class="section section-poste"><h2 class="section-titre"><span>' + esc(p.nom) + '</span><span class="discret">' + esc(Mn("posteNPlacesLibres", libres)) + "</span></h2>" +
         '<ul class="creneaux">' + montres.map(function (c) { return ligneCreneau(e, c, actif, false); }).join("") + "</ul></section>";
     });
-    var autres = e.creneaux.filter(function (c) { return !dansLeTableau(c) && garder(c) && (f.poste === "tous" || c.posteId === f.poste); });
+    var autres = e.creneaux.filter(function (c) { return !dansListe(c) && garder(c) && (f.poste === "tous" || c.posteId === f.poste); });
     if (autres.length) {
       vus += autres.length;
       html += '<section class="section autres-creneaux" aria-labelledby="titre-autres"><h2 class="section-titre" id="titre-autres">' + esc(M("autresCreneaux")) + "</h2>" +
@@ -962,64 +1011,181 @@
     if (b) { b.focus({ preventScroll: true }); }
   }
 
-  // À l'ordinateur : les rangées de colonnes, chacune avec l'échelle des heures, à 2 px par minute.
-  function htmlTableau(e, n) {
-    var postes = postesDe(e).filter(function (p) { return Ev.creneauxDuPoste(e, p).some(dansLeTableau); });
-    var tous = e.creneaux.filter(dansLeTableau);
-    if (!postes.length) { return ""; }
-    var debut = Math.floor(Math.min.apply(null, tous.map(function (c) { return Ev.enMinutes(c.debut); })) / 60) * 60;
-    var fin = Math.ceil(Math.max.apply(null, tous.map(function (c) { return Ev.enMinutes(c.fin); })) / 60) * 60;
-    var hauteur = (fin - debut) * PX_MINUTE;
-    var actif = !L.estPasse(e);
-    var heures = "";
-    for (var m = debut; m < fin; m += 60) {
-      heures += '<span class="heure discret" style="top:' + ((m - debut) * PX_MINUTE) + 'px">' + esc(M("heureRonde", { h: m / 60 })) + "</span>";
+  // ---------- N22 · Le tableau en lignes (à partir de 1024 px) ----------
+
+  // La largeur d'un mot en 16 px, pour savoir s'il tient (« libres » dans un résumé étroit, « Fermé », une heure sur la ligne des heures).
+  // Mesurée avec la police de l'appli ; les mesures sont refaites quand elle est chargée (voir plus bas).
+  var toile = null, largeursTexte = {};
+  function largeurTexte(texte, graisse) {
+    var cle = graisse + "|" + texte;
+    if (largeursTexte[cle] === undefined) {
+      toile = toile || document.createElement("canvas").getContext("2d");
+      toile.font = graisse + ' 16px "Nunito", "Trebuchet MS", system-ui, sans-serif';
+      largeursTexte[cle] = toile.measureText(texte).width;
     }
-    var html = "";
-    for (var i = 0; i < postes.length; i += n) {
-      html += '<div class="rangee" style="--colonnes:' + n + "; --hauteur:" + hauteur + 'px">' +
-        '<div class="heures" style="grid-area:2 / 1" aria-hidden="true">' + heures + "</div>";
-      postes.slice(i, i + n).forEach(function (p, k) {
-        html += '<h3 class="tete-poste" style="grid-area:1 / ' + (k + 2) + '">' + esc(p.nom) + "</h3>" +
-          '<div class="colonne-poste" style="grid-area:2 / ' + (k + 2) + '">' +
-          Ev.creneauxDuPoste(e, p).filter(dansLeTableau).map(function (c) { return blocCreneau(e, p, c, debut, actif); }).join("") + "</div>";
-      });
-      html += "</div>";
-    }
-    return html;
+    return largeursTexte[cle];
   }
-  function blocCreneau(e, p, c, debut, actif) {
-    var place = 'style="top:' + ((Ev.enMinutes(c.debut) - debut) * PX_MINUTE) + "px;height:" + (Ev.dureeCreneau(c) * PX_MINUTE) + 'px"';
-    if (c.places === 0) {
-      return '<div class="bloc-creneau bloc-creneau--ferme" ' + place + '><p class="creneau-horaire">' + esc(c.horaire) + "</p>" + etiquetteFerme(e, c) + "</div>";
+
+  // Les heures écrites sur la ligne des heures d'un jour (choix 21) : le premier début, rond ou non ; chaque heure ronde ; la dernière fin.
+  // Le premier début et la dernière fin priment : une heure ronde dont l'étiquette serait à moins de « ecart » de l'une des deux (ou de
+  // l'heure ronde d'avant) garde son trait et perd son étiquette. x(minutes) rend la place du trait ; largeur(texte), celle du mot ;
+  // marge : l'écart entre un trait et son étiquette. Rend [{ minutes, texte, fin (vrai pour la dernière fin), ecrite }].
+  function heuresDuJour(j, x, largeur, marge, ecart) {
+    var texte = function (m) { return heureLisible(enHHMM(m)); };
+    var premier = { minutes: j.debut, texte: texte(j.debut), ecrite: true };
+    var dernier = { minutes: j.fin, texte: texte(j.fin), fin: true, ecrite: true };
+    var droite = x(j.debut) + marge + largeur(premier.texte);
+    var limite = x(j.fin) - marge - largeur(dernier.texte);
+    var liste = [premier];
+    for (var m = Math.floor(j.debut / 60) * 60 + 60; m < j.fin; m += 60) {
+      var h = { minutes: m, texte: texte(m), ecrite: false };
+      var gauche = x(m) + marge;
+      if (gauche >= droite + ecart && gauche + largeur(h.texte) + ecart <= limite) { h.ecrite = true; droite = gauche + largeur(h.texte); }
+      liste.push(h);
     }
-    var libres = L.placesRestantes(c);
+    liste.push(dernier);
+    return liste;
+  }
+
+  // Les bornes d'un jour, en minutes : son début, sa fin, chaque heure ronde, le début et la fin de chaque créneau.
+  function bornesDuJour(j) {
+    var vues = {}, bornes = [];
+    var ajouter = function (m) { if (!vues[m]) { vues[m] = true; bornes.push(m); } };
+    ajouter(j.debut); ajouter(j.fin);
+    for (var m = Math.floor(j.debut / 60) * 60 + 60; m < j.fin; m += 60) { ajouter(m); }
+    j.lignes.forEach(function (l) { l.creneaux.forEach(function (c) { ajouter(Ev.enMinutes(c.debut)); ajouter(Ev.enMinutes(c.fin)); }); });
+    return bornes.sort(function (a, b) { return a - b; });
+  }
+
+  // Le résumé étroit (réponse 1 du 2 déc.) : le nombre, puis « libres » ou « libre » ; sans mot si le mot ne tient pas dans le bloc.
+  // La phrase entière reste lue, et se lit aussi au survol (title).
+  function htmlResume(e, p, c, large, largeurBloc, exemple) {
+    var libres = L.placesRestantes(c), horaire = horaireLu(e, c);
     var lu = libres
-      ? Mn("creneauResumeLu", libres, { poste: p.nom, horaire: c.horaire, total: c.places })
-      : M("creneauResumeCompletLu", { poste: p.nom, horaire: c.horaire });
-    return '<div class="bloc-creneau" ' + place + ' data-creneau="' + esc(c.id) + '">' +
-      '<p class="creneau-horaire">' + esc(c.horaire) + "</p>" + casesCreneau(e, c, actif) +
-      '<button type="button" class="resume-creneau' + (libres ? "" : " resume-creneau--complet") + '" data-resume="' + esc(c.id) + '" aria-label="' + esc(lu) + '">' +
-      '<span class="creneau-horaire">' + esc(c.horaire) + '</span><span class="resume-texte">' +
-      esc(libres ? Mn("creneauResumeLibres", libres, { total: c.places }) : M("msgComplet")) + "</span></button></div>";
+      ? Mn("creneauResumeLu", libres, { poste: p.nom, horaire: horaire, total: c.places })
+      : M("creneauResumeCompletLu", { poste: p.nom, horaire: horaire });
+    var mot = M("creneauResumeMot")[libres >= 2 ? 1 : 0];
+    var tient = large || largeurTexte(mot, libres ? 600 : 400) <= largeurBloc - MARGE_BLOC;
+    return '<button type="button" class="resume-creneau' + (large ? "" : " resume-creneau--etroit") + (libres ? "" : " resume-creneau--complet") +
+      (tient ? "" : " resume-creneau--chiffre") + '"' + (exemple ? " data-exemple" : ' data-resume="' + esc(c.id) + '"') +
+      ' aria-label="' + esc(lu) + '" title="' + esc(lu) + '">' +
+      (large
+        ? '<span class="resume-texte">' + esc(libres ? Mn("creneauResumeLibres", libres, { total: c.places }) : M("msgComplet")) + "</span>"
+        : '<span class="resume-nombre">' + libres + "</span>" + (tient ? '<span class="resume-mot">' + esc(mot) + "</span>" : "")) +
+      "</button>";
   }
-  // Après chaque affichage et quand la largeur change : autant de colonnes que la largeur en loge (196 px au moins chacune),
-  // puis, pour chaque créneau, ses cases si elles tiennent dans sa hauteur, sinon son résumé (« 1 libre sur 6 »).
+
+  // Un bloc de créneau, aussi large que sa durée (colonnes de la grille : de la borne « de » à la borne « a »).
+  // Cases ou résumé, la règle : un créneau d'1 h ou plus montre toujours ses cases, tant qu'elles tiennent en 6 rangées (à 1440 px et
+  // plus, la case rétrécit avec le bloc, jusqu'à 44 px) ; un créneau de moins d'1 h montre ses cases si son bloc en loge une (100 px),
+  // sinon le résumé étroit ; au-delà de 6 rangées, le résumé large. Un créneau fermé : son étiquette, le mot seul, ou les rayures seules.
+  function blocCreneau(e, p, c, de, a, largeurBloc, actif) {
+    var place = ' style="grid-column:' + de + " / " + a + '"';
+    if (c.places === 0) {
+      var lu = M("creneauFermeLu", { poste: p.nom, horaire: horaireLu(e, c) });
+      var contenu = largeurBloc >= BLOC_ETIQUETTE ? etiquetteFerme(e, c)
+        : largeurTexte(M("creneauFerme"), 600) <= largeurBloc - MARGE_BLOC
+          ? '<span class="ferme-mot" role="img" aria-label="' + esc(lu) + '">' + esc(M("creneauFerme")) + "</span>"
+          : '<span class="visuellement-cache">' + esc(lu) + "</span>";
+      return '<div class="bloc-creneau bloc-creneau--ferme"' + place + ' data-creneau="' + esc(c.id) + '" title="' + esc(lu) + '">' + contenu + "</div>";
+    }
+    var interieur = largeurBloc - MARGE_BLOC;
+    var parRangee = Math.max(1, Math.floor((interieur + ECART_CASES) / (CASE_MIN + ECART_CASES)));
+    var rangees = Math.ceil(c.places / parRangee);
+    var mode = Ev.dureeCreneau(c) >= 60
+      ? (interieur < CASE_ETROITE ? "etroit" : rangees > RANGEES_MAX ? "large" : "cases")
+      : (largeurBloc < BLOC_MIN ? "etroit" : rangees > RANGEES_MAX ? "large" : "cases");
+    if (mode === "cases") { return '<div class="bloc-creneau"' + place + ' data-creneau="' + esc(c.id) + '">' + casesCreneau(e, c, actif) + "</div>"; }
+    return '<div class="bloc-creneau bloc-creneau--resume' + (mode === "etroit" ? " bloc-creneau--etroit" : "") + '"' + place + ' data-creneau="' + esc(c.id) + '">' +
+      htmlResume(e, p, c, mode === "large", largeurBloc) + "</div>";
+  }
+
+  // Un jour du tableau : son titre (s'il y en a un), sa ligne des heures, puis une ligne par poste.
+  // o : { col (largeur de la colonne des noms), place (largeur offerte aux heures), plancher (sous 1440 px), titre, actif }.
+  // L'échelle, dans cet ordre : le jour remplit la largeur ; 1 h mesure 200 px au plus ; sous 1440 px, le plus court des créneaux
+  // d'1 h ou plus garde 100 px, et le tableau défile de côté dans son cadre. Chaque borne tombe sur un pixel entier.
+  function htmlJour(e, j, o) {
+    var echelle = Math.min(o.place / (j.fin - j.debut), HEURE_MAX / 60);
+    if (o.plancher) {
+      var longs = [];
+      j.lignes.forEach(function (l) { l.creneaux.forEach(function (c) { if (Ev.dureeCreneau(c) >= 60) { longs.push(Ev.dureeCreneau(c)); } }); });
+      if (longs.length) { echelle = Math.max(echelle, BLOC_MIN / Math.min.apply(null, longs)); }
+    }
+    var x = function (m) { return Math.round((m - j.debut) * echelle); };
+    var largeur = x(j.fin);
+    var bornes = bornesDuJour(j);
+    var rang = {};
+    bornes.forEach(function (b, i) { rang[b] = i + 2; }); // la colonne 1 est celle des noms
+    var colonnes = [o.col + "px"];
+    for (var i = 0; i < bornes.length - 1; i++) { colonnes.push((x(bornes[i + 1]) - x(bornes[i])) + "px"); }
+    var heures = heuresDuJour(j, x, function (t) { return largeurTexte(t, 400); }, 4, 8);
+    // Un trait à chaque heure ronde et à la dernière fin (le premier début est le bord de la colonne des noms), sans coupure
+    // d'une ligne à l'autre : il est dessiné dans le fond de chaque ligne, les blocs passent dessus.
+    var traits = heures.slice(1).map(function (h) { return Math.min(x(h.minutes), largeur - 1); });
+    var fond = function (decalage) {
+      return traits.map(function (t) { return "linear-gradient(var(--trait), var(--trait)) " + (t + decalage) + "px 0 / 1px 100% no-repeat"; }).join(", ") || "none";
+    };
+    var html = '<section class="section jour-tableau" data-jour="' + j.jour + '">' +
+      (o.titre ? '<h2 class="section-titre">' + esc(dateLongue(L.ajouterJours(L.dateEvenement(e), j.jour))) + "</h2>" : "") +
+      '<div class="tableau-jour" style="width:' + (o.col + largeur) + "px; --colonnes:" + colonnes.join(" ") + "; --traits:" + fond(o.col) + "; --traits-heures:" + fond(0) + '">' +
+      '<div class="ligne-heures" aria-hidden="true"><div class="coin-heures" style="width:' + o.col + 'px"></div>' +
+      '<div class="piste-heures" style="width:' + largeur + 'px">' +
+      heures.filter(function (h) { return h.ecrite; }).map(function (h) {
+        return '<span class="heure discret' + (h.fin ? " heure--fin" : "") + '" style="' + (h.fin ? "right:" + (largeur - x(h.minutes) + 4) : "left:" + (x(h.minutes) + 4)) + 'px">' + esc(h.texte) + "</span>";
+      }).join("") + "</div></div>" +
+      '<div class="cadre-tableau"><div class="lignes-postes" style="width:' + (o.col + largeur) + 'px">';
+    j.lignes.forEach(function (l) {
+      html += '<div class="ligne-poste"><h3 class="tete-poste">' + esc(l.poste.nom) + "</h3>" +
+        l.creneaux.map(function (c) {
+          var d = Ev.enMinutes(c.debut), f = Ev.enMinutes(c.fin);
+          return blocCreneau(e, l.poste, c, rang[d], rang[f], x(f) - x(d), o.actif);
+        }).join("") + "</div>";
+    });
+    return html + "</div></div></div></section>";
+  }
+
+  // Le tableau de l'événement, à la largeur donnée. Un jour a son titre dès que ce n'est pas le seul jour d'un événement d'un seul jour.
+  function htmlGrille(e, largeur) {
+    var jours = Ev.joursDeLaGrille(e, horairePoste);
+    if (!jours.length) { return ""; }
+    var col = Math.round(Math.min(152, Math.max(128, window.innerWidth * 0.11)));
+    var titre = !!e.deuxJours || jours.length > 1 || jours[0].jour !== 0;
+    var actif = !L.estPasse(e);
+    return jours.map(function (j) {
+      return htmlJour(e, j, { col: col, place: Math.max(0, largeur - col), plancher: window.innerWidth < LARGE, titre: titre, actif: actif });
+    }).join("");
+  }
+
+  // Après chaque affichage et quand la largeur change : le tableau est redessiné à la largeur de la page.
   function ajusterTableau() {
     var grille = document.querySelector("#vue .grille-volontaires");
     if (!grille) { return; }
-    var largeur = grille.clientWidth;
+    var largeur = Math.floor(grille.clientWidth);
     if (!largeur) { return; } // au téléphone, le tableau est caché
+    var cle = largeur + "/" + window.innerWidth;
+    if (grille.getAttribute("data-largeur") === cle) { return; }
     var e = evenementAffiche(grille.getAttribute("data-evenement"));
     if (!e) { return; }
-    var n = Math.max(1, Math.floor((largeur - LARGEUR_HEURES) / (COLONNE_MIN + ECART_COLONNES)));
-    if (grille.getAttribute("data-colonnes") !== String(n)) {
-      grille.innerHTML = htmlTableau(e, n);
-      grille.setAttribute("data-colonnes", String(n));
-    }
-    Array.prototype.forEach.call(grille.querySelectorAll(".bloc-creneau[data-creneau]"), function (b) {
-      b.classList.remove("bloc-creneau--resume");
-      if (b.scrollHeight > b.clientHeight + 0.5) { b.classList.add("bloc-creneau--resume"); }
+    grille.innerHTML = htmlGrille(e, largeur);
+    grille.setAttribute("data-largeur", cle);
+  }
+  // Sous 1440 px, le tableau d'un jour peut défiler de côté dans son cadre : sa ligne des heures, restée en haut de l'écran, le suit.
+  function suivreTableau(cadre) {
+    var piste = cadre.parentNode.querySelector(".piste-heures");
+    if (piste) { piste.style.transform = "translateX(" + (-cadre.scrollLeft) + "px)"; }
+  }
+  document.addEventListener("scroll", function (ev) {
+    var cadre = ev.target;
+    if (cadre && cadre.classList && cadre.classList.contains("cadre-tableau")) { suivreTableau(cadre); }
+  }, true);
+  // La police chargée, les mots sont mesurés de nouveau : le tableau et la feuille sont redessinés une fois.
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () {
+      largeursTexte = {};
+      var grille = document.querySelector("#vue .grille-volontaires");
+      if (grille) { grille.removeAttribute("data-largeur"); ajusterTableau(); }
+      var feuille = document.getElementById("feuille");
+      if (feuille && feuille.getAttribute("data-evenement")) { remplirFeuille(feuille.getAttribute("data-evenement")); }
     });
   }
 
@@ -1031,7 +1197,12 @@
     var e = evenementAffiche((bouton.closest(".grille-volontaires") || bouton).getAttribute("data-evenement"));
     var c = e && L.trouverCreneau(e, bouton.getAttribute("data-resume"));
     if (!f || !c || f.open) { return; }
-    document.getElementById("fenetre-cases-titre").textContent = M("fenetreCasesTitre", { poste: nomDuPoste(e, c), horaire: c.horaire });
+    // Demande 020b (choix 20) : le titre nomme le jour quand le tableau en montre plusieurs ; ses heures ne se coupent pas.
+    var titre = document.getElementById("fenetre-cases-titre");
+    if (Ev.joursDeLaGrille(e, horairePoste).length > 1 || e.deuxJours) {
+      var q = quoiCreneau(e, c);
+      titre.innerHTML = horaireInsecable(M("fenetreCasesTitreJour", reperHoraire(q)), q.horaire);
+    } else { titre.textContent = M("fenetreCasesTitre", { poste: nomDuPoste(e, c), horaire: c.horaire }); }
     document.getElementById("fenetre-cases-liste").innerHTML = casesCreneau(e, c, !L.estPasse(e));
     document.getElementById("fenetre-cases-fermer").textContent = M("fenetreFermer");
     retourCases = bouton;
@@ -1065,6 +1236,186 @@
     });
   })();
 
+  // ---------- N23 · La feuille imprimée (demande 020b) : A4 paysage, 12 points, sans la couleur ----------
+  // La feuille est écrite dans #feuille (index.html) chaque fois que le tableau est affiché ; l'écran ne la montre jamais, et sur le
+  // papier elle remplace tout le reste (feuille de style). « Imprimer le tableau » et le menu du navigateur donnent donc la même
+  // feuille, fenêtre ouverte ou non. Elle ne porte que le prénom et l'initiale : ni nom complet, ni contact, ni bouton, ni adresse.
+  // Mesures en millimètres (essai 2, prescription de la direction artistique du 3 déc.) : 277 mm utiles, 25 mm pour les noms des
+  // postes, 252 mm pour les heures (52 mm par heure au plus). Dans un bloc : 1 point de marge et un demi-trait de chaque côté
+  // (0,9 mm en tout) ; une case demande 23 mm, deux cases côte à côte sont séparées de 4 points (1,4 mm).
+  var FEUILLE = { noms: 25, heures: 252, heureMax: 52, etroit: 24, caseMin: 23, margeBloc: 0.9, ecart: 1.41, cadreLibre: 1.41, pxEnMm: 25.4 / 96 };
+  function mm(n) { return (Math.round(n * 100) / 100) + "mm"; }
+  function largeurMm(texte, graisse) { return largeurTexte(texte, graisse) * FEUILLE.pxEnMm; }
+
+  // Les cases d'un créneau sur le papier : le prénom et l'initiale sans cadre, « Libre » dans un cadre, « Fermé » en toutes lettres.
+  // Aucune case n'est marquée comme celle de la personne qui imprime (réponse 8 du 2 déc.).
+  function casesFeuille(c, groupe) {
+    if (c.places === 0) { return '<span class="f-case f-case--ferme">' + esc(MA("creneauFerme")) + "</span>"; }
+    var html = c.inscrits.map(function (v) { return '<span class="f-case f-case--prise">' + esc(L.nomPublic(v, groupe)) + "</span>"; }).join("");
+    for (var i = 0; i < L.placesRestantes(c); i++) { html += '<span class="f-case f-case--libre">' + esc(MA("caseLibre")) + "</span>"; }
+    return html;
+  }
+
+  // Un créneau reste-t-il dans la grille du papier ? Trop étroit pour un prénom (moins de 24 mm) : il part dans la liste « Créneaux
+  // courts » dès qu'il a un inscrit ou qu'il est fermé ; sans inscrit, il reste dans la grille tant que « Libre » y tient.
+  // Plus large : il y reste. Un nom plus large que sa case passe à la ligne entre le prénom et l'initiale, ou au trait d'union ; il
+  // ne part dans la liste que si un morceau du prénom, seul, est plus large que la case (choix d'apparence 6 de la direction artistique).
+  function dansLaGrilleFeuille(c, largeurBloc, groupe) {
+    var utile = largeurBloc - FEUILLE.margeBloc;
+    if (largeurBloc < FEUILLE.etroit) {
+      return c.places > 0 && !c.inscrits.length && largeurMm(MA("caseLibre"), 600) + FEUILLE.cadreLibre <= utile;
+    }
+    if (c.places === 0) { return true; }
+    var parRangee = Math.max(1, Math.floor((utile + FEUILLE.ecart) / (FEUILLE.caseMin + FEUILLE.ecart)));
+    var caseUtile = (utile - (parRangee - 1) * FEUILLE.ecart) / parRangee;
+    return c.inscrits.every(function (v) {
+      return L.prenomDe(v, groupe).split(/\s+|(?<=-)/).every(function (morceau) { return largeurMm(morceau, 400) <= caseUtile; });
+    });
+  }
+
+  function enTeteFeuille(e, jour) { return MA("feuilleEnTete", { evenement: e.titre, jour: jour }); }
+
+  // Une liste de la feuille (« Créneaux courts » sous son jour, « Autres créneaux » à la fin) : une ligne par créneau, son nom à gauche,
+  // ses cases à droite. Son en-tête (l'événement et le jour, puis le titre de la liste) se répète si la liste change de page.
+  function listeFeuille(e, jour, titre, creneaux, groupe, nom) {
+    return '<table class="f-liste"><colgroup><col class="f-col-nom"><col></colgroup><thead><tr><th colspan="2"><span class="f-rappel">' + esc(enTeteFeuille(e, jour)) + '</span><span class="f-sous-titre">' + esc(titre) + "</span></th></tr></thead><tbody>" +
+      creneaux.map(function (c) { return '<tr><th scope="row">' + nom(c) + '</th><td><div class="f-cases f-cases--ligne">' + casesFeuille(c, groupe) + "</div></td></tr>"; }).join("") +
+      "</tbody></table>";
+  }
+
+  // La grille d'un jour : un tableau dont l'en-tête (l'événement et le jour, puis la ligne des heures) se répète sur chaque page ;
+  // une ligne par poste, jamais coupée entre deux pages. Les colonnes sont les bornes du jour, à l'échelle du papier.
+  function jourFeuille(e, j, groupe) {
+    var echelle = Math.min(FEUILLE.heures / (j.fin - j.debut), FEUILLE.heureMax / 60);
+    var x = function (m) { return (m - j.debut) * echelle; };
+    var bornes = bornesDuJour(j);
+    var rang = {};
+    bornes.forEach(function (b, i) { rang[b] = i; });
+    var jour = fmtLong.format(L.ajouterJours(L.dateEvenement(e), j.jour));
+    // 2 points entre un trait et son heure, 4 points entre deux heures (N23) : 0,7 mm et 1,4 mm.
+    var heures = heuresDuJour(j, x, function (t) { return largeurMm(t, 400); }, 0.7, 1.4);
+    var estTrait = {};
+    heures.forEach(function (h) { estTrait[h.minutes] = true; });
+    var html = '<table class="f-grille" style="width:' + mm(FEUILLE.noms + x(j.fin)) + '"><colgroup><col style="width:' + mm(FEUILLE.noms) + '">';
+    for (var i = 0; i < bornes.length - 1; i++) { html += '<col style="width:' + mm(x(bornes[i + 1]) - x(bornes[i])) + '">'; }
+    html += '</colgroup><thead><tr><th class="f-titre" colspan="' + bornes.length + '">' + esc(enTeteFeuille(e, jour)) + '</th></tr><tr class="f-heures"><th></th>';
+    // La ligne des heures : une cellule d'un trait au suivant ; la dernière porte aussi la dernière fin, à droite.
+    for (var k = 0; k < heures.length - 1; k++) {
+      var h = heures[k], suivante = heures[k + 1];
+      html += '<th colspan="' + (rang[suivante.minutes] - rang[h.minutes]) + '">' + (h.ecrite ? '<span class="f-heure">' + esc(h.texte) + "</span>" : "") +
+        (suivante.fin ? '<span class="f-heure f-heure--fin">' + esc(suivante.texte) + "</span>" : "") + "</th>";
+    }
+    html += "</tr></thead><tbody>";
+    var courts = [];
+    j.lignes.forEach(function (l) {
+      // Deux créneaux d'un même poste qui se chevauchent (saisis à la main avant la 020) : une ligne de plus pour ce poste.
+      var rangs = [];
+      l.creneaux.forEach(function (c) {
+        var libre = rangs.filter(function (r) { return Ev.enMinutes(r[r.length - 1].fin) <= Ev.enMinutes(c.debut); })[0];
+        if (libre) { libre.push(c); } else { rangs.push([c]); }
+      });
+      rangs.forEach(function (creneaux, n) {
+        html += "<tr>" + (n === 0 ? '<th class="f-poste" scope="row"' + (rangs.length > 1 ? ' rowspan="' + rangs.length + '"' : "") + ">" + esc(l.poste.nom) + "</th>" : "");
+        var i = 0;
+        creneaux.forEach(function (c) {
+          var d = rang[Ev.enMinutes(c.debut)], f = rang[Ev.enMinutes(c.fin)];
+          for (; i < d; i++) { html += '<td class="f-vide' + (estTrait[bornes[i]] ? " f-trait" : "") + '"></td>'; }
+          var largeurBloc = x(Ev.enMinutes(c.fin)) - x(Ev.enMinutes(c.debut));
+          var garde = dansLaGrilleFeuille(c, largeurBloc, groupe);
+          if (!garde) { courts.push(c); }
+          html += '<td class="f-bloc' + (garde ? (c.places === 0 ? " f-bloc--ferme" : "") : " f-bloc--parti") + '" colspan="' + (f - d) + '">' +
+            (garde ? '<div class="f-cases">' + casesFeuille(c, groupe) + "</div>" : "") + "</td>";
+          i = f;
+        });
+        for (; i < bornes.length - 1; i++) { html += '<td class="f-vide' + (estTrait[bornes[i]] ? " f-trait" : "") + '"></td>'; }
+        html += "</tr>";
+      });
+    });
+    html += "</tbody></table>";
+    if (courts.length) {
+      html += listeFeuille(e, jour, MA("feuilleCreneauxCourts"), courts, groupe, function (c) {
+        var horaire = horaires(c.debut, c.fin);
+        return horaireInsecable(MA("feuilleCreneauCourt", reperHoraire({ poste: nomDuPoste(e, c), horaire: horaire })), horaire);
+      });
+    }
+    return '<section class="f-jour">' + html + "</section>";
+  }
+
+  function htmlFeuille(e, groupe) {
+    var jours = Ev.joursDeLaGrille(e, horairePoste);
+    var html = jours.map(function (j) { return jourFeuille(e, j, groupe); }).join("");
+    var autres = e.creneaux.filter(function (c) { return !dansLaGrille(e, c); });
+    if (autres.length) {
+      html += '<section class="f-jour">' + listeFeuille(e, minuscule(dateEvenementLongue(e)), MA("autresCreneaux"), autres, groupe, function (c) {
+        return esc(nomDuPoste(e, c)) + '<span class="f-horaire">' + esc(c.horaire) + "</span>";
+      }) + "</section>";
+    }
+    return html;
+  }
+
+  // Écrit la feuille de l'événement affiché, ou la vide. Le format de la page (A4 paysage, marges de 10 mm) ne vaut que pour elle :
+  // il est posé avec la feuille et retiré avec elle, les autres écrans imprimés gardent leur sens.
+  function remplirFeuille(evenementId) {
+    var feuille = document.getElementById("feuille");
+    if (!feuille) { return; }
+    var e = evenementId ? evenementAffiche(evenementId) : null;
+    var page = document.getElementById("page-feuille");
+    if (!e) {
+      feuille.innerHTML = "";
+      feuille.removeAttribute("data-evenement");
+      document.body.classList.remove("avec-feuille");
+      if (page) { page.remove(); }
+      return;
+    }
+    feuille.innerHTML = htmlFeuille(e, contexteVolontaires(e).groupe);
+    feuille.setAttribute("data-evenement", e.id);
+    document.body.classList.add("avec-feuille");
+    if (!page) {
+      page = document.createElement("style");
+      page.id = "page-feuille";
+      page.textContent = "@page { size: A4 landscape; margin: 10mm; }";
+      document.head.appendChild(page);
+    }
+  }
+
+  // ---------- Demande 020b : exporter les inscrits ----------
+  // Le bureau seul, pour un événement à venir : la règle (js/evenements.js) refuse tous les autres, un geste fabriqué ne donne aucun
+  // fichier. Une fenêtre dit d'abord ce que le fichier contient ; aucun inscrit : elle le dit, avec « Fermer » seul.
+  function exportDesInscrits(evenementId) {
+    if (parLien || !estAsso()) { return { ok: false, raison: "droits" }; }
+    return Ev.exporterInscrits(G(), moi(), evenementId, {
+      colonnes: M("exportColonnes"), jour: function (d) { return fmtLongAnnee.format(d); }, heure: heureLisible, horaire: horairePoste
+    });
+  }
+  function demanderExport(bouton) {
+    var id = bouton.getAttribute("data-exporter");
+    var r = exportDesInscrits(id);
+    if (!r.ok) { return; }
+    if (!r.n) { informer(M("exportVide")); return; }
+    confirmer(Mn("exportQuestion", r.n), M("telechargerLeFichier"), function () { telechargerExport(id); }, true);
+  }
+  function telechargerExport(evenementId) {
+    var r = exportDesInscrits(evenementId);
+    if (!r.ok || !r.n) { return; }
+    var nom = M("exportFichier", { id: evenementId });
+    var url = URL.createObjectURL(new Blob([r.csv], { type: "text/csv;charset=utf-8" }));
+    telecharger(nom, url);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+    // Le message existant, sous les outils ; le curseur revient sur « Exporter les inscrits ».
+    var outils = document.getElementById("outils-volontaires"), ancien = document.getElementById("export-fait");
+    if (ancien) { ancien.remove(); }
+    if (outils) {
+      var p = document.createElement("p");
+      p.className = "message-ok";
+      p.id = "export-fait";
+      p.setAttribute("role", "status");
+      p.textContent = M("essaiEnregistre", { nom: nom });
+      outils.parentNode.insertBefore(p, outils.nextSibling);
+    }
+    var bouton = document.getElementById("exporter-inscrits");
+    if (bouton) { bouton.focus({ preventScroll: true }); }
+  }
+
   // ---------- Demande 020 : créer un poste ----------
   // Le bureau seul, événement à venir. Après « Créer le poste », le formulaire reste ouvert avec la même période, la même durée
   // et les mêmes places : seul le nom est vidé, pour enchaîner les postes.
@@ -1072,10 +1423,10 @@
 
   function valeursPoste(e) {
     if (posteGarde && posteGarde.evenement === e.id) { return posteGarde.valeurs; }
-    var v = { debut: "", fin: "", duree: "60", dureeAutre: "", places: "2" };
+    var v = { jour: "0", debut: "", fin: "", duree: "60", dureeAutre: "", places: "2" };
     // Sinon, les heures du poste précédent.
     var precedent = postesDe(e)[postesDe(e).length - 1];
-    var siens = precedent ? Ev.creneauxDuPoste(e, precedent).filter(dansLeTableau) : [];
+    var siens = precedent ? Ev.creneauxDuPoste(e, precedent).filter(function (c) { return dansLaListe(e, c); }) : [];
     if (siens.length) {
       v.debut = siens.map(function (c) { return c.debut; }).sort()[0];
       v.fin = siens.map(function (c) { return c.fin; }).sort().pop();
@@ -1089,9 +1440,17 @@
     var v = valeursPoste(e);
     var valeur = function (x) { return x ? ' value="' + esc(x) + '"' : ""; };
     var durees = Ev.DUREES.map(function (d) { return { valeur: String(d), titre: texteDuree(d) }; }).concat([{ valeur: "autre", titre: M("dureeAutre") }]);
+    // Demande 020b (réponse 2 du 2 déc.) : le choix « Jour », toujours affiché, entre le nom et les heures : « La veille », puis le ou
+    // les jours de l'événement ; celui de l'événement (le premier, s'il en a deux) est choisi d'avance.
+    var jours = Ev.joursPoste(e).map(function (j) {
+      var d = L.ajouterJours(L.dateEvenement(e), j);
+      return { valeur: String(j), titre: j === -1 ? M("jourPosteVeille", { jour: fmtLong.format(d) }) : dateLongue(d) };
+    });
+    var jourChoisi = jours.some(function (j) { return j.valeur === String(v.jour); }) ? String(v.jour) : "0";
     var html = retour(hrefEvenement(e, "volontaires"), e.titre) + entete(G().nom, M("creerUnPoste")) + bandeauMessage() +
       '<form class="form-poste" data-evenement="' + esc(e.id) + '" novalidate>' +
       champ("nom-poste", M("champNomPoste"), 'autocomplete="off" autocapitalize="sentences" maxlength="' + Ev.LIMITES_POSTE.nom + '"', M("champNomPosteAide")) +
+      choix("jour-poste", M("champJourPoste"), jours, [jourChoisi], "radio", "choix--jour") +
       '<div class="champs-ligne">' +
       champ("debut-poste", M("champDebutCreneau"), valeur(v.debut), "", "time") +
       champ("fin-poste", M("champFinCreneau"), valeur(v.fin), "", "time") + "</div>" +
@@ -1112,7 +1471,7 @@
   function saisiePoste(form) {
     var el = form.elements;
     return {
-      nom: el["nom-poste"].value, debut: el["debut-poste"].value, fin: el["fin-poste"].value,
+      nom: el["nom-poste"].value, jour: valeurRadio(form, "jour-poste"), debut: el["debut-poste"].value, fin: el["fin-poste"].value,
       duree: valeurRadio(form, "duree"), dureeAutre: el["duree-autre"].value, places: el["places-poste"].value
     };
   }
@@ -1126,7 +1485,13 @@
     if (!v.ok) { z.hidden = true; z.textContent = ""; return; }
     var n = v.creneaux.length, dernier = v.creneaux[n - 1];
     var court = Ev.enMinutes(dernier.fin) - Ev.enMinutes(dernier.debut);
-    var t = Mn("apercuCreneaux", n, { duree: texteDuree(v.valeurs.duree), debut: heureLisible(v.valeurs.debut), fin: heureLisible(v.valeurs.fin) });
+    // Demande 020b : l'aperçu nomme le jour dès que ce n'est pas le seul jour de l'événement.
+    var mots = { duree: texteDuree(v.valeurs.duree), debut: heureLisible(v.valeurs.debut), fin: heureLisible(v.valeurs.fin) };
+    var t;
+    if (v.valeurs.jour !== 0 || e.deuxJours) {
+      mots.jour = fmtLong.format(L.ajouterJours(L.dateEvenement(e), v.valeurs.jour));
+      t = Mn("apercuCreneauxJour", n, mots);
+    } else { t = Mn("apercuCreneaux", n, mots); }
     if (court < v.valeurs.duree) { t += " " + M("apercuDernierPlusCourt", { horaire: horaires(dernier.debut, dernier.fin), duree: texteDuree(court) }); }
     z.textContent = t;
     z.hidden = false;
@@ -1135,27 +1500,32 @@
   function envoyerPoste(form) {
     var eid = form.getAttribute("data-evenement");
     var saisie = saisiePoste(form);
-    var r = Ev.creerPoste(G(), moi(), eid, saisie, horaires);
+    var r = Ev.creerPoste(G(), moi(), eid, saisie, horairePoste);
     if (!r.ok && r.raison !== "saisie") { aller("#evenement/" + eid + "/volontaires"); return; }
     var x = r.erreurs || {};
     erreurGenerale(form, x.periode ? M(x.periode === "trop" ? "erreurTropDeCreneaux" : "erreurDureeTropLongue") : "");
     if (montrerErreurs(form, ["nom-poste", "debut-poste", "fin-poste", "duree", "duree-autre", "places-poste"],
       { "nom-poste": x.nom, "debut-poste": x.debut, "fin-poste": x.fin, "duree": x.duree, "duree-autre": x.dureeAutre, "places-poste": x.places }, {
         "nom-poste:vide": M("erreurNomPosteVide"), "nom-poste:long": M("erreurTropLong"), "nom-poste:double": M("erreurNomPosteDouble"),
+        "nom-poste:double-jour": M("erreurNomPosteDoubleJour"),
         "debut-poste": M("erreurDebutVide"), "fin-poste:vide": M("erreurFinVide"), "fin-poste:avant": M("erreurFinAvantDebut"),
         "duree": M("erreurDureeAutre"), "duree-autre": M("erreurDureeAutre"), "places-poste": M("erreurPlacesPoste")
       })) { return; }
     if (!r.ok) { form.querySelector('input[name="duree"]:checked, input[name="duree"]').focus(); return; }
     sauver();
-    posteGarde = { evenement: eid, valeurs: { debut: saisie.debut, fin: saisie.fin, duree: saisie.duree, dureeAutre: saisie.dureeAutre, places: saisie.places } };
-    message = Mn("posteCree", r.creneaux.length, { nom: r.poste.nom });
+    // Demande 020b (choix 26) : d'un poste au suivant, le jour choisi reste, sauf « La veille », qui revient au jour de l'événement.
+    posteGarde = { evenement: eid, valeurs: { jour: r.jour === -1 ? "0" : String(r.jour), debut: saisie.debut, fin: saisie.fin, duree: saisie.duree, dureeAutre: saisie.dureeAutre, places: saisie.places } };
+    // Même nom sur un autre jour : les créneaux rejoignent le poste, et le message le dit.
+    message = r.complete
+      ? Mn("posteComplete", r.creneaux.length, { nom: r.poste.nom, jour: fmtLong.format(L.ajouterJours(L.dateEvenement(r.evenement), r.jour)) })
+      : Mn("posteCree", r.creneaux.length, { nom: r.poste.nom });
     aller(location.hash);
   }
 
   // ---------- Demande 020 : partager le tableau ----------
   // Copier le lien, l'envoyer sur WhatsApp, le QR code affiché d'emblée ; l'adresse n'est jamais écrite à l'écran.
   function ecranPartager(e) {
-    var texteWhatsapp = M("messageCoupsDeMain", { nom: e.titre, date: fmtLong.format(L.dateEvenement(e)), lien: lienParent(e.id) });
+    var texteWhatsapp = M("messageCoupsDeMain", { nom: e.titre, date: minuscule(dateEvenementLongue(e)), lien: lienParent(e.id) });
     var html = retour(hrefEvenement(e, "volontaires"), M("ongletVolontaires")) + entete(e.titre, M("partageTitre")) +
       '<p class="discret">' + esc(M("partageTexte")) + "</p>" +
       '<button type="button" class="bouton bouton--principal" id="copier-tableau" data-copier-tableau="' + esc(e.id) + '">' + esc(M("msgLienCopier")) + "</button>" +
@@ -1349,7 +1719,11 @@
       var el = form.querySelector("#champ-" + n);
       // Une zone de saisie sur plusieurs lignes est un champ comme un autre (demande 009).
       var saisie = !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA");
-      if (saisie) { el.setAttribute("aria-invalid", texte ? "true" : "false"); }
+      if (saisie) {
+        el.setAttribute("aria-invalid", texte ? "true" : "false");
+        // Le contenu refusé est retenu (hors du HTML) : voir contenuRefuse.
+        el.contenuRefuse = texte ? el.value : undefined;
+      }
       if (texte && !premier) { premier = saisie ? el : form.querySelector("#champ-" + n + " input"); }
     });
     if (premier) { premier.focus(); }
@@ -1363,6 +1737,13 @@
   // La phrase sous l'heure de fin porte aussi sur l'heure de début quand elle les compare : elle s'efface si l'une des deux change.
   var ERREURS_A_DEUX = { "debut-evenement": "fin-evenement", "debut-creneau": "fin-creneau", "debut-poste": "fin-poste" };
   var CODES_A_DEUX = ["sans-debut", "avant"];
+
+  // Correction du 2026-12-01 (demande 021) : une phrase ne disparaît que quand son propre champ est corrigé. Quand le curseur
+  // quitte un champ dont le contenu vient d'être refusé (montrerErreurs le déplace vers le premier champ faux), le champ émet
+  // « change » sans avoir changé depuis le refus : sa phrase reste. La frappe (« input ») l'efface toujours, comme avant.
+  function contenuRefuse(c) {
+    return c.contenuRefuse !== undefined && c.value === c.contenuRefuse;
+  }
 
   function effacerErreur(c) {
     var form = c.form;
@@ -1423,6 +1804,7 @@
       champ("nom-evenement", M("champNomEvenement"), 'autocomplete="off" autocapitalize="sentences" maxlength="60"' + (idee ? ' value="' + esc(propose.nom) + '"' : ""),
         M("champNomEvenementAide"), "", "", propose && propose.raccourci ? M("msgIdeeNomRaccourci") : "") +
       champ("date-evenement", M("champDateEvenement"), 'min="' + esc(Ev.ecrireDate(L.aujourdhui())) + '"', "", "date") +
+      caseDeuxJours(false) +
       champ("debut-evenement", M("champDebutEvenement"), "", "", "time") +
       champ("fin-evenement", M("champFinEvenement"), "", "", "time") +
       champ("lieu-evenement", M("champLieuEvenement"), 'autocomplete="off" autocapitalize="sentences" maxlength="60"', "") +
@@ -1432,11 +1814,39 @@
     return { titre: M("creerUnEvenement"), onglet: "evenements", html: html, champ: idee ? "date-evenement" : "nom-evenement" };
   }
 
+  // Demande 020b : sous la date, la case « Sur deux jours ». Cochée, et la date remplie, une ligne dit la fin : « Jusqu'au dimanche
+  // 14 juin. » La date de fin est le lendemain ; elle ne se tape pas.
+  function caseDeuxJours(cochee) {
+    return '<div class="champ-deux-jours" id="champ-deux-jours"><label class="choix-option">' +
+      '<input type="checkbox" name="deux-jours"' + (cochee ? " checked" : "") + ' aria-describedby="erreur-deux-jours">' +
+      '<span class="choix-texte"><span class="choix-titre">' + esc(M("champDeuxJours")) + '</span><span class="choix-detail" id="detail-deux-jours" aria-live="polite" hidden></span></span></label>' +
+      '<p class="champ-erreur" id="erreur-deux-jours"></p></div>';
+  }
+  function majDeuxJours(form) {
+    var detail = form.querySelector("#detail-deux-jours");
+    if (!detail) { return; }
+    var date = Ev.lireDate(form.elements["date-evenement"].value);
+    var montre = form.elements["deux-jours"].checked && !!date;
+    detail.hidden = !montre;
+    detail.textContent = montre ? M("champDeuxJoursDetail", { jour: fmtLong.format(L.ajouterJours(date, 1)) }) : "";
+  }
+
+  // La date d'un événement en mots : « Samedi 13 juin » ; sur deux jours, « Samedi 13 et dimanche 14 juin » (choix 13).
+  function dateEvenementLongue(e) {
+    var d = L.dateEvenement(e);
+    if (!e.deuxJours) { return dateLongue(d); }
+    var f = L.ajouterJours(d, 1);
+    return majuscule(MA("evenementDeuxJours", { premier: (d.getMonth() === f.getMonth() ? fmtJour : fmtLong).format(d), second: fmtLong.format(f) }));
+  }
+
   // Les erreurs du formulaire d'événement (création et modification) ; rend vrai s'il y en a.
   function erreursEvenement(form, r) {
     var e = r.erreurs || {};
-    return montrerErreurs(form, ["nom-evenement", "date-evenement", "fin-evenement", "lieu-evenement"],
-      { "nom-evenement": e.titre, "date-evenement": e.date, "fin-evenement": e.fin, "lieu-evenement": e.lieu }, {
+    var evenement = form.hasAttribute("data-evenement") ? L.trouverEvenement(G(), form.getAttribute("data-evenement")) : null;
+    var second = evenement ? fmtLong.format(L.ajouterJours(L.dateEvenement(evenement), 1)) : "";
+    return montrerErreurs(form, ["nom-evenement", "date-evenement", "deux-jours", "fin-evenement", "lieu-evenement"],
+      { "nom-evenement": e.titre, "date-evenement": e.date, "deux-jours": e.deuxJours, "fin-evenement": e.fin, "lieu-evenement": e.lieu }, {
+        "deux-jours:creneaux": M("erreurDeuxJoursCreneaux", { jour: second }),
         "nom-evenement:vide": M("erreurNomEvenementVide"), "nom-evenement:long": M("erreurNomGroupeLong"),
         "date-evenement:vide": M("erreurDateVide"), "date-evenement:passee": M("erreurDatePassee"),
         "fin-evenement:sans-debut": M("erreurFinSansDebut"), "fin-evenement:avant": M("erreurFinAvantDebut"),
@@ -1447,7 +1857,7 @@
   function saisieEvenement(form) {
     var el = form.elements;
     return {
-      titre: el["nom-evenement"].value, date: el["date-evenement"].value,
+      titre: el["nom-evenement"].value, date: el["date-evenement"].value, deuxJours: !!el["deux-jours"] && el["deux-jours"].checked,
       debut: el["debut-evenement"].value, fin: el["fin-evenement"].value, lieu: el["lieu-evenement"].value
     };
   }
@@ -1480,6 +1890,7 @@
 
   // La date d'un événement dans une phrase : « vendredi 27 novembre », avec l'année s'il est passé.
   function dateEnPhrase(e) {
+    if (e.deuxJours) { return minuscule(dateEvenementLongue(e)) + (L.estPasse(e) ? " " + L.dateEvenement(e).getFullYear() : ""); }
     return (L.estPasse(e) ? fmtLongAnnee : fmtLong).format(L.dateEvenement(e));
   }
 
@@ -1499,6 +1910,7 @@
       '<form class="form-evenement" data-evenement="' + esc(e.id) + '" novalidate>' +
       champ("nom-evenement", M("champNomEvenement"), 'autocomplete="off" autocapitalize="sentences" maxlength="60"' + valeur(e.titre), M("champNomEvenementAide")) +
       champ("date-evenement", M("champDateEvenement"), min + valeur(Ev.ecrireDate(L.dateEvenement(e))), "", "date") +
+      caseDeuxJours(!!e.deuxJours) +
       champ("debut-evenement", M("champDebutEvenement"), valeur(e.debut), "", "time") +
       champ("fin-evenement", M("champFinEvenement"), valeur(e.fin), "", "time") +
       champ("lieu-evenement", M("champLieuEvenement"), 'autocomplete="off" autocapitalize="sentences" maxlength="60"' + valeur(e.lieu), "") +
@@ -3315,19 +3727,41 @@
       '<p class="discret">' + esc(C.secondaire) + "</p>" + bloc(true) + "</section>";
   }
 
-  // Demande 020 : la section « Tableau des volontaires » de la page Charte (association seulement), inerte.
+  // Demandes 020 et 020b : la section « Tableau des volontaires » de la page Charte (association seulement), inerte.
   function exemplesVolontaires() {
     var V = M("charteVolontaires"), h = V.horaires;
     var prise = function (nom) { return '<span class="case case--prise">' + esc(nom) + "</span>"; };
     var libre = '<span class="case case--libre">' + esc(M("caseLibre")) + "</span>";
-    var resume = function (texte, horaire, complet) {
-      return '<button type="button" class="resume-creneau' + (complet ? " resume-creneau--complet" : "") + '" data-exemple><span class="creneau-horaire">' + esc(horaire) +
-        '</span><span class="resume-texte">' + esc(texte) + "</span></button>";
-    };
-    var bloc = function (debut, duree, contenu, classe) {
-      return '<div class="bloc-creneau' + (classe ? " " + classe : "") + '" style="top:' + debut * PX_MINUTE + "px;height:" + duree * PX_MINUTE + 'px">' + contenu + "</div>";
+    var resume = function (texte, complet) {
+      return '<button type="button" class="resume-creneau' + (complet ? " resume-creneau--complet" : "") + '" data-exemple><span class="resume-texte">' + esc(texte) + "</span></button>";
     };
     var ratio = function (a, b) { return L.contraste(a, b).toFixed(1).replace(".", ",") + ":1"; };
+    // N22 : un petit événement d'exemple, passé (rien n'y réagit), dessiné par le tableau lui-même : deux postes de 9 h 30 à 12 h,
+    // un créneau d'1 h à deux cases l'une sous l'autre, un créneau de 30 min en résumé étroit, un créneau fermé, un vide.
+    var inscrit = function (nom, n) { var m = nom.split(" "); return { prenom: m[0], initiale: m[1].charAt(0), jeton: "exemple-charte-" + n }; };
+    var creneau = function (id, poste, debut, fin, places, inscrits) {
+      return { id: "exemple-" + id, posteId: "exemple-poste-" + poste, jour: 0, debut: debut, fin: fin, titre: V.postes[poste], horaire: horaires(debut, fin), places: places, inscrits: inscrits || [] };
+    };
+    var exemple = {
+      id: "exemple-charte", titre: V.exempleEvenement, date: "2000-01-01", lieu: "", actions: [],
+      postes: V.postes.map(function (nom, n) { return { id: "exemple-poste-" + n, nom: nom }; }),
+      creneaux: [
+        creneau("a", 0, "09:30", "10:30", 2, [inscrit(V.prises[0], 1)]), creneau("b", 0, "10:30", "11:00", 2), creneau("c", 0, "11:00", "12:00", 2, [inscrit(V.prises[1], 2)]),
+        creneau("d", 1, "09:30", "10:30", 0), creneau("e", 1, "11:30", "12:00", 2, [inscrit(V.prises[0], 3), inscrit(V.prises[1], 4)])
+      ]
+    };
+    var jour = Ev.joursDeLaGrille(exemple, horairePoste)[0];
+    // À l'échelle de la kermesse à 1440 px : 1 h = 102 px, 30 min = 51 px.
+    var tableau = htmlJour(exemple, jour, { col: 128, place: 255, plancher: false, titre: false, actif: false });
+    var etroit = function (libres, places, largeur) {
+      var c = creneau("x", 0, "10:00", "10:30", places, []);
+      for (var n = 0; n < places - libres; n++) { c.inscrits.push(inscrit(V.prises[n % 2], 10 + n)); }
+      return '<div class="bloc-creneau bloc-creneau--resume bloc-creneau--etroit" style="width:' + largeur + 'px">' + htmlResume(exemple, exemple.postes[0], c, false, largeur, true) + "</div>";
+    };
+    var ferme = function (largeur, mot) {
+      return '<div class="bloc-creneau bloc-creneau--ferme" style="width:' + largeur + 'px">' + (mot ? '<span class="ferme-mot">' + esc(M("creneauFerme")) + "</span>" : "") + "</div>";
+    };
+    var feuille = function (classe, texte) { return '<span class="f-case f-case--' + classe + '">' + esc(texte) + "</span>"; };
     return '<section class="section exemples-volontaires" id="charte-volontaires"><h2 class="section-titre">' + esc(V.titre) + "</h2>" +
       '<p class="discret">' + esc(remplacer(V.cases, { libre: ratio("#0B6E77", "#DDF0EF"), prise: ratio("#2A211C", "#F3E9DA") })) + "</p>" +
       '<div class="cases cases--exemple">' + libre + prise(V.prises[0]) + "</div>" +
@@ -3336,19 +3770,17 @@
       '<div class="cases cases--exemple" id="exemple-case-moi">' + prise(V.prises[1]) + '<span class="case case--prise case--moi">' + esc(V.prises[0]) + "</span>" + libre + "</div>" +
       '<ul class="creneaux"><li class="creneau creneau--ferme"><p class="creneau-titre">' + esc(h[0]) + '</p><span class="etiquette">' + esc(M("creneauFerme")) + "</span></li></ul>" +
       // Le tableau est un composant de l'ordinateur : son exemple ne se montre qu'à partir de 1024 px.
-      '<div class="tableau-exemple"><p class="discret">' + esc(V.tableau) + "</p>" +
-      '<div class="rangee" style="--colonnes:2; --hauteur:240px">' +
-      '<div class="heures" style="grid-area:2 / 1" aria-hidden="true"><span class="heure discret" style="top:0">' + esc(M("heureRonde", { h: 9 })) + '</span><span class="heure discret" style="top:120px">' + esc(M("heureRonde", { h: 10 })) + "</span></div>" +
-      '<h3 class="tete-poste" style="grid-area:1 / 2">' + esc(V.postes[0]) + '</h3><div class="colonne-poste" style="grid-area:2 / 2">' +
-      bloc(0, 60, '<p class="creneau-horaire">' + esc(h[0]) + '</p><div class="cases">' + prise(V.prises[0]) + libre + "</div>") +
-      bloc(60, 30, resume(Mn("creneauResumeLibres", 1, { total: 2 }), h[1]), "bloc-creneau--resume") + "</div>" +
-      '<h3 class="tete-poste" style="grid-area:1 / 3">' + esc(V.postes[1]) + '</h3><div class="colonne-poste" style="grid-area:2 / 3">' +
-      bloc(0, 60, '<p class="creneau-horaire">' + esc(h[0]) + '</p><span class="etiquette">' + esc(M("creneauFerme")) + "</span>", "bloc-creneau--ferme") +
-      bloc(90, 30, resume(M("msgComplet"), h[2], true), "bloc-creneau--resume") + "</div></div></div>" +
+      '<div class="tableau-exemple" id="exemple-tableau"><p class="discret">' + esc(V.tableau) + '</p><div class="grille-exemple">' + tableau + "</div>" +
+      // Demande 020b : la ligne des outils du bureau, deux liens gris côte à côte.
+      '<p class="outils-volontaires" id="exemple-outils"><button type="button" class="lien-bouton lien-bouton--ligne" data-exemple>' + esc(M("imprimerLeTableau")) + "</button>" +
+      '<button type="button" class="lien-bouton lien-bouton--ligne" data-exemple>' + esc(M("exporterLesInscrits")) + "</button></p></div>" +
       '<p class="discret">' + esc(V.resumes) + "</p>" +
-      '<div class="resumes-exemple">' + resume(Mn("creneauResumeLibres", 1, { total: 6 }), h[1]) + resume(M("msgComplet"), h[2], true) + "</div>" +
-      // Journal du 2026-12-01 : l'horaire d'un résumé reste dans la couleur du texte.
-      '<p class="discret" id="regle-horaire-resume">' + esc(V.regleHoraireResume) + "</p>" +
+      '<div class="resumes-exemple">' + resume(Mn("creneauResumeLibres", 1, { total: 6 })) + resume(M("msgComplet"), true) + "</div>" +
+      // Demande 020b : les résumés étroits (« 2 » / « libres », « 0 » / « libre » sur l'aplat gris, « 2 » seul), le créneau fermé étroit.
+      '<p class="discret" id="regle-resumes-etroits">' + esc(V.resumesEtroits) + "</p>" +
+      '<div class="etroits-exemple" id="exemple-resumes-etroits">' + etroit(2, 2, 64) + etroit(0, 2, 64) + etroit(2, 2, 51) + "</div>" +
+      '<p class="discret" id="regle-ferme-etroit">' + esc(V.fermeEtroit) + "</p>" +
+      '<div class="etroits-exemple" id="exemple-ferme-etroit">' + ferme(64, true) + ferme(51, false) + "</div>" +
       '<p class="discret">' + esc(V.fenetre) + "</p>" +
       '<div class="voile-exemple"><div class="fenetre fenetre--exemple fenetre--cases" role="group" aria-label="' + esc(M("fenetreCasesTitre", { poste: V.postes[0], horaire: h[0] })) + '">' +
       '<p class="fenetre-phrase">' + esc(M("fenetreCasesTitre", { poste: V.postes[0], horaire: h[0] })) + '</p><div class="cases">' + prise(V.prises[0]) + prise(V.prises[1]) + libre + libre + libre + libre + "</div>" +
@@ -3363,7 +3795,15 @@
       '<p class="compteur-volontaires">' + esc(Mn("compteurPlacesLibres", 19, { total: 36 })) + "</p>" +
       '<p class="discret">' + esc(V.champs) + "</p>" +
       '<div class="champs-ligne">' + champ("exemple-debut-poste", M("champDebutCreneau"), 'value="09:30" disabled', "", "time") +
-      champ("exemple-fin-poste", M("champFinCreneau"), 'value="19:00" disabled', "", "time") + "</div></section>";
+      champ("exemple-fin-poste", M("champFinCreneau"), 'value="19:00" disabled', "", "time") + "</div>" +
+      // Demande 020b, N23 : la feuille imprimée, à plat sur fond blanc : « Libre » dans son cadre, une case prise, « Fermé » en
+      // pointillé, un bloc resté vide, et une ligne de « Créneaux courts ».
+      '<p class="discret" id="regle-papier">' + esc(V.papier) + "</p>" +
+      '<div class="feuille-exemple" id="exemple-feuille"><div class="f-cases f-cases--ligne">' + feuille("libre", M("caseLibre")) + feuille("prise", V.prises[0]) + feuille("ferme", M("creneauFerme")) +
+      '<span class="f-bloc-vide"></span></div>' +
+      '<p class="f-sous-titre">' + esc(M("feuilleCreneauxCourts")) + "</p>" +
+      '<div class="f-ligne"><span class="f-nom">' + esc(M("feuilleCreneauCourt", { poste: V.postes[0], horaire: h[2] })) + '</span><span class="f-cases f-cases--ligne">' +
+      feuille("prise", V.prises[1]) + feuille("libre", M("caseLibre")) + "</span></div></div></section>";
   }
 
   // Demande 021 : la section « Inscription d'un volontaire » de la page Charte (association seulement), inerte : la fenêtre du parent
@@ -3700,13 +4140,15 @@
     var html = '<header class="affiche">' +
       '<p class="surtitre">' + esc(asso.nom) + "</p>" +
       '<h1 tabindex="-1">' + esc(e.titre) + "</h1>" +
-      '<p class="affiche-date">' + esc([dateLongue(L.dateEvenement(e)), e.lieu].filter(Boolean).join(" · ")) + "</p>" +
+      '<p class="affiche-date">' + esc([dateEvenementLongue(e), e.lieu].filter(Boolean).join(" · ")) + "</p>" +
       (passe || vide ? "" : '<p class="affiche-texte">' + esc(MA("tableauLienTexte")) + "</p>") +
       "</header>";
     if (passe) { html += etatVide("chemin", MA("lienTableauPasse"), ""); }
     else if (vide) { html += etatVide("panneau", MA("aucunPoste"), esc(MA("aucunPosteAideMembre"))); }
     else { html += compteurVolontaires(e) + tableauVolontaires(e); }
-    return { titre: MA("tableauVolontairesTitre", { nom: e.titre }), parent: true, groupe: asso, tableauLien: true, html: html };
+    // Demande 020b : à l'ordinateur, le même tableau en lignes, sur toute la largeur ; la même feuille sur le papier.
+    var tableau = !passe && !vide;
+    return { titre: MA("tableauVolontairesTitre", { nom: e.titre }), parent: true, groupe: asso, tableauLien: true, html: html, large: tableau, feuille: tableau ? e.id : "" };
   }
   function lienTableauInconnu() {
     return {
@@ -3831,7 +4273,7 @@
     var contacts = L.contactsDe(v, ctx.groupe);
     var lignes = [contacts.telephone, contacts.email].filter(Boolean);
     return '<h2 class="fenetre-titre" id="fenetre-volontaire-nom">' + esc(L.nomEntier(v, ctx.groupe)) + "</h2>" +
-      '<p class="personne-detail">' + esc(MA("fenetreCasesTitre", { poste: nomDuPoste(e, c), horaire: c.horaire })) + "</p>" +
+      '<p class="personne-detail">' + esc(MA("fenetreCasesTitre", { poste: nomDuPoste(e, c), horaire: horaireLu(e, c) })) + "</p>" +
       (lignes.length
         ? lignes.map(function (l) { return '<p class="personne-contact">' + esc(l) + "</p>"; }).join("")
         : '<p class="calme" id="inscrit-sans-contact">' + esc(MA("inscritSansContact")) + "</p>") +
@@ -4101,19 +4543,26 @@
 
   // « C'est annulé. » : après son propre retrait (creneau connu), ou quand le bureau a retiré l'inscription (seul le jeton est gardé).
   // Essai 2 de la demande 021 : l'horaire, s'il est donné à part, ne se coupe pas (span.insecable) ; les mots ne changent pas.
-  function pageAnnulee(evenementId, creneau, horaire) {
+  // Demande 020b (cinquième point d'apparence du 2026-12-01) : seules les heures restent insécables (« 13 h – 17 h ») ; un horaire
+  // écrit (« Le matin, avant 9 h ») se coupe à ses espaces. heures : les heures du créneau, telles qu'elles s'écrivent.
+  function heuresInsecables(horaire, heures) {
+    var i = heures ? horaire.indexOf(heures) : -1;
+    if (i < 0) { return esc(horaire); }
+    return esc(horaire.slice(0, i)) + '<span class="insecable">' + esc(heures) + "</span>" + esc(horaire.slice(i + heures.length));
+  }
+  function pageAnnulee(evenementId, creneau, horaire, heures) {
     // Les textes de cette page sont ceux d'avant la 021, tels quels (parcours 021 : « la page actuelle « C'est annulé. » »).
     return {
       titre: "Inscription annulée", parent: true,
       html: '<section class="confirmation"><h1 tabindex="-1">C\'est annulé.</h1>' +
-        (creneau ? "<p>Votre place au créneau <strong>" + esc(creneau) + (horaire ? ', <span class="insecable">' + esc(horaire) + "</span>" : "") + "</strong> est libérée. Merci de nous avoir prévenus.</p>" : "") +
+        (creneau ? "<p>Votre place au créneau <strong>" + esc(creneau) + (horaire ? ", " + heuresInsecables(horaire, heures) : "") + "</strong> est libérée. Merci de nous avoir prévenus.</p>" : "") +
         "<p class=\"discret\">Si vous l'aviez ajouté à votre agenda, pensez à l'en retirer.</p>" +
         '<a class="bouton bouton--secondaire" href="#volontaires/' + esc(evenementId) + '">Choisir un autre créneau</a></section>'
     };
   }
 
   function ecranAnnuler(jeton) {
-    if (annulationFaite && annulationFaite.jeton === jeton) { return pageAnnulee(annulationFaite.evenementId, annulationFaite.creneau, annulationFaite.horaire); }
+    if (annulationFaite && annulationFaite.jeton === jeton) { return pageAnnulee(annulationFaite.evenementId, annulationFaite.creneau, annulationFaite.horaire, annulationFaite.heures); }
     var t = inscriptionPartout(jeton);
     // Un membre inscrit dans l'appli n'a pas de lien personnel : il se retire dans l'appli.
     if (!t || t.volontaire.personneId) {
@@ -4125,10 +4574,12 @@
     }
     var v = t.volontaire, e = t.evenement, c = t.creneau;
     var inscritAuNom = MA("lienInscritAuNom").split("{nom}");
-    // « M'envoyer mon lien » ouvre le SMS ou l'e-mail du parent, déjà rempli ; le SMS s'il a donné les deux contacts.
+    // « M'envoyer mon lien » ouvre le SMS ou l'e-mail, le lien dans le message, sans destinataire (verdict du 2026-12-01) :
+    // la personne se choisit elle-même. Aucun contact dans l'adresse du bouton. SMS si elle a donné un téléphone, e-mail sinon.
     var contacts = L.contactsDe(v, t.groupe);
     var corps = MA("messageLienPersonnel", {
-      nom: e.titre, creneau: minuscule(c.titre), date: fmtLong.format(L.dateEvenement(e)), horaire: c.horaire, lien: lienPersonnel(jeton)
+      // Demande 020b : un créneau du second jour porte son jour ; la veille garde le jour de l'événement et son horaire écrit.
+      nom: e.titre, creneau: minuscule(c.titre), date: fmtLong.format(c.jour > 0 ? L.jourCreneau(e, c) : L.dateEvenement(e)), horaire: c.horaire, lien: lienPersonnel(jeton)
     });
     var sujet = MA("lienPersonnelSujet", { nom: e.titre });
     var envoi = L.lienEnvoi(contacts.telephone, sujet, corps) || L.lienEnvoi(contacts.email, sujet, corps);
@@ -4151,7 +4602,7 @@
   function annulerInscription(jeton) {
     var t = inscriptionPartout(jeton);
     if (!t || t.volontaire.personneId) { return; }
-    annulationFaite = { jeton: jeton, creneau: t.creneau.titre, horaire: t.creneau.horaire, evenementId: t.evenement.id };
+    annulationFaite = { jeton: jeton, creneau: t.creneau.titre, horaire: t.creneau.horaire, heures: horaires(t.creneau.debut, t.creneau.fin), evenementId: t.evenement.id };
     L.annuler(t.groupe, jeton);
     sauver();
     // Sur l'appareil qui a servi à s'inscrire, ce lien personnel est oublié, pas le reste.
@@ -4595,6 +5046,8 @@
     document.getElementById("fenetre-detail").textContent = detail;
     if (detail) { f.setAttribute("aria-describedby", "fenetre-detail"); } else { f.removeAttribute("aria-describedby"); }
     var bOui = document.getElementById("fenetre-oui"), bNon = document.getElementById("fenetre-non");
+    bOui.hidden = false;
+    f.classList.remove("fenetre--info");
     bOui.textContent = bouton;
     bOui.className = "bouton " + (sansDetruire ? "bouton--principal" : "bouton--alerte");
     bNon.textContent = M("fenetreAnnuler");
@@ -4604,6 +5057,23 @@
     fenetreEnCours = { retour: actif, place: place, oui: oui };
     f.showModal();
     (sansDetruire ? bOui : bNon).focus();
+  }
+
+  // Demande 020b : la même fenêtre, pour dire une phrase sans rien demander (« Aucun inscrit pour le moment… ») : « Fermer » seul,
+  // sur toute la largeur, avec le curseur ; Échap ferme, le curseur revient où il était.
+  function informer(phrase) {
+    var f = document.getElementById("fenetre");
+    if (!f || fenetreEnCours) { return; }
+    document.getElementById("fenetre-nom").textContent = phrase;
+    document.getElementById("fenetre-detail").textContent = "";
+    f.removeAttribute("aria-describedby");
+    var bOui = document.getElementById("fenetre-oui"), bNon = document.getElementById("fenetre-non");
+    bOui.hidden = true;
+    f.classList.add("fenetre--info");
+    bNon.textContent = M("fenetreFermer");
+    fenetreEnCours = { retour: document.activeElement, place: null, oui: function () { /* rien à confirmer */ } };
+    f.showModal();
+    bNon.focus();
   }
 
   // confirme : vrai pour le bouton qui confirme ; faux pour « Annuler », Échap, ou un changement d'écran.
@@ -4646,6 +5116,28 @@
   // (la feuille de style le fait apparaître en 150 à 180 ms ; rien sous « réduire les animations »). Le prochain dessin l'efface.
   function animer(selecteurs) {
     Array.prototype.forEach.call(document.querySelectorAll(selecteurs), function (e) { e.classList.add("anime"); });
+  }
+
+  // Demande 020b (deuxième point d'apparence du 2026-12-01) : le chevron d'un lien « suite » suit son dernier mot, sur deux lignes
+  // aussi, et ne passe jamais seul à la ligne. Après chaque dessin, le texte du lien est rangé dans un seul bloc (.lien-texte) et son
+  // dernier mot dans .fin-libelle, qui porte le chevron (feuille de style). Rien n'est réécrit : les mots sont déplacés tels quels.
+  function habillerLiens() {
+    Array.prototype.forEach.call(document.querySelectorAll("#vue a.lien-suite, #liste a.lien-suite"), function (a) {
+      if (a.querySelector(".lien-texte")) { return; }
+      var bloc = document.createElement("span");
+      bloc.className = "lien-texte";
+      while (a.firstChild) { bloc.appendChild(a.firstChild); }
+      a.appendChild(bloc);
+      var marche = document.createTreeWalker(bloc, NodeFilter.SHOW_TEXT), dernier = null;
+      for (var n = marche.nextNode(); n; n = marche.nextNode()) { if (/\S/.test(n.nodeValue)) { dernier = n; } }
+      if (!dernier) { return; }
+      var t = dernier.nodeValue.replace(/\s+$/, ""), i = t.search(/\S+$/);
+      var fin = document.createElement("span");
+      fin.className = "fin-libelle";
+      fin.textContent = t.slice(i);
+      dernier.nodeValue = t.slice(0, i);
+      dernier.parentNode.insertBefore(fin, dernier.nextSibling);
+    });
   }
 
   // ---------- Aiguillage ----------
@@ -4734,6 +5226,8 @@
     document.body.classList.toggle("avec-bande", !!r.bande);
     // Demande 021 : le tableau ouvert par lien prend la largeur du tableau de l'appli (feuille de style).
     document.body.classList.toggle("tableau-lien", !!r.tableauLien);
+    // Demande 020b : tant que le tableau est affiché, la page prend toute la largeur à l'ordinateur (feuille de style).
+    document.body.classList.toggle("tableau-large", !!r.large);
     // Demande 016 : la disposition de l'écran à l'ordinateur (la feuille de style ne s'en sert qu'à partir de 1024 px).
     colonnes = !parent && r.liste ? r.liste : null;
     document.body.classList.toggle("deux-colonnes", !!colonnes);
@@ -4749,6 +5243,9 @@
 
     var vue = document.getElementById("vue");
     var defilement = window.scrollY;
+    // Demande 020b : sous 1440 px, le tableau d'un jour peut avoir défilé de côté ; redessiné après un geste, il garde sa place.
+    var cotes = options && options.garderDefilement
+      ? Array.prototype.map.call(vue.querySelectorAll(".cadre-tableau"), function (k) { return k.scrollLeft; }) : [];
     // Après une réponse donnée sur l'écran du message, les listes ouvertes le restent.
     var ouverts = options && options.garderReplis
       ? Array.prototype.map.call(vue.querySelectorAll("details[open][id]"), function (d) { return d.id; }) : [];
@@ -4775,8 +5272,14 @@
     ouverts.forEach(function (id) { var d = document.getElementById(id); if (d && d.tagName === "DETAILS") { d.open = true; } });
     poserBande();
     poserPastille();
-    // Demande 020 : le tableau des volontaires se dessine à la largeur de sa colonne ; l'aperçu de « Créer un poste » suit les champs.
+    // Demande 020 : le tableau des volontaires se dessine à la largeur de la page ; l'aperçu de « Créer un poste » suit les champs.
     ajusterTableau();
+    Array.prototype.forEach.call(vue.querySelectorAll(".cadre-tableau"), function (k, i) { if (cotes[i]) { k.scrollLeft = cotes[i]; suivreTableau(k); } });
+    // Demande 020b : la feuille imprimée du tableau affiché ; la ligne « Jusqu'au… » du formulaire d'événement ; le chevron des liens.
+    remplirFeuille(r.feuille || "");
+    var formEvenement = document.querySelector("#vue .form-evenement");
+    if (formEvenement && formEvenement.elements["deux-jours"]) { majDeuxJours(formEvenement); }
+    habillerLiens();
     mesurerAppel();
     var formPoste = document.querySelector("#vue .form-poste");
     if (formPoste) { apercuPoste(formPoste); }
@@ -5260,6 +5763,9 @@
     if (cible.hasAttribute("data-copier-tableau")) { copierTableau(cible); return; }
     if (cible.hasAttribute("data-places-libres") || cible.hasAttribute("data-pastille")) { choisirPastille(cible); return; }
     if (cible.hasAttribute("data-resume")) { ouvrirCases(cible); return; }
+    // Demande 020b : les outils du bureau.
+    if (cible.hasAttribute("data-imprimer-tableau")) { window.print(); return; }
+    if (cible.hasAttribute("data-exporter")) { demanderExport(cible); return; }
     if (cible.id === "demo-ouvrir") { basculerMenu(); return; }
     if (cible.hasAttribute("data-reinitialiser")) {
       confirmer(M("confirmerReinitialiser"), M("reinitialiser"), function () {
@@ -5276,7 +5782,7 @@
 
   document.addEventListener("change", function (ev) {
     var c = ev.target;
-    effacerErreur(c);
+    if (!contenuRefuse(c)) { effacerErreur(c); }
     // La phrase des 80 caractères n'est pas une erreur d'envoi : elle reste écrite tant que la limite est atteinte.
     if (c.id === "champ-question") { compterCaracteres(c); }
     if (c.form && c.form.classList.contains("form-ecrire") && (c.name === "idee" || c.name === "explication" || c.name === "info")) { compterChamp(c); }
@@ -5304,6 +5810,8 @@
       if (c.name === "personnes") { compterPersonnes(c.form); }
     } else if (c.form && c.form.classList.contains("form-poste")) {
       apercuPoste(c.form);
+    } else if (c.form && c.form.classList.contains("form-evenement") && c.form.elements["deux-jours"]) {
+      majDeuxJours(c.form);
     } else if (c.form && c.form.classList.contains("form-inscription")) {
       // Demande 021 : cocher le rappel ou changer de moyen ne redessine aucun champ.
       majRappel(c.form);
@@ -5320,6 +5828,7 @@
     if (ev.target.id === "champ-question") { compterCaracteres(ev.target); }
     if (ev.target.id === "champ-commentaire") { compterCommentaire(ev.target); }
     if (ev.target.form && ev.target.form.classList.contains("form-poste")) { apercuPoste(ev.target.form); }
+    if (ev.target.form && ev.target.form.classList.contains("form-evenement") && ev.target.form.elements["deux-jours"]) { majDeuxJours(ev.target.form); }
     if (ev.target.form && ev.target.form.classList.contains("form-inscription") && ev.target.type !== "checkbox" && ev.target.type !== "radio") { saisieInscription(ev.target); }
     if (ev.target.form && ev.target.form.classList.contains("form-ecrire") && ["idee", "explication", "info"].indexOf(ev.target.name) >= 0) { compterChamp(ev.target); }
     if ((ev.target.name === "autre-date" || ev.target.name === "autre-heure") && ev.target.form && ev.target.form.classList.contains("form-question")) {
