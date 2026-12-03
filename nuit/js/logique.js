@@ -324,10 +324,12 @@
 
   // Demande 021 : le bureau retire un inscrit (modération). L'inscription est effacée avec son prénom, son nom, ses contacts et son
   // rappel ; seul son jeton est gardé avec l'événement (retires), pour que son lien personnel dise « C'est annulé. ».
-  function retirerInscrit(etat, jeton) {
+  // Demande 020c (journal du 2026-12-02, « Prévenir ») : la personne retirée serait prévenue ; le menu Démo le montre (noterAvis).
+  function retirerInscrit(etat, jeton, reference) {
     var trouve = trouverInscription(etat, jeton);
     if (!trouve) { return { ok: false, raison: "introuvable" }; }
     var nom = nomPublic(trouve.volontaire, etat);
+    noterAvis(etat, trouve.evenement, trouve.creneau, "inscription-retiree", [trouve.volontaire], null, reference);
     trouve.creneau.inscrits.splice(trouve.creneau.inscrits.indexOf(trouve.volontaire), 1);
     if (!trouve.volontaire.personneId) { trouve.evenement.retires = (trouve.evenement.retires || []).concat([jeton]); }
     return { ok: true, nom: nom, evenement: trouve.evenement, creneau: trouve.creneau };
@@ -343,6 +345,44 @@
       (e.creneaux || []).forEach(function (c) { c.inscrits = c.inscrits.filter(function (v) { return v.personneId !== personneId; }); });
     });
   }
+  // ---------- Demande 020c : ce qui serait envoyé aux personnes inscrites (journal du 2026-12-02, « Prévenir ») ----------
+  // Dans la vraie appli, toute personne qui a donné un contact est prévenue quand le bureau supprime l'événement, supprime ou ferme son
+  // créneau, la retire, ou change l'heure de son créneau. Ici, rien n'est envoyé : chaque geste note une entrée dans
+  // groupe.avisVolontaires, que le menu Démo montre (« Voir ce qui serait envoyé »).
+  // Une entrée : sa sorte (« place-annulee », « inscription-retiree », « heure-changee »), le jour et l'heure du geste, et, tels qu'ils
+  // étaient au moment du geste : le nom du poste, celui de l'événement, le jour, les heures et l'horaire écrit du créneau (horaire : ce
+  // que le tableau montrait, « Le matin, avant 9 h » pour un horaire écrit à la main), et le prénom et l'initiale de chaque personne
+  // prévenue (a). Jamais le nom complet, le téléphone ni l'e-mail ; aucun lien avec le jeton de la personne.
+  // Elle est gardée jusqu'à « Réinitialiser la démo », même après l'effacement de l'inscription : un message parti ne se rattrape pas.
+  var SORTES_AVIS = ["place-annulee", "inscription-retiree", "heure-changee"];
+  function ecrireJour(d) { return d.getFullYear() + "-" + deuxChiffres(d.getMonth() + 1) + "-" + deuxChiffres(d.getDate()); }
+  function aUnContact(volontaire, groupe) {
+    var c = contactsDe(volontaire, groupe);
+    return !!(c.telephone || c.email);
+  }
+  // volontaires : les inscrits concernés ; seuls ceux qui ont un contact sont prévenus. Aucun : aucune entrée (rend null).
+  // plus : pour un changement d'heure, { ancienDebut, ancienFin, ancienHoraire } (les heures et l'horaire écrit d'avant).
+  function noterAvis(groupe, evenement, creneau, sorte, volontaires, plus, reference) {
+    var a = (volontaires || []).filter(function (v) { return aUnContact(v, groupe); }).map(function (v) { return nomPublic(v, groupe); });
+    if (!a.length || SORTES_AVIS.indexOf(sorte) < 0) { return null; }
+    var poste = (evenement.postes || []).filter(function (p) { return p.id === creneau.posteId; })[0];
+    var m = reference ? new Date(reference) : new Date();
+    var avis = {
+      id: "av-" + nouveauJeton().slice(0, 12), sorte: sorte, le: ecrireJour(aujourdhui(reference)), heure: deuxChiffres(m.getHours()) + ":" + deuxChiffres(m.getMinutes()),
+      a: a, poste: String(poste ? poste.nom : creneau.titre), evenement: String(evenement.titre),
+      jour: ecrireJour(jourCreneau(evenement, creneau, reference)), debut: creneau.debut, fin: creneau.fin, horaire: String(creneau.horaire == null ? "" : creneau.horaire)
+    };
+    if (plus && plus.ancienDebut) { avis.ancienDebut = plus.ancienDebut; avis.ancienFin = plus.ancienFin; avis.ancienHoraire = String(plus.ancienHoraire == null ? "" : plus.ancienHoraire); }
+    groupe.avisVolontaires = (groupe.avisVolontaires || []).concat([avis]);
+    return avis;
+  }
+  // Les entrées du groupe, la plus récente d'abord ; au même instant, la dernière notée d'abord.
+  function avisVolontaires(groupe) {
+    return ((groupe && groupe.avisVolontaires) || []).map(function (a, i) { return { a: a, i: i }; })
+      .sort(function (x, y) { return String(y.a.le).localeCompare(String(x.a.le)) || String(y.a.heure || "").localeCompare(String(x.a.heure || "")) || (y.i - x.i); })
+      .map(function (x) { return x.a; });
+  }
+
   // Les rappels demandés, pour le menu Démo : { evenement, creneau, volontaire }, dans l'ordre des événements et des créneaux.
   function rappelsDemandes(etat) {
     var liste = [];
@@ -703,6 +743,9 @@
     evenementDuRetrait: evenementDuRetrait,
     retirerInscriptionsDe: retirerInscriptionsDe,
     rappelsDemandes: rappelsDemandes,
+    SORTES_AVIS: SORTES_AVIS,
+    noterAvis: noterAvis,
+    avisVolontaires: avisVolontaires,
     LIMITES_VOLONTAIRE: LIMITES_VOLONTAIRE,
     analyserContact: analyserContact,
     validerInscription: validerInscription,

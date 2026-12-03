@@ -286,6 +286,8 @@
       estTexte(c.debut) && HEURE_VALIDE.test(c.debut) && estTexte(c.fin) && HEURE_VALIDE.test(c.fin) &&
       nombreOuRien(c.jour) &&
       estNombre(c.places) && c.places >= 0 && Math.floor(c.places) === c.places &&
+      // placesAvant (demande 020c) : le nombre de places d'un créneau fermé, que « rouvrir » lui rend.
+      nombreOuRien(c.placesAvant) &&
       liste(c.inscrits, inscritValide);
   }
   // Demande 021 : un inscrit par lien a un prénom, un nom, un téléphone ou un e-mail (l'initiale n'est plus saisie) ; un membre inscrit,
@@ -364,6 +366,16 @@
       (e.supprime === undefined || e.supprime === null || typeof e.supprime === "boolean");
   }
 
+  // Demande 020c : ce qui serait envoyé aux personnes inscrites (place annulée, inscription retirée, heure changée) : une date, des
+  // heures, et des textes (le poste, l'événement, le prénom et l'initiale de chaque personne prévenue), affichés comme du texte.
+  var SORTES_AVIS = ["place-annulee", "inscription-retiree", "heure-changee"];
+  function avisValide(a) {
+    return estId(a.id) && SORTES_AVIS.indexOf(a.sorte) >= 0 && dateOuRien(a.le) && estTexte(a.le) && heureOuRien(a.heure) &&
+      Array.isArray(a.a) && a.a.every(estTexte) && estTexte(a.poste) && estTexte(a.evenement) &&
+      estTexte(a.jour) && dateOuRien(a.jour) && estTexte(a.debut) && HEURE_VALIDE.test(a.debut) && estTexte(a.fin) && HEURE_VALIDE.test(a.fin) &&
+      heureOuRien(a.ancienDebut) && heureOuRien(a.ancienFin) && texteOuRien(a.horaire) && texteOuRien(a.ancienHoraire);
+  }
+
   function reglagesValides(r) {
     return r === undefined || r === null || (typeof r === "object" && !Array.isArray(r) &&
       (r.membresToutLeGroupe === undefined || r.membresToutLeGroupe === null || typeof r.membresToutLeGroupe === "boolean"));
@@ -380,6 +392,7 @@
       (g.sorte === "simple" ? g.evenements === undefined || g.evenements === null || liste(g.evenements, evenementValide) : liste(g.evenements, evenementValide)) &&
       (g.messages === undefined || g.messages === null || liste(g.messages, messageValide)) && reglagesValides(g.reglages) &&
       (g.envois === undefined || g.envois === null || liste(g.envois, envoiValide)) &&
+      (g.avisVolontaires === undefined || g.avisVolontaires === null || liste(g.avisVolontaires, avisValide)) &&
       // jetonsSupprimes : jetons des inscrits d'un événement supprimé (demande 006b), des identifiants et rien d'autre.
       (g.jetonsSupprimes === undefined || g.jetonsSupprimes === null || listeIds(g.jetonsSupprimes)) &&
       // liens : pour chaque question partagée par lien, son code secret (demande 010), des identifiants et rien d'autre.
