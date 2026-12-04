@@ -32,11 +32,17 @@
   de 0 à 9 et de a à f), comme ceux que fabrique le prototype : il ne porte ni prénom, ni initiale, ni contact,
   parce qu'il est gardé seul après la suppression de l'événement (décision du 2026-11-19).
 
-  Statuts possibles : "a-faire", "en-cours", "fait".
+  États d'une action (demande 018) : "a-faire" ou "fait". Chaque action porte le jour de sa création (creeeLe, "AAAA-MM-JJ") ;
+  une action faite, en plus : qui l'a faite (faitPar, et son nom noté ce jour-là : faitParNom), le jour (faitLe), un commentaire et le
+  jour de sa dernière modification (commentaireLe). Ces dates sont d'avant le jour des tests (tests/horloge.js).
 
   Actions : « referent » est le prénom d'une personne du groupe, tel qu'on l'écrit ici.
   À l'ouverture, chaque action est rattachée à cette personne par son identifiant (referentId) :
   si on la renomme ensuite dans le prototype, elle garde ses actions.
+  Une action confiée à une équipe porte « equipeId » (l'identifiant de l'équipe), et le nom de l'équipe dans « referent ».
+  Demande 018b : les référents après le premier sont dans « autresReferents », écrits de la même façon ; « exterieur » est un nom libre (la
+  mairie, le traiteur, jamais le nom d'une vraie personne) ; sans rien de tout cela, l'action est « À prendre ». « sansDate » : pas de date
+  limite ; « reservee » : réservée au bureau.
 
   Messages (demande 007) : des questions « Qui est partant ? » à différents états, toutes fictives.
   « a » dit à qui la question a été posée ("tous", "gestion" : le bureau ou les organisateurs,
@@ -140,34 +146,49 @@ var DONNEES = {
           dansJours: 21, leSamedi: true,
           lieu: "Salle polyvalente",
           actions: [
-            { id: "vg-salle", libelle: "Réserver la salle polyvalente", referent: "Claire", echeance: "6 semaines avant", joursAvant: 42, statut: "fait" },
-            { id: "vg-arrete", libelle: "Demander l'arrêté en mairie", referent: "Claire", echeance: "6 semaines avant", joursAvant: 42, statut: "en-cours" },
-            { id: "vg-directrice", libelle: "Prévenir la directrice et le conseil d'école", referent: "Claire", echeance: "6 semaines avant", joursAvant: 42, statut: "fait" },
+            { id: "vg-salle", libelle: "Réserver la salle polyvalente", referent: "Claire", echeance: "6 semaines avant", joursAvant: 42, statut: "fait", creeeLe: "2026-09-28",
+              faitPar: "p-claire", faitParNom: "Claire M.", faitLe: "2026-10-14", commentaire: "Clé à retirer au secrétariat la veille, avec un chèque de caution.", commentaireLe: "2026-10-14" },
+            { id: "vg-arrete", libelle: "Demander l'arrêté en mairie", referent: "Claire", echeance: "6 semaines avant", joursAvant: 42, statut: "a-faire", creeeLe: "2026-09-28" },
+            { id: "vg-directrice", libelle: "Prévenir la directrice et le conseil d'école", referent: "Claire", echeance: "6 semaines avant", joursAvant: 42, statut: "fait", creeeLe: "2026-09-28",
+              faitPar: "p-claire", faitParNom: "Claire M.", faitLe: "2026-10-20", commentaire: "D'accord pour la cour et le préau.", commentaireLe: "2026-10-20" },
 
-            { id: "vg-reservations", libelle: "Ouvrir les réservations exposants", referent: "Sophie", echeance: "4 semaines avant", joursAvant: 28, statut: "fait" },
-            { id: "vg-tableau", libelle: "Préparer le tableau des volontaires", referent: "Nadia", echeance: "4 semaines avant", joursAvant: 28, statut: "fait" },
-            { id: "vg-affiches", libelle: "Imprimer les affiches", referent: "Julien", echeance: "4 semaines avant", joursAvant: 28, statut: "a-faire" },
-            { id: "vg-assurance", libelle: "Vérifier l'assurance de l'association", referent: "Malik", echeance: "4 semaines avant", joursAvant: 28, statut: "a-faire" },
+            { id: "vg-reservations", libelle: "Ouvrir les réservations exposants", referent: "Sophie", echeance: "4 semaines avant", joursAvant: 28, statut: "fait", creeeLe: "2026-09-28",
+              faitPar: "p-sophie", faitParNom: "Sophie L.", faitLe: "2026-11-09", commentaire: "18 emplacements.", commentaireLe: "2026-11-09" },
+            { id: "vg-tableau", libelle: "Préparer le tableau des volontaires", referent: "Nadia", echeance: "4 semaines avant", joursAvant: 28, statut: "fait", creeeLe: "2026-09-28",
+              faitPar: "p-nadia", faitParNom: "Nadia H.", faitLe: "2026-11-12", commentaire: "Repris de l'an dernier.", commentaireLe: "2026-11-12" },
+            { id: "vg-affiches", libelle: "Imprimer les affiches", referent: "Julien", echeance: "4 semaines avant", joursAvant: 28, statut: "a-faire", creeeLe: "2026-09-28" },
+            { id: "vg-assurance", libelle: "Vérifier l'assurance de l'association", referent: "Malik", echeance: "4 semaines avant", joursAvant: 28, statut: "a-faire", creeeLe: "2026-09-28" },
 
-            { id: "vg-annonce", libelle: "Annoncer le vide-grenier dans le cahier de liaison", referent: "Sophie", echeance: "3 semaines avant", joursAvant: 21, statut: "en-cours" },
-            { id: "vg-commercants", libelle: "Déposer les affiches chez les commerçants", referent: "Julien", echeance: "3 semaines avant", joursAvant: 17, statut: "a-faire" },
+            { id: "vg-annonce", libelle: "Annoncer le vide-grenier dans le cahier de liaison", referent: "Sophie", echeance: "3 semaines avant", joursAvant: 21, statut: "a-faire", creeeLe: "2026-10-19" },
+            { id: "vg-commercants", libelle: "Déposer les affiches chez les commerçants", referent: "Julien", echeance: "3 semaines avant", joursAvant: 17, statut: "a-faire", creeeLe: "2026-10-19" },
 
-            { id: "vg-relance", libelle: "Relancer les exposants qui n'ont pas payé", referent: "Sophie", echeance: "2 semaines avant", joursAvant: 14, statut: "a-faire" },
-            { id: "vg-tables", libelle: "Réserver tables et grilles auprès de la mairie", referent: "Thomas", echeance: "2 semaines avant", joursAvant: 14, statut: "a-faire" },
-            { id: "vg-plan", libelle: "Faire le plan des emplacements", referent: "Nadia", echeance: "2 semaines avant", joursAvant: 14, statut: "a-faire" },
+            { id: "vg-page", libelle: "Annoncer le vide-grenier sur la page de l'école", equipeId: "e-communication", referent: "Communication", joursAvant: 10, statut: "a-faire", creeeLe: "2026-11-02" },
 
-            { id: "vg-boissons", libelle: "Acheter les boissons et les gobelets", referent: "Malik", echeance: "La semaine d'avant", joursAvant: 7, statut: "a-faire" },
-            { id: "vg-caisse", libelle: "Préparer la caisse et le fond de caisse", referent: "Malik", echeance: "La semaine d'avant", joursAvant: 5, statut: "a-faire" },
-            { id: "vg-registre", libelle: "Imprimer le registre des exposants", referent: "Sophie", echeance: "La semaine d'avant", joursAvant: 5, statut: "a-faire" },
+            { id: "vg-relance", libelle: "Relancer les exposants qui n'ont pas payé", referent: "Sophie", echeance: "2 semaines avant", joursAvant: 14, statut: "a-faire", creeeLe: "2026-09-28" },
+            { id: "vg-tables", libelle: "Réserver tables et grilles auprès de la mairie", referent: "Thomas", echeance: "2 semaines avant", joursAvant: 14, statut: "a-faire", creeeLe: "2026-09-28" },
+            { id: "vg-plan", libelle: "Faire le plan des emplacements", referent: "Nadia", echeance: "2 semaines avant", joursAvant: 14, statut: "a-faire", creeeLe: "2026-09-28" },
 
-            { id: "vg-cles", libelle: "Récupérer les clés de la salle", referent: "Claire", echeance: "La veille", joursAvant: 1, statut: "a-faire" },
-            { id: "vg-signaletique", libelle: "Poser le fléchage dans la rue", referent: "Julien", echeance: "La veille", joursAvant: 1, statut: "a-faire" },
-            { id: "vg-frais", libelle: "Mettre les boissons au frais", referent: "Nadia", echeance: "La veille", joursAvant: 1, statut: "a-faire" },
+            { id: "vg-boissons", libelle: "Acheter les boissons et les gobelets", referent: "Malik", echeance: "La semaine d'avant", joursAvant: 7, statut: "a-faire", creeeLe: "2026-09-28" },
+            { id: "vg-caisse", libelle: "Préparer la caisse et le fond de caisse", referent: "Malik", echeance: "La semaine d'avant", joursAvant: 5, statut: "a-faire", creeeLe: "2026-09-28" },
+            { id: "vg-registre", libelle: "Imprimer le registre des exposants", referent: "Sophie", echeance: "La semaine d'avant", joursAvant: 5, statut: "a-faire", creeeLe: "2026-10-19" },
 
-            { id: "vg-accueil", libelle: "Accueillir les exposants à 7 h", referent: "Thomas", echeance: "Le jour J", joursAvant: 0, statut: "a-faire" },
-            { id: "vg-signatures", libelle: "Faire signer le registre", referent: "Sophie", echeance: "Le jour J", joursAvant: 0, statut: "a-faire" },
-            { id: "vg-comptage", libelle: "Compter la caisse à deux", referent: "Malik", echeance: "Le jour J", joursAvant: 0, statut: "a-faire" },
-            { id: "vg-rendre", libelle: "Ranger et rendre la salle", referent: "Claire", echeance: "Le jour J", joursAvant: 0, statut: "a-faire" }
+            { id: "vg-cles", libelle: "Récupérer les clés de la salle", referent: "Claire", echeance: "La veille", joursAvant: 1, statut: "a-faire", creeeLe: "2026-09-28" },
+            { id: "vg-signaletique", libelle: "Poser le fléchage dans la rue", referent: "Julien", echeance: "La veille", joursAvant: 1, statut: "a-faire", creeeLe: "2026-10-19" },
+            { id: "vg-frais", libelle: "Mettre les boissons au frais", referent: "Nadia", echeance: "La veille", joursAvant: 1, statut: "a-faire", creeeLe: "2026-11-02" },
+            // Demande 018 : une action confiée à l'équipe Buvette (equipeId), dont Karim, membre, fait partie.
+            { id: "vg-buvette", libelle: "Installer la buvette", equipeId: "e-buvette", referent: "Buvette", echeance: "La veille", joursAvant: 1, statut: "a-faire", creeeLe: "2026-11-02" },
+
+            { id: "vg-pliantes", libelle: "Prêter deux tables pliantes", joursAvant: 1, statut: "a-faire", creeeLe: "2026-11-02" },
+            { id: "vg-barrieres", libelle: "Prêter les barrières", exterieur: "la mairie", joursAvant: 1, statut: "a-faire", creeeLe: "2026-11-02" },
+            { id: "vg-fonds", libelle: "Préparer le fonds de caisse", referent: "Claire", reservee: true, joursAvant: 1, statut: "a-faire", creeeLe: "2026-11-02" },
+
+            { id: "vg-accueil", libelle: "Accueillir les exposants à 7 h", referent: "Thomas", echeance: "Le jour J", joursAvant: 0, statut: "a-faire", creeeLe: "2026-09-28" },
+            { id: "vg-signatures", libelle: "Faire signer le registre", referent: "Sophie", echeance: "Le jour J", joursAvant: 0, statut: "a-faire", creeeLe: "2026-09-28" },
+            { id: "vg-comptage", libelle: "Compter la caisse à deux", referent: "Malik", echeance: "Le jour J", joursAvant: 0, statut: "a-faire", creeeLe: "2026-09-28" },
+            { id: "vg-rendre", libelle: "Ranger et rendre la salle", referent: "Claire", echeance: "Le jour J", joursAvant: 0, statut: "a-faire", creeeLe: "2026-09-28" },
+            { id: "vg-centrale", libelle: "Tenir la caisse centrale", referent: "Malik", autresReferents: [{ referent: "Nadia" }], joursAvant: 0, statut: "a-faire", creeeLe: "2026-11-02" },
+
+            { id: "vg-local", libelle: "Faire le point sur le matériel du local", referent: "Sophie", sansDate: true, joursAvant: 0, statut: "a-faire", creeeLe: "2026-11-02" }
           ],
           creneaux: [
             { id: "vg-installation", jour: -1, debut: "18:00", fin: "20:00", titre: "Installation de la salle", horaire: "La veille, 18 h – 20 h", places: 6, inscrits: [
@@ -212,11 +233,13 @@ var DONNEES = {
           dansJours: 33, leSamedi: true,
           lieu: "Préau de l'école",
           actions: [
-            { id: "mn-preau", libelle: "Réserver le préau auprès de la directrice", referent: "Claire", echeance: "6 semaines avant", joursAvant: 42, statut: "fait" },
-            { id: "mn-sapins", libelle: "Commander les sapins", referent: "Thomas", echeance: "6 semaines avant", joursAvant: 42, statut: "fait" },
-            { id: "mn-bricoleurs", libelle: "Lancer l'appel aux parents bricoleurs", referent: "Nadia", echeance: "4 semaines avant", joursAvant: 32, statut: "a-faire" },
-            { id: "mn-createurs", libelle: "Recenser les créateurs du quartier", referent: "Sophie", echeance: "3 semaines avant", joursAvant: 21, statut: "a-faire" },
-            { id: "mn-vin", libelle: "Acheter le jus de pomme chaud et les gobelets", referent: "Malik", echeance: "La semaine d'avant", joursAvant: 7, statut: "a-faire" }
+            { id: "mn-preau", libelle: "Réserver le préau auprès de la directrice", referent: "Claire", echeance: "6 semaines avant", joursAvant: 42, statut: "fait", creeeLe: "2026-10-05",
+              faitPar: "p-claire", faitParNom: "Claire M.", faitLe: "2026-11-03", commentaire: "Préau libre dès le début de l'après-midi.", commentaireLe: "2026-11-03" },
+            { id: "mn-sapins", libelle: "Commander les sapins", referent: "Thomas", echeance: "6 semaines avant", joursAvant: 42, statut: "fait", creeeLe: "2026-10-05",
+              faitPar: "p-thomas", faitParNom: "Thomas G.", faitLe: "2026-11-10", commentaire: "40 sapins, livrés la veille.", commentaireLe: "2026-11-10" },
+            { id: "mn-bricoleurs", libelle: "Lancer l'appel aux parents bricoleurs", referent: "Nadia", echeance: "4 semaines avant", joursAvant: 32, statut: "a-faire", creeeLe: "2026-10-05" },
+            { id: "mn-createurs", libelle: "Recenser les créateurs du quartier", referent: "Sophie", echeance: "3 semaines avant", joursAvant: 21, statut: "a-faire", creeeLe: "2026-10-05" },
+            { id: "mn-vin", libelle: "Acheter le jus de pomme chaud et les gobelets", referent: "Malik", echeance: "La semaine d'avant", joursAvant: 7, statut: "a-faire", creeeLe: "2026-10-05" }
           ],
           creneaux: []
         },
@@ -227,8 +250,8 @@ var DONNEES = {
           dansJours: 215, leSamedi: true,
           lieu: "Cour de l'école",
           actions: [
-            { id: "km-date", libelle: "Caler la date avec l'équipe enseignante", referent: "Claire", echeance: "4 mois avant", joursAvant: 120, statut: "a-faire" },
-            { id: "km-lots", libelle: "Demander des lots aux commerçants", referent: "Julien", echeance: "2 mois avant", joursAvant: 60, statut: "a-faire" }
+            { id: "km-date", libelle: "Caler la date avec l'équipe enseignante", referent: "Claire", echeance: "4 mois avant", joursAvant: 120, statut: "a-faire", creeeLe: "2026-10-12" },
+            { id: "km-lots", libelle: "Demander des lots aux commerçants", referent: "Julien", echeance: "2 mois avant", joursAvant: 60, statut: "a-faire", creeeLe: "2026-10-12" }
           ],
           creneaux: []
         },
@@ -239,10 +262,14 @@ var DONNEES = {
           date: "2026-06-20",
           lieu: "Cour de l'école",
           actions: [
-            { id: "fe-stands", libelle: "Répartir les stands entre les classes", referent: "Nadia", echeance: "1 mois avant", joursAvant: 30, statut: "fait" },
-            { id: "fe-lots", libelle: "Collecter les lots de la tombola", referent: "Julien", echeance: "2 semaines avant", joursAvant: 14, statut: "fait" },
-            { id: "fe-buvette", libelle: "Acheter les boissons de la buvette", referent: "Malik", echeance: "La semaine d'avant", joursAvant: 5, statut: "fait" },
-            { id: "fe-caisse", libelle: "Compter la caisse à deux", referent: "Malik", echeance: "Le jour J", joursAvant: 0, statut: "fait" }
+            { id: "fe-stands", libelle: "Répartir les stands entre les classes", referent: "Nadia", echeance: "1 mois avant", joursAvant: 30, statut: "fait", creeeLe: "2026-04-27",
+              faitPar: "p-nadia", faitParNom: "Nadia H.", faitLe: "2026-05-18", commentaire: "12 stands, un par classe et deux pour l'association.", commentaireLe: "2026-05-18" },
+            { id: "fe-lots", libelle: "Collecter les lots de la tombola", referent: "Julien", echeance: "2 semaines avant", joursAvant: 14, statut: "fait", creeeLe: "2026-04-27",
+              faitPar: "p-julien", faitParNom: "Julien P.", faitLe: "2026-06-04", commentaire: "Penser à remercier la boulangerie et le fleuriste.", commentaireLe: "2026-06-04" },
+            { id: "fe-buvette", libelle: "Acheter les boissons de la buvette", referent: "Malik", echeance: "La semaine d'avant", joursAvant: 5, statut: "fait", creeeLe: "2026-04-27",
+              faitPar: "p-malik", faitParNom: "Malik B.", faitLe: "2026-06-15", commentaire: "Prévoir plus d'eau l'an prochain.", commentaireLe: "2026-06-15" },
+            { id: "fe-caisse", libelle: "Compter la caisse à deux", referent: "Malik", echeance: "Le jour J", joursAvant: 0, statut: "fait", creeeLe: "2026-04-27",
+              faitPar: "p-malik", faitParNom: "Malik B.", faitLe: "2026-06-20", commentaire: "À deux, en vingt minutes.", commentaireLe: "2026-06-20" }
           ],
           creneaux: [],
           bilan: {

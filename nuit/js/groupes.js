@@ -21,7 +21,7 @@
   var COULEUR_VALIDE = /^#[0-9A-Fa-f]{6}$/;
   var DATE_VALIDE = /^\d{4}-\d\d-\d\d$/;
   var HEURE_VALIDE = /^\d\d:\d\d$/;
-  var STATUTS_ACTION = ["a-faire", "en-cours", "fait"]; // les mêmes que dans logique.js
+  var STATUTS_ACTION = ["a-faire", "en-cours", "fait"]; // « en-cours » : un essai d'avant la demande 018 ; il est lu « À faire » (js/evenements.js)
 
   function nettoyer(t) { return String(t == null ? "" : t).replace(/\s+/g, " ").trim(); }
 
@@ -174,9 +174,12 @@
     (etat.groupes || []).forEach(function (g) {
       (g.evenements || []).forEach(function (e) {
         (e.actions || []).forEach(function (a) {
-          if (a.referentId || a.equipeId || !a.referent) { return; } // equipeId : action confiée à une équipe (demande 006)
-          var p = g.personnes.filter(function (x) { return x.prenom === a.referent; })[0];
-          if (p) { a.referentId = p.id; }
+          // autresReferents (demande 018b) : les référents après le premier, écrits de la même façon.
+          [a].concat(a.autresReferents || []).forEach(function (r) {
+            if (r.referentId || r.equipeId || !r.referent) { return; } // equipeId : action confiée à une équipe (demande 006)
+            var p = g.personnes.filter(function (x) { return x.prenom === r.referent; })[0];
+            if (p) { r.referentId = p.id; }
+          });
         });
       });
     });
@@ -275,9 +278,18 @@
   function heureOuRien(v) { return v === undefined || v === null || v === "" || (estTexte(v) && HEURE_VALIDE.test(v)); }
 
   // equipeId, dateLimite : actions créées à la main (demande 006).
+  // Demande 018, tous absents d'un essai enregistré avant : creeeLe (le jour de la création) ; faitPar, faitParNom, faitLe (qui a coché,
+  // son prénom et son initiale notés ce jour-là, et le jour) ; commentaire et commentaireLe (un texte, et le jour de sa dernière modification).
+  // Demande 018b, tous absents d'un essai enregistré avant : autresReferents (les référents après le premier), toutLeMonde, exterieur (un nom
+  // libre), reservee (au bureau), sansDate (pas de date limite).
+  function vraiOuRien(v) { return v === undefined || v === null || typeof v === "boolean"; }
+  function referentValide(r) { return texteOuRien(r.referent) && idOuRien(r.referentId) && idOuRien(r.equipeId); }
   function actionValide(a) {
-    return estId(a.id) && estTexte(a.libelle) && texteOuRien(a.referent) && idOuRien(a.referentId) && idOuRien(a.equipeId) &&
-      texteOuRien(a.echeance) && estNombre(a.joursAvant) && dateOuRien(a.dateLimite) && STATUTS_ACTION.indexOf(a.statut) >= 0;
+    return estId(a.id) && estTexte(a.libelle) && referentValide(a) &&
+      (a.autresReferents === undefined || a.autresReferents === null || liste(a.autresReferents, referentValide)) &&
+      vraiOuRien(a.toutLeMonde) && texteOuRien(a.exterieur) && vraiOuRien(a.reservee) && vraiOuRien(a.sansDate) &&
+      texteOuRien(a.echeance) && estNombre(a.joursAvant) && dateOuRien(a.dateLimite) && STATUTS_ACTION.indexOf(a.statut) >= 0 &&
+      dateOuRien(a.creeeLe) && idOuRien(a.faitPar) && texteOuRien(a.faitParNom) && dateOuRien(a.faitLe) && texteOuRien(a.commentaire) && dateOuRien(a.commentaireLe);
   }
 
   // posteId : le poste du créneau (demande 020) ; absent d'un essai enregistré avant, il est repris au chargement.
@@ -369,11 +381,17 @@
   // Demande 020c : ce qui serait envoyé aux personnes inscrites (place annulée, inscription retirée, heure changée) : une date, des
   // heures, et des textes (le poste, l'événement, le prénom et l'initiale de chaque personne prévenue), affichés comme du texte.
   var SORTES_AVIS = ["place-annulee", "inscription-retiree", "heure-changee"];
+  // Demande 018b : un désistement (qui, l'action, l'événement, les référents qui restent, les personnes du bureau prévenues).
+  function desistementValide(a) {
+    return estId(a.id) && estTexte(a.le) && dateOuRien(a.le) && heureOuRien(a.heure) && Array.isArray(a.a) && a.a.every(estTexte) &&
+      estTexte(a.qui) && estTexte(a.libelle) && estTexte(a.evenement) && Array.isArray(a.reste) && a.reste.every(estTexte);
+  }
   function avisValide(a) {
+    if (a.sorte === "desistement") { return desistementValide(a); }
     return estId(a.id) && SORTES_AVIS.indexOf(a.sorte) >= 0 && dateOuRien(a.le) && estTexte(a.le) && heureOuRien(a.heure) &&
       Array.isArray(a.a) && a.a.every(estTexte) && estTexte(a.poste) && estTexte(a.evenement) &&
       estTexte(a.jour) && dateOuRien(a.jour) && estTexte(a.debut) && HEURE_VALIDE.test(a.debut) && estTexte(a.fin) && HEURE_VALIDE.test(a.fin) &&
-      heureOuRien(a.ancienDebut) && heureOuRien(a.ancienFin) && texteOuRien(a.horaire) && texteOuRien(a.ancienHoraire);
+      heureOuRien(a.ancienDebut) && heureOuRien(a.ancienFin);
   }
 
   function reglagesValides(r) {

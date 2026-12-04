@@ -19,7 +19,7 @@
   --principale-texte: #A9442C;    /* écrire en couleur (liens, titres de carte) */
   --principale-pale: #FDE1D2;     /* fond léger */
 
-  /* Accent : bleu canard, pour « en cours » et les informations. */
+  /* Accent : bleu canard, pour les informations. */
   --accent: #0B6E77;
   --accent-pale: #DDF0EF;
 
@@ -296,7 +296,78 @@ h2 { font-size: 1.25rem; line-height: 1.25; font-weight: 600; }
   border-right: 2px solid var(--texte-doux); border-top: 2px solid var(--texte-doux); transform: rotate(45deg); border-radius: 1px;
 }
 
-/* Statut d'une action : on touche pour le faire avancer */
+/* Demande 018 · La ligne d'une action : le texte, puis à droite la case ou l'étiquette, calée en haut (son centre à 36 px du haut de la
+   ligne) ; elle ne bouge pas quand le texte grandit. Au second rang, sur toute la largeur du bloc, le commentaire proposé. */
+.action--ligne { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; }
+.action--ligne .action-libelle, .action--ligne .action-meta { overflow-wrap: anywhere; }
+/* Le dernier mot garde son chevron ; plus long que sa colonne, il se coupe au lieu de pousser la case. */
+.action--ligne .fin-libelle { display: inline-block; max-width: 100%; white-space: normal; }
+.action--ligne > .action-texte--lien { padding-right: 0; }
+.action--ligne > .case-action, .action--ligne > .etiquette { align-self: start; }
+.action--ligne > .etiquette { margin-top: 11px; }
+
+/* N26 · La case d'une action : un carré de 28 px dans une zone à toucher de 48 px, qui déborde de 10 px dans la marge du bloc.
+   Vide : fond blanc, trait foncé. Cochée : pleine et foncée, coche blanche. Jamais une autre couleur. */
+.case-action {
+  -webkit-appearance: none; appearance: none; position: relative; display: block; flex-shrink: 0; width: 48px; height: 48px;
+  margin: 0 -10px 0 0; padding: 0; border: 0; background: none; color: var(--surface); cursor: pointer;
+}
+.case-action::before {
+  content: ""; position: absolute; top: 10px; left: 10px; width: 28px; height: 28px;
+  background: var(--surface); border: 2px solid var(--texte); border-radius: 8px;
+  transition: background-color var(--duree-courte) var(--courbe), transform var(--duree-courte) var(--courbe);
+}
+.case-action:checked::before, .case-action--cochee::before { background: var(--texte); }
+.case-action:checked::after, .case-action--cochee::after {
+  content: ""; position: absolute; top: 19px; left: 18px; width: 12px; height: 6px;
+  border-left: 3px solid currentColor; border-bottom: 3px solid currentColor; transform: rotate(-45deg);
+}
+span.case-action { cursor: default; }
+input.case-action:active::before { transform: scale(0.96); }
+/* Le contour du clavier entoure le carré, à 3 px, dans la zone à toucher. */
+.case-action:focus-visible { outline-offset: -7px; border-radius: 18px; }
+@media (hover: hover) { input.case-action:not(:checked):hover::before { background: var(--surface-douce); } }
+
+/* Le commentaire proposé sous une ligne, et la phrase qui suit son enregistrement. */
+.suite-action { grid-column: 1 / -1; min-width: 0; margin-top: 12px; }
+.action--ligne > .suite-action.message-ok { margin: 12px 0 0; }
+.form-commentaire-action .champ, .suite-action .champ { margin-bottom: 12px; }
+#note-action:focus { outline: none; }
+
+/* ---------- Demande 018b · Les référents d'une action ---------- */
+/* « À prendre » se lit : les seuls mots foncés et gras de la ligne grise. « Je m'en occupe » se touche : un petit bouton secondaire, seul sur son rang. */
+.a-prendre { font-weight: 600; color: var(--texte); white-space: nowrap; }
+.action--ligne > .prendre-action { grid-column: 1 / -1; justify-self: start; margin-top: 8px; }
+.action--ligne > .prendre-action.message-ok { justify-self: stretch; margin: 8px 0 0; }
+/* Un prénom ou un nom d'équipe ne se coupe pas, sauf s'il est plus long que la ligne. */
+.nom-referent { display: inline-block; max-width: 100%; }
+/* N27 · Le cadenas : un trait seul, 16 px, de la couleur de ses mots, dont il ne se sépare pas. */
+.cadenas {
+  width: 16px; height: 16px; margin-right: 6px; vertical-align: -1px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+/* La fiche : les gestes sont sous les noms, dans la même ligne. */
+.fiche li[hidden] { display: none; }
+.fiche-geste { flex-basis: 100%; }
+.fiche-geste .prendre-action { margin: 4px 0 0; }
+.fiche-geste .lien-bouton--ligne { display: flex; margin-bottom: -8px; }
+.exemples > .choix--plusieurs { margin-top: 14px; }
+#fiche-action .sous-titre + .sous-titre { margin-top: 2px; }
+#fiche-action .sous-titre[hidden] + .sous-titre { margin-top: 6px; }
+/* Le choix à plusieurs cases : le champ « Quelqu'un d'extérieur » vient 12 px sous la dernière case. */
+.zone-exterieur { margin-top: 12px; }
+
+/* La fiche d'une action : la case à droite du titre, centrée sur sa première ligne. */
+.titre-action { display: flex; align-items: flex-start; gap: 12px; }
+.titre-action h1 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* La zone à toucher est plus haute qu'un titre d'une ligne : elle ne compte pas dans sa hauteur, la phrase « quand » reste à 6 px. */
+.titre-action .case-action { margin-top: calc(0.575 * 2rem - 24px); margin-bottom: -12px; }
+#commentaire-action .note-fiche { margin: 0 0 12px; }
+#commentaire-action .message-texte { margin-top: 0; }
+#commentaire-action .message-texte + .discret { margin-top: 2px; }
+#commentaire-action .lien-bouton--ligne { display: flex; }
+.creee-le { margin-top: 24px; }
+
+/* Le bouton d'un réglage (N6) */
 .statut {
   flex-shrink: 0; min-width: 104px; min-height: 48px; padding: 6px 12px;
   font: inherit; font-size: 1rem; font-weight: 600; border-radius: 999px; cursor: pointer;
@@ -304,13 +375,6 @@ h2 { font-size: 1.25rem; line-height: 1.25; font-weight: 600; }
   transition: background-color var(--duree-courte) var(--courbe), border-color var(--duree-courte) var(--courbe),
     color var(--duree-courte) var(--courbe), transform var(--duree-courte) var(--courbe);
 }
-.statut--en-cours { background: var(--accent-pale); border-color: var(--accent); color: var(--accent); }
-.statut--fait { border-color: transparent; background: transparent; color: var(--texte-doux); font-weight: 600; min-height: 44px; }
-.statut--fait::before {
-  content: ""; display: inline-block; width: 10px; height: 5px; margin: 0 8px 3px 0;
-  border-left: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; transform: rotate(-45deg);
-}
-.action--retard .statut--a-faire { border-color: var(--alerte); color: var(--alerte); }
 .statut:active { transform: scale(0.96); }
 /* État qui se lit sans se toucher (ni référent de l'action, ni bureau) : une étiquette (.etiquette), pas un bouton (demande 006b). */
 
@@ -546,7 +610,7 @@ p + .form-evenement { margin-top: 16px; }
 
 /* N1 · Paire de réponse « Oui » / « Non » : seule exception à « un seul bouton principal par écran ».
    Avant la réponse, deux boutons pleins de même taille, sans vert ni rouge. Après, le bouton choisi reste plein
-   et porte une coche (le dessin de .statut--fait) ; l'autre passe en contour. */
+   et porte une coche ; l'autre passe en contour. */
 .bouton--choisi::before {
   content: ""; flex-shrink: 0; width: 12px; height: 6px; margin-bottom: 4px;
   border-left: 3px solid currentColor; border-bottom: 3px solid currentColor; transform: rotate(-45deg);
@@ -907,6 +971,7 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
 @media (min-width: 640px) {
   .vue { padding-top: 36px; }
   h1 { font-size: 2.375rem; }
+  .titre-action .case-action { margin-top: calc(0.575 * 2.375rem - 24px); }
   .nuancier { grid-template-columns: 1fr 1fr; }
   /* La colonne élargie de l'application ; les pages ouvertes par lien gardent leur largeur. */
   .espace-bureau .vue { max-width: 720px; }
@@ -1215,7 +1280,11 @@ html:has(.avec-bande-message) { scroll-padding: 44px 0 calc(var(--barre-bas) + v
 .outils-volontaires.seulement-ordi { display: none; }
 .outils-volontaires + .message-ok { margin-top: 8px; }
 /* « Créer un poste » : le choix « Jour », une option par ligne ; « Créer un événement » : la case « Sur deux jours ». */
-.choix--jour .choix-option { align-items: center; }
+/* Correction du 2026-12-03 : le choix « Jour » en cases à toucher (N13), comme la durée. Deux cases par rangée quand la place le permet
+   (17rem chacune au moins), une par rangée sinon (téléphone, colonne étroite) ; un jour au nom long passe à la ligne dans sa case. */
+.choix--cases.choix--jour { grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
+.choix--jour .choix-option { white-space: normal; }
+.jour-poste > .choix--jour { margin-bottom: 0; }
 .champ-deux-jours { margin-bottom: 16px; }
 .champ-deux-jours .choix-option { margin-bottom: 0; align-items: center; }
 .champ-deux-jours .choix-detail { font-size: var(--taille-petit); }
@@ -1273,7 +1342,7 @@ a.nom-poste:hover { background: var(--surface-douce); }
 .ligne-gestes .bouton--petit { width: 12.5rem; padding-left: 8px; padding-right: 8px; }
 .ligne-message .message-ok { margin: 6px 0 0; }
 .ligne-creneau--message .message-ok { margin: 0; }
-.ligne-creneau--ajout .choix--jour-ajout { margin-bottom: 12px; }
+.ligne-creneau--ajout > .jour-poste { margin-bottom: 12px; }
 #ajouter-creneau { margin-top: 12px; }
 #ajouter-creneau[hidden] { display: none; }
 .form-le-poste > #supprimer-poste { margin-top: 32px; }
@@ -1360,9 +1429,14 @@ a.nom-poste:hover { background: var(--surface-douce); }
 .f-liste tbody td { padding: 2pt 0; }
 .f-liste tbody tr { border-top: 0.5pt solid #999; }
 .f-horaire { display: block; font-weight: 400; }
+/* Correction du 2026-12-03 : le renvoi d'un créneau parti dans « Créneaux courts » : un chiffre, 12 points, 600 ; au centre de son bloc
+   dans la grille, devant sa ligne dans la liste. */
+.f-renvoi { font-weight: 600; }
+.f-grille td.f-bloc--parti { text-align: center; vertical-align: middle; }
+.f-liste .f-renvoi, .feuille-exemple .f-nom .f-renvoi { display: inline-block; min-width: 6mm; }
 /* L'exemple de la page Charte : les formes de la feuille, à plat sur fond blanc. */
 .feuille-exemple { margin: 8px 0 16px; padding: 12px; background: #fff; border: 1px solid var(--trait); border-radius: var(--rayon-petit); }
-.feuille-exemple .f-bloc-vide { display: inline-block; width: 13mm; height: 7mm; border: 0.5pt solid #999; }
+.feuille-exemple .f-bloc-vide { display: inline-flex; align-items: center; justify-content: center; width: 13mm; height: 7mm; border: 0.5pt solid #999; }
 .feuille-exemple .f-sous-titre { margin-top: 10pt; }
 .feuille-exemple .f-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 4pt 12pt; padding: 3pt 0; border-top: 0.5pt solid #999; }
 .feuille-exemple .f-nom { font-weight: 600; }
@@ -1383,7 +1457,9 @@ a.nom-poste:hover { background: var(--surface-douce); }
   .liste-ici .liste { display: block; }
   /* « Voir les N autres messages » ne s'imprime pas : les messages qu'il cachait, si. */
   .suite-liste[hidden] { display: block !important; }
-  /* L'état d'une action se lit, sans l'aspect d'un bouton. */
+  /* Demande 018 : la feuille retire les fonds ; la case garde son cadre, et la coche d'une case pleine s'imprime en noir. */
+  .case-action::before { border-color: #000 !important; }
+  /* Un réglage se lit, sans l'aspect d'un bouton. */
   .statut { min-width: 0; min-height: 0; padding: 0; border: 0 !important; }
   /* Demande 020b : tant que le tableau des volontaires est affiché, le papier ne montre que sa feuille (N23), quels que soient la
      largeur de la fenêtre et ce qui est ouvert à l'écran (menu, fenêtre, fiche d'un inscrit). La règle de la 021 qui retirait le
@@ -1416,8 +1492,8 @@ a.nom-poste:hover { background: var(--surface-douce); }
 /* Un repli que la personne ouvre, et « Voir les N autres messages ». */
 .repli.anime[open] > .repli-corps, .suite-liste.anime:not([hidden]) { animation: deplier var(--duree-courte) var(--courbe); }
 /* La réponse et la clôture : ce qui vient de changer. */
-.bouton--choisi.anime::before { animation: cocher var(--duree-courte) var(--courbe); }
-.message-ok.anime, .bloc-reponse.anime, .etiquette.anime, .astuce.anime { animation: apparaitre var(--duree) var(--courbe); }
+.bouton--choisi.anime::before, .case-action.anime:checked::after { animation: cocher var(--duree-courte) var(--courbe); }
+.message-ok.anime, .suite-action.anime, .bloc-reponse.anime, .etiquette.anime, .astuce.anime { animation: apparaitre var(--duree) var(--courbe); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, ::backdrop { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

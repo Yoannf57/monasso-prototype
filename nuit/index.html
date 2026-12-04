@@ -29,6 +29,9 @@
 
   <main id="vue" class="vue" tabindex="-1"></main>
 
+  <!-- Demande 018 : ce que le lecteur d'écran annonce après une coche. Vide le reste du temps ; rempli par js/app.js, depuis mots.js. -->
+  <p class="visuellement-cache" id="annonce" role="status"></p>
+
   <!-- Demande 017 : la fenêtre de confirmation de l'appli (remplace celle du navigateur). Sans titre : la phrase lui donne son nom
        (la question) et sa description (la suite). Textes et boutons remplis par js/app.js, depuis mots.js. -->
   <dialog class="fenetre" id="fenetre" aria-labelledby="fenetre-nom">

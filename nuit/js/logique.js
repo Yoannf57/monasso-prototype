@@ -6,8 +6,9 @@
   "use strict";
 
   var JOUR = 24 * 60 * 60 * 1000;
-  var STATUTS = ["a-faire", "en-cours", "fait"];
-  var LIBELLES_STATUT = { "a-faire": "À faire", "en-cours": "En cours", "fait": "Fait" };
+  // Demande 018 (journal du 2026-11-29) : une action a deux états ; le retard se calcule, il ne se choisit pas.
+  var STATUTS = ["a-faire", "fait"];
+  var LIBELLES_STATUT = { "a-faire": "À faire", "fait": "Fait" };
   // Mise à jour V5 : les mots de l'agenda et du bilan viennent de mots.js (liste « association »).
   var MOTS = typeof module !== "undefined" ? require("../mots.js") : racine.MOTS;
   function motAsso(cle, valeurs) {
@@ -46,13 +47,14 @@
 
   // ---------- Actions ----------
 
+  // Demande 018b : une action sans date limite (sansDate) n'est jamais en retard, ni « de la semaine ».
   function estEnRetard(action, evenement, reference) {
-    return action.statut !== "fait" && joursJusqua(dateLimite(action, evenement, reference), reference) < 0;
+    return action.statut !== "fait" && !action.sansDate && joursJusqua(dateLimite(action, evenement, reference), reference) < 0;
   }
 
   function estCetteSemaine(action, evenement, reference) {
     var j = joursJusqua(dateLimite(action, evenement, reference), reference);
-    return action.statut !== "fait" && j >= 0 && j <= 7;
+    return action.statut !== "fait" && !action.sansDate && j >= 0 && j <= 7;
   }
 
   function aSurveiller(evenement, reference) {
@@ -94,10 +96,8 @@
     return groupes;
   }
 
-  function statutSuivant(statut) {
-    var i = STATUTS.indexOf(statut);
-    return STATUTS[(i + 1) % STATUTS.length];
-  }
+  // Cocher, décocher : l'autre état.
+  function statutSuivant(statut) { return statut === "fait" ? "a-faire" : "fait"; }
 
   function compterFaites(evenement) {
     return evenement.actions.filter(function (a) { return a.statut === "fait"; }).length;
@@ -152,6 +152,12 @@
   // Seul affichage public d'un volontaire : prénom + initiale. groupe : pour lire la fiche d'un membre inscrit.
   function nomPublic(volontaire, groupe) {
     return prenomDe(volontaire, groupe) + " " + initialeDe(volontaire, groupe) + ".";
+  }
+
+  // Demande 018 : une personne du groupe, en prénom et initiale (« Julien P. ») ; sans nom dans sa fiche, le prénom seul.
+  function nomCourt(personne) {
+    var lettre = premiereLettre(String(personne.nom || ""));
+    return personne.prenom + (lettre ? " " + lettre + "." : "");
   }
 
   // Pour le bureau seul : prénom et nom ; un inscrit d'avant la 021 n'a que son prénom et son initiale.
@@ -350,9 +356,9 @@
   // créneau, la retire, ou change l'heure de son créneau. Ici, rien n'est envoyé : chaque geste note une entrée dans
   // groupe.avisVolontaires, que le menu Démo montre (« Voir ce qui serait envoyé »).
   // Une entrée : sa sorte (« place-annulee », « inscription-retiree », « heure-changee »), le jour et l'heure du geste, et, tels qu'ils
-  // étaient au moment du geste : le nom du poste, celui de l'événement, le jour, les heures et l'horaire écrit du créneau (horaire : ce
-  // que le tableau montrait, « Le matin, avant 9 h » pour un horaire écrit à la main), et le prénom et l'initiale de chaque personne
-  // prévenue (a). Jamais le nom complet, le téléphone ni l'e-mail ; aucun lien avec le jeton de la personne.
+  // étaient au moment du geste : le nom du poste, celui de l'événement, le jour et les heures réelles du créneau (correction du
+  // 2026-12-03 : jamais l'horaire écrit à la main), et le prénom et l'initiale de chaque personne prévenue (a). Jamais le nom complet,
+  // le téléphone ni l'e-mail ; aucun lien avec le jeton de la personne.
   // Elle est gardée jusqu'à « Réinitialiser la démo », même après l'effacement de l'inscription : un message parti ne se rattrape pas.
   var SORTES_AVIS = ["place-annulee", "inscription-retiree", "heure-changee"];
   function ecrireJour(d) { return d.getFullYear() + "-" + deuxChiffres(d.getMonth() + 1) + "-" + deuxChiffres(d.getDate()); }
@@ -361,7 +367,7 @@
     return !!(c.telephone || c.email);
   }
   // volontaires : les inscrits concernés ; seuls ceux qui ont un contact sont prévenus. Aucun : aucune entrée (rend null).
-  // plus : pour un changement d'heure, { ancienDebut, ancienFin, ancienHoraire } (les heures et l'horaire écrit d'avant).
+  // plus : pour un changement d'heure, { ancienDebut, ancienFin } (les heures d'avant).
   function noterAvis(groupe, evenement, creneau, sorte, volontaires, plus, reference) {
     var a = (volontaires || []).filter(function (v) { return aUnContact(v, groupe); }).map(function (v) { return nomPublic(v, groupe); });
     if (!a.length || SORTES_AVIS.indexOf(sorte) < 0) { return null; }
@@ -370,9 +376,23 @@
     var avis = {
       id: "av-" + nouveauJeton().slice(0, 12), sorte: sorte, le: ecrireJour(aujourdhui(reference)), heure: deuxChiffres(m.getHours()) + ":" + deuxChiffres(m.getMinutes()),
       a: a, poste: String(poste ? poste.nom : creneau.titre), evenement: String(evenement.titre),
-      jour: ecrireJour(jourCreneau(evenement, creneau, reference)), debut: creneau.debut, fin: creneau.fin, horaire: String(creneau.horaire == null ? "" : creneau.horaire)
+      jour: ecrireJour(jourCreneau(evenement, creneau, reference)), debut: creneau.debut, fin: creneau.fin
     };
-    if (plus && plus.ancienDebut) { avis.ancienDebut = plus.ancienDebut; avis.ancienFin = plus.ancienFin; avis.ancienHoraire = String(plus.ancienHoraire == null ? "" : plus.ancienHoraire); }
+    if (plus && plus.ancienDebut) { avis.ancienDebut = plus.ancienDebut; avis.ancienFin = plus.ancienFin; }
+    groupe.avisVolontaires = (groupe.avisVolontaires || []).concat([avis]);
+    return avis;
+  }
+  // Demande 018b : une personne se désiste d'une action ; le bureau serait prévenu. L'entrée garde, tels qu'ils étaient au moment du geste :
+  // son prénom et son initiale (qui), le libellé, l'événement, les référents qui restent (reste : des noms ; vide, l'action est de nouveau
+  // « À prendre »), et le prénom et l'initiale des autres personnes du bureau (a). Jamais un nom complet ni un contact.
+  function noterDesistement(groupe, evenement, action, personne, reste, reference) {
+    var a = groupe.personnes.filter(function (p) { return p.role === "bureau" && p.id !== personne.id; }).map(nomCourt);
+    if (!a.length) { return null; }
+    var m = reference ? new Date(reference) : new Date();
+    var avis = {
+      id: "av-" + nouveauJeton().slice(0, 12), sorte: "desistement", le: ecrireJour(aujourdhui(reference)), heure: deuxChiffres(m.getHours()) + ":" + deuxChiffres(m.getMinutes()),
+      a: a, qui: nomCourt(personne), libelle: String(action.libelle), evenement: String(evenement.titre), reste: reste
+    };
     groupe.avisVolontaires = (groupe.avisVolontaires || []).concat([avis]);
     return avis;
   }
@@ -420,17 +440,38 @@
   // renommer quelqu'un ne change rien) ; un simple prénom reste accepté pour les anciens appels.
   // Une action confiée à une équipe (equipeId) est celle de chaque personne de l'équipe :
   // il faut alors le groupe, pour savoir qui en fait partie (« Le bureau » se forme d'office).
+  // Un visiteur n'est jamais référent, même s'il est dans l'équipe (journal du 2026-12-03).
+  // Demande 018b : une action peut avoir plusieurs référents ; un seul suffit pour qu'elle soit la sienne. « Tout le monde » n'en fait
+  // l'action de personne. Une action réservée au bureau n'est jamais celle de quelqu'un d'autre.
   function estReferent(action, qui, groupe) {
-    if (typeof qui === "string") { return !action.equipeId && action.referent === qui; }
-    if (!qui) { return false; }
-    if (action.equipeId) {
-      if (!groupe) { return false; }
-      if (action.equipeId === "bureau") { return groupe.sorte === "association" && qui.role === "bureau"; }
-      var equipe = (groupe.equipes || []).filter(function (e) { return e.id === action.equipeId; })[0];
-      return !!equipe && equipe.personnes.indexOf(qui.id) >= 0;
-    }
-    return !!action.referentId && action.referentId === qui.id;
+    if (typeof qui === "string") { return referentsDe(action).some(function (r) { return !r.equipeId && r.referent === qui; }); }
+    if (!qui || qui.role === "visiteur" || !voitAction(qui, action)) { return false; }
+    return referentsDe(action).some(function (r) {
+      if (r.equipeId) {
+        if (!groupe) { return false; }
+        if (r.equipeId === "bureau") { return groupe.sorte === "association" && qui.role === "bureau"; }
+        var equipe = (groupe.equipes || []).filter(function (e) { return e.id === r.equipeId; })[0];
+        return !!equipe && equipe.personnes.indexOf(qui.id) >= 0;
+      }
+      return !!r.referentId && r.referentId === qui.id;
+    });
   }
+
+  // ---------- Demande 018b : les référents d'une action ----------
+  // Le premier référent est écrit sur l'action elle-même (referentId ou equipeId, et referent, le nom noté), comme avant la 018b ;
+  // les suivants, de la même façon, dans autresReferents. Rend la liste, dans l'ordre ; vide si l'action n'en a pas.
+  function referentsDe(action) {
+    var premier = action.referentId || action.equipeId || action.referent ? [action] : [];
+    return premier.concat(action.autresReferents || []).map(function (r) {
+      var x = { referent: r.referent };
+      if (r.equipeId) { x.equipeId = r.equipeId; } else if (r.referentId) { x.referentId = r.referentId; }
+      return x;
+    });
+  }
+  // Ni personne, ni équipe, ni « Tout le monde », ni nom libre : l'action est « À prendre ».
+  function estAPrendre(action) { return !action.toutLeMonde && !action.exterieur && !referentsDe(action).length; }
+  // Une action réservée au bureau n'existe pas pour les autres.
+  function voitAction(personne, action) { return !action.reservee || (!!personne && personne.role === "bureau"); }
 
   // Cette personne a-t-elle au moins une action, faite ou à faire, à son nom ou par son équipe (demande 008) ?
   function aDesActions(etat, personne) {
@@ -469,7 +510,10 @@
         else { r.plusTard.push(x); }
       });
     });
-    var parDate = function (x, y) { return dateLimite(x.action, x.evenement, reference) - dateLimite(y.action, y.evenement, reference); };
+    // Demande 018b : les actions sans date limite viennent en dernier.
+    var parDate = function (x, y) {
+      return (x.action.sansDate ? 1 : 0) - (y.action.sansDate ? 1 : 0) || dateLimite(x.action, x.evenement, reference) - dateLimite(y.action, y.evenement, reference);
+    };
     r.enRetard.sort(parDate);
     r.cetteSemaine.sort(parDate);
     r.plusTard.sort(parDate);
@@ -730,6 +774,7 @@
     placesRestantes: placesRestantes,
     estComplet: estComplet,
     nomPublic: nomPublic,
+    nomCourt: nomCourt,
     premiereLettre: premiereLettre,
     personneDe: personneDe,
     nomEntier: nomEntier,
@@ -744,7 +789,9 @@
     retirerInscriptionsDe: retirerInscriptionsDe,
     rappelsDemandes: rappelsDemandes,
     SORTES_AVIS: SORTES_AVIS,
+    aUnContact: aUnContact,
     noterAvis: noterAvis,
+    noterDesistement: noterDesistement,
     avisVolontaires: avisVolontaires,
     LIMITES_VOLONTAIRE: LIMITES_VOLONTAIRE,
     analyserContact: analyserContact,
@@ -762,6 +809,9 @@
     evenementsAVenir: evenementsAVenir,
     evenementsPasses: evenementsPasses,
     estReferent: estReferent,
+    referentsDe: referentsDe,
+    estAPrendre: estAPrendre,
+    voitAction: voitAction,
     actionsASurveiller: actionsASurveiller,
     actionsAFaire: actionsAFaire,
     aDesActions: aDesActions,

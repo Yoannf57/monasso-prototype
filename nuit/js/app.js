@@ -47,6 +47,10 @@
   var adresseAffichee = null; // l'adresse de l'écran dessiné
   var brouillons = {};        // par adresse de détail quitté : les textes commencés, { id du champ : texte } ; oubliés au changement de groupe
   var quitteParEnvoi = false; // l'écran est quitté parce que son formulaire vient d'être enregistré : rien à garder
+  // Demande 018 : par action, le texte de son champ de commentaire ouvert (sous sa ligne ou sur sa fiche), tel qu'il est tapé. Un texte
+  // commencé survit à tout : il ne part qu'enregistré, ou effacé par la personne. Rien n'est écrit dans le stockage du navigateur.
+  var ecrits = {};
+  var noteAction = null;      // « Commentaire enregistré. », jusqu'au geste suivant : { id, texte }
 
   // ---------- Mémoire du navigateur ----------
 
@@ -173,6 +177,11 @@
   function dateLongue(d) { return majuscule(fmtLong.format(d)); }
   function dateCourte(d) { return fmtCourt.format(d).replace(/\.$/, ""); }
 
+  // Demande 018 : « 3 déc. », et « 3 déc. 2026 » ; les mots d'une date ne se séparent pas.
+  var fmtJourMoisCourt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
+  var fmtJourMoisAnnee = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+  function jourEcrit(le, format) { return format.format(Ev.lireDate(le)).replace(/ /g, "\u00A0"); }
+
   function quandEvenement(e) {
     var j = L.joursJusqua(L.dateEvenement(e));
     // Demande 020b : le second jour d'un événement de deux jours, c'est encore aujourd'hui ; passé, il s'écrit avec ses deux jours.
@@ -186,11 +195,21 @@
     return "Dans " + Math.round(j / 30) + " mois";
   }
 
-  function quandAction(action, evenement) {
+  // Demande 018 : « Fait le 3 déc. » ; avec le nom de qui a coché, « Fait par Julien P. le 3 déc. » ; « Fait » si le jour n'est pas connu.
+  function texteFait(action, avecNom) {
+    if (!Ev.lireDate(action.faitLe)) { return M("actionFaite"); }
+    var jour = jourEcrit(action.faitLe, fmtJourMoisCourt), nom = avecNom ? Ev.quiAFait(G(), action).replace(/ (\S+)$/, "\u00A0$1") : "";
+    return nom ? M("actionFaiteParLe", { nom: nom, jour: jour }) : M("actionFaiteLe", { jour: jour });
+  }
+
+  // avecNom : le nom de qui a coché (le bureau, et la fiche). Le retard ne se lit que du bureau et de chaque référent de l'action (journal
+  // du 2026-12-03) ; les autres lisent la date limite. Une action « À prendre », ou confiée à « Tout le monde » : le bureau seul.
+  function litRetard(action) { return gere() || L.estReferent(action, moi(), G()); }
+  function quandAction(action, evenement, avecNom) {
+    if (action.statut === "fait") { return texteFait(action, avecNom); }
+    if (action.sansDate) { return ""; } // demande 018b : ni date, ni retard
     var j = L.joursJusqua(L.dateLimite(action, evenement));
-    if (action.statut === "fait") { return "faite"; }
-    if (j < -1) { return "en retard de " + (-j) + " jours"; }
-    if (j === -1) { return "en retard depuis hier"; }
+    if (j < 0 && litRetard(action)) { return j < -1 ? "en retard de " + (-j) + " jours" : "en retard depuis hier"; }
     if (j === 0) { return "pour aujourd'hui"; }
     if (j === 1) { return "pour demain"; }
     return "pour le " + dateCourte(L.dateLimite(action, evenement));
@@ -212,18 +231,38 @@
   // (« 6 semaines avant ») ; celles créées à la main : « Le jour J », « La veille », « N jours avant »,
   // ou la date en toutes lettres pour une échéance à date précise.
   function titreEcheance(a, e) {
+    if (a.sansDate) { return MA("groupeSansDate"); }
     if (a.echeance) { return a.echeance; }
     if (a.dateLimite) { return dateLongue(L.dateLimite(a, e)); }
     if (a.joursAvant === 0) { return MA("echeanceJourJ"); }
     if (a.joursAvant === 1) { return MA("echeanceVeille"); }
     return MA("echeanceNJoursAvant", { n: a.joursAvant });
   }
-  function groupesEcheance(e) { return L.grouperParEcheance(e, function (a) { return titreEcheance(a, e); }); }
+  // Demande 018b : d'abord les actions « À prendre » encore à faire (les plus proches d'abord, les sans date en dernier), puis les
+  // échéances, puis les actions sans date limite. sorte : "a-prendre", "echeance" ou "sans-date". Une action n'est que dans un groupe.
+  function groupesEcheance(e) {
+    var groupe = function (sorte, titre, actions) { return actions.length ? [{ sorte: sorte, echeance: titre, actions: actions }] : []; };
+    var prises = [], aPrendre = [], sans = [];
+    e.actions.forEach(function (a) { (a.statut !== "fait" && L.estAPrendre(a) ? aPrendre : a.sansDate ? sans : prises).push(a); });
+    aPrendre = aPrendre.map(function (a, i) { return { a: a, i: i }; }).sort(function (x, y) {
+      return (x.a.sansDate ? 1 : 0) - (y.a.sansDate ? 1 : 0) || y.a.joursAvant - x.a.joursAvant || x.i - y.i;
+    }).map(function (x) { return x.a; });
+    return groupe("a-prendre", M("actionAPrendre"), aPrendre)
+      .concat(L.grouperParEcheance({ actions: prises }, function (a) { return titreEcheance(a, e); }).map(function (g) { g.sorte = "echeance"; return g; }))
+      .concat(groupe("sans-date", M("groupeSansDate"), sans));
+  }
+  // L'événement tel que la personne le lit : une action réservée au bureau n'existe pas pour les autres, dans aucun compte (demande 018b).
+  function evenementLu(e) {
+    var lu = {};
+    Object.keys(e).forEach(function (k) { lu[k] = e[k]; });
+    lu.actions = e.actions.filter(function (a) { return L.voitAction(moi(), a); });
+    return lu;
+  }
   function peutModifier(e) { return gere() && !L.estPasse(e); }
 
   // Étiquette du code couleur : toujours un mot avec la couleur.
   function etiquettePreparation(e) {
-    var p = L.etatPreparation(e);
+    var p = L.etatPreparation(evenementLu(e));
     return '<span class="etiquette etiquette--' + p + '">' + esc(L.LIBELLES_PREPARATION[p]) + "</span>";
   }
 
@@ -269,28 +308,267 @@
 
   // ---------- Ligne d'action (Mes actions et fiche événement) ----------
 
-  function ligneAction(a, e, contexte) {
-    var retard = L.estEnRetard(a, e);
-    var suivant = L.statutSuivant(a.statut);
-    var meta = [];
+  // Demande 018. De gauche à droite : le libellé et sa ligne grise, puis la case (N26) pour qui peut cocher, l'étiquette pour les autres ;
+  // dessous, sur toute la largeur, le commentaire proposé. x : ce qui est montré, déjà écrit ; la page Charte en donne des exemples inertes.
+  // Demande 018b, x.rang : « Je m'en occupe », ou la phrase qui le suit, au second rang. Une ligne grise qui porte plusieurs noms, « À prendre »,
+  // « Tout le monde », un nom libre ou « Réservée au bureau » (x.suivie) se coupe entre deux mentions, sans point médian en bout ni en début de ligne.
+  function htmlLigneAction(x) {
+    var meta = !x.suivie ? x.meta.join(" · ") : '<span class="suite">' + x.meta.map(function (m, i) {
+      return '<span class="suite-part">' + (i ? '<span class="suite-point"> · </span>' : "") + m + "</span>";
+    }).join("") + "</span>";
+    var texte = '<p class="action-libelle">' + (x.href ? libelleAvecChevron(x.libelle) : esc(x.libelle)) + "</p>" + (x.meta.length ? '<p class="action-meta">' + meta + "</p>" : "");
+    return '<li class="' + classesAction(x.fait, x.retard) + '"' + (x.attributs || "") + ">" +
+      (x.href ? '<a class="action-texte action-texte--lien" href="' + x.href + '"' + (x.ici ? ' aria-current="true"' : "") + ">" + texte + "</a>" : '<div class="action-texte">' + texte + "</div>") +
+      x.etat + (x.rang || "") + (x.suite || "") + "</li>";
+  }
+  function classesAction(fait, retard) { return "action action--ligne action--" + (fait ? "fait" : "a-faire") + (retard ? " action--retard" : ""); }
+  function hrefAction(a, e) { return "#evenement/" + esc(e.id) + "/action/" + esc(a.id); }
+  function etiquette(texte) { return '<span class="etiquette">' + esc(texte) + "</span>"; }
+  function quandEcrit(texte) { return '<span class="action-quand">' + esc(texte) + "</span>"; }
+
+  // N26, la case d'une action : une vraie case à cocher, sans mot collé à elle. Son nom lu est « Fait : » et le libellé.
+  function caseAction(a, e) {
+    return '<input type="checkbox" class="case-action" data-action="' + esc(a.id) + '" data-evenement="' + esc(e.id) + '"' + (a.statut === "fait" ? " checked" : "") +
+      ' aria-label="' + esc(M("actionCaseLu", { libelle: a.libelle })) + '">';
+  }
+  // Le même dessin, inerte, pour la page Charte.
+  function caseExemple(cochee) { return '<span class="case-action' + (cochee ? " case-action--cochee" : "") + '" aria-hidden="true"></span>'; }
+
+  // La case, la fiche et le commentaire vont à ceux qui peuvent changer l'état : le référent de l'action et le bureau.
+  function ligneAction(a, e, contexte, ici) {
+    var tient = peutChangerEtat(a), fait = a.statut === "fait", meta = [], aPrendre = !fait && L.estAPrendre(a);
     if (contexte === "mes-actions" || contexte === "toutes") { meta.push(esc(e.titre)); }
-    if (contexte !== "mes-actions" && nomReferent(a)) { meta.push(esc(nomReferent(a))); }
-    meta.push('<span class="action-quand">' + esc(quandAction(a, e)) + "</span>");
-    // Dans l'événement, pour le bureau : le libellé (et la ligne dessous) ouvre l'action pour la modifier.
-    var ouvre = contexte === "evenement" && peutModifier(e);
-    var texte = '<p class="action-libelle">' + (ouvre ? libelleAvecChevron(a.libelle) : esc(a.libelle)) + "</p>" + '<p class="action-meta">' + meta.join(" · ") + "</p>";
-    return '<li class="action action--' + esc(a.statut) + (retard ? " action--retard" : "") + '" id="action-' + esc(a.id) + '" data-contexte="' + esc(contexte) + '">' +
-      (ouvre
-        ? '<a class="action-texte action-texte--lien" href="#evenement/' + esc(e.id) + "/action/" + esc(a.id) + '">' + texte + "</a>"
-        : '<div class="action-texte">' + texte + "</div>") +
-      // L'état se touche pour le référent de l'action et pour le bureau ; les autres le lisent sur une étiquette,
-      // qui n'est pas un bouton (demande 006b).
-      (peutChangerEtat(a)
-        ? '<button type="button" class="statut statut--' + esc(a.statut) + '" data-action="' + esc(a.id) + '" data-evenement="' + esc(e.id) + '"' +
-          ' aria-label="' + esc(a.libelle) + " : " + esc(L.LIBELLES_STATUT[a.statut]) + ". Touchez pour passer à « " + esc(L.LIBELLES_STATUT[suivant]) + " »." + '">' +
-          esc(L.LIBELLES_STATUT[a.statut]) + "</button>"
-        : '<span class="etiquette">' + esc(L.LIBELLES_STATUT[a.statut]) + "</span>") +
-      "</li>";
+    if (contexte !== "mes-actions" && nomsReferents(a).length) { meta.push(nomsEcrits(a, 3)); }
+    else if (contexte !== "mes-actions" && aPrendre) { meta.push(aPrendreEcrit()); }
+    // Pour qui lit seulement, « Fait » ne s'écrit qu'une fois : dans l'étiquette.
+    var quand = tient || !fait ? quandAction(a, e, gere()) : "";
+    if (quand) { meta.push(quandEcrit(quand)); }
+    if (a.reservee) { meta.push(reserveeEcrite()); }
+    return htmlLigneAction({
+      libelle: a.libelle, meta: meta, suivie: a.reservee || aPrendre || a.toutLeMonde || !!a.exterieur || nomsReferents(a).length > 1, fait: fait, retard: litRetard(a) && L.estEnRetard(a, e),
+      href: tient ? hrefAction(a, e) : "", ici: ici, rang: ficheOuverte() === a.id ? boutonPrendre(a, e) : gestePrendre(a, e),
+      attributs: ' id="action-' + esc(a.id) + '" data-contexte="' + esc(contexte) + '"',
+      etat: tient ? caseAction(a, e) : etiquette(fait ? texteFait(a, false) : L.LIBELLES_STATUT["a-faire"]),
+      suite: tient ? suiteAction(a, e) : ""
+    });
+  }
+
+  // ---------- Demande 018 : le commentaire d'une action ----------
+
+  // L'action dont la fiche est ouverte, s'il y en a une : son commentaire s'écrit là, jamais aussi sous sa ligne.
+  function ficheOuverte() {
+    var m = /^evenement\/[^/]+\/action\/([^/]+)$/.exec(adresseActuelle());
+    return m ? decodeURIComponent(m[1]) : "";
+  }
+  function aUnEcrit(a) { return Object.prototype.hasOwnProperty.call(ecrits, a.id); }
+
+  // Sous une ligne : le champ proposé, la phrase qui suit un enregistrement, ou rien.
+  function suiteAction(a, e) {
+    if (aUnEcrit(a) && ficheOuverte() !== a.id) {
+      return '<form class="form-commentaire-action suite-action" data-evenement="' + esc(e.id) + '" data-action="' + esc(a.id) + '" novalidate>' + champCommentaireAction(a.id, ecrits[a.id]) +
+        '<button type="submit" class="bouton bouton--secondaire bouton--petit">' + esc(M("enregistrerLeCommentaire")) + "</button></form>";
+    }
+    return ficheOuverte() === a.id || (noteAction && noteAction.prise) ? "" : phraseAction(a, "suite-action");
+  }
+  function phraseAction(a, classe) {
+    return noteAction && noteAction.id === a.id ? '<p class="message-ok ' + classe + '" id="note-action" role="status" tabindex="-1">' + esc(noteAction.texte) + "</p>" : "";
+  }
+
+  // N7 et son aide d'une ligne. titre : l'identifiant du titre qui nomme le champ (la fiche) ; sinon, le champ porte son nom.
+  // id vide : l'exemple inerte de la page Charte.
+  function champCommentaireAction(id, valeur, titre) {
+    var cle = "commentaire-" + esc(id || "exemple");
+    return '<div class="champ">' + (titre ? "" : '<label for="champ-' + cle + '">' + esc(M("actionCommentaire")) + "</label>") +
+      '<p class="champ-aide" id="aide-' + cle + '">' + esc(M("actionCommentaireAide")) + "</p>" +
+      '<textarea id="champ-' + cle + '" rows="3" autocapitalize="sentences" maxlength="' + Ev.LIMITE_COMMENTAIRE + '"' +
+      (id ? ' name="' + cle + '" data-commentaire-action="' + esc(id) + '"' : " readonly") + (titre ? ' aria-labelledby="' + titre + '"' : "") +
+      ' aria-describedby="aide-' + cle + " compte-" + cle + " erreur-" + cle + '">' + esc(valeur) + "</textarea>" +
+      '<p class="discret compte-commentaire" id="compte-' + cle + '">' + esc(M("msgCompteCaracteres300", { n: valeur.length })) + "</p>" +
+      '<p class="champ-erreur" id="erreur-' + cle + '"></p></div>';
+  }
+
+  // À chaque frappe : le texte est retenu, le compteur suit.
+  function suivreCommentaireAction(zone) {
+    ecrits[zone.getAttribute("data-commentaire-action")] = zone.value;
+    document.getElementById("compte-" + zone.name).textContent = M("msgCompteCaracteres300", { n: zone.value.length });
+  }
+
+  // Un champ où rien n'a été tapé se referme : quand on coche une autre action, quand on décoche la sienne, quand on quitte l'écran.
+  // Un texte commencé reste.
+  function fermerChampsIntacts(ids) {
+    ids.forEach(function (id) {
+      var a = null;
+      (G().evenements || []).forEach(function (e) { a = a || Ev.trouverAction(e, id); });
+      if (!a || ecrits[id] === undefined || ecrits[id].trim() === (a.commentaire || "")) { delete ecrits[id]; }
+    });
+  }
+
+  function annoncer(texte) {
+    var z = document.getElementById("annonce");
+    z.textContent = "";
+    if (texte) { setTimeout(function () { z.textContent = texte; }, 60); }
+  }
+
+  // Cocher, décocher : la ligne reste à sa place jusqu'au prochain écran ; le curseur reste sur la case, et la case sous le doigt.
+  // La règle refuse le geste de qui n'est ni le référent de l'action ni du bureau : une case fabriquée à la main ne change rien.
+  function cocherAction(c) {
+    var id = c.getAttribute("data-action");
+    var r = Ev.changerEtatAction(G(), moi(), c.getAttribute("data-evenement"), id, c.checked);
+    if (!r.ok) { c.checked = !c.checked; return; }
+    sauver();
+    var a = r.action, haut = c.getBoundingClientRect().top, propose = false;
+    oublierNoteAction();
+    fermerChampsIntacts(c.checked ? Object.keys(ecrits).filter(function (x) { return x !== id; }) : [id]);
+    if (c.checked && ficheOuverte() !== id) {
+      if (!aUnEcrit(a)) { ecrits[id] = a.commentaire || ""; }
+      propose = true;
+    }
+    annoncer(propose ? M("actionCocheeLu") : "");
+    majActions(r.evenement, a);
+    if (c.checked) { c.classList.add("anime"); }
+    var ecart = c.getBoundingClientRect().top - haut;
+    if (ecart) { (c.closest("#liste") || window).scrollBy(0, ecart); }
+  }
+
+  // L'action d'une ligne à l'écran, et son événement ; rien si elle n'existe plus.
+  function actionDeLaLigne(li) { return actionPartout(li.id.replace(/^action-/, "")); }
+  function actionPartout(id) {
+    var trouve = null;
+    (G().evenements || []).forEach(function (e) {
+      var a = trouve ? null : Ev.trouverAction(e, id);
+      if (a) { trouve = { action: a, evenement: e }; }
+    });
+    return trouve;
+  }
+
+  // Après une coche ou un enregistrement : ce qui est à l'écran suit les données, sans redessiner l'écran. Une case qui a le curseur et un
+  // champ où l'on écrit ne sont pas remplacés.
+  function majActions(e, a) {
+    Array.prototype.forEach.call(document.querySelectorAll("li.action--ligne[data-contexte]"), function (li) {
+      var x = actionDeLaLigne(li);
+      if (!x) { return; }
+      var action = x.action;
+      var neuve = document.createElement("ul"), lien = li.querySelector(".action-texte--lien");
+      neuve.innerHTML = ligneAction(action, x.evenement, li.getAttribute("data-contexte"), !!lien && lien.getAttribute("aria-current") === "true");
+      neuve = neuve.firstChild;
+      if (action === a) {
+        // Demande 018b : l'étiquette devient une case quand on prend l'action ; une case qui reste une case n'est pas remplacée.
+        var etat = li.children[1], etatNeuf = neuve.children[1];
+        li.className = neuve.className;
+        li.replaceChild(neuve.querySelector(".action-texte"), li.querySelector(".action-texte"));
+        if (etat.tagName === "INPUT" && etatNeuf.tagName === "INPUT") { etat.checked = a.statut === "fait"; } else { li.replaceChild(etatNeuf, etat); }
+        var rang = li.querySelector(".prendre-action"), rangNeuf = neuve.querySelector(".prendre-action");
+        if (rang) { rang.remove(); }
+        if (rangNeuf) { li.insertBefore(rangNeuf, li.children[2] || null); if (rangNeuf.tagName === "P") { rangNeuf.classList.add("anime"); } }
+      }
+      var avant = li.querySelector(".suite-action"), apres = neuve.querySelector(".suite-action");
+      if (avant && apres && avant.tagName === "FORM" && apres.tagName === "FORM") { return; }
+      if (avant) { avant.remove(); }
+      if (apres) { li.appendChild(apres); apres.classList.add("anime"); }
+    });
+    var fiche = document.getElementById("fiche-action");
+    if (fiche && fiche.getAttribute("data-action") === a.id) {
+      fiche.querySelector(".case-action").checked = a.statut === "fait";
+      fiche.querySelector(".sous-titre").outerHTML = sousTitreFiche(a, e);
+      document.getElementById("fiche-referents").outerHTML = ligneReferentsFiche(a, e);
+    }
+    var av = document.getElementById("avancement");
+    if (av) {
+      var lu = evenementLu(e);
+      av.innerHTML = texteAvancement(lu);
+      document.getElementById("barre").style.width = pourcentage(lu) + "%";
+      // Les lignes restent dans leur groupe jusqu'au prochain écran : son compte se fait sur ce qu'il montre.
+      Array.prototype.forEach.call(document.querySelectorAll("details[data-groupe]"), function (d) {
+        var actions = Array.prototype.map.call(d.querySelectorAll("li.action--ligne[data-contexte]"), function (li) { return (actionDeLaLigne(li) || {}).action; }).filter(Boolean);
+        if (actions.indexOf(a) >= 0) { d.querySelector(".repli-meta").innerHTML = metaGroupe({ sorte: d.getAttribute("data-groupe"), actions: actions }, e); }
+      });
+    }
+    // À l'ordinateur, la carte de l'événement, dans la colonne de gauche, compte aussi les actions faites.
+    if (ORDI.matches && colonnes && !colonnes.ici && colonnes.sorte === "evenements") { remplirListe(colonnes); }
+  }
+
+  // « Enregistrer le commentaire », sous une ligne ou sur la fiche. Le droit et la longueur sont contrôlés par la règle.
+  function enregistrerCommentaireAction(form) {
+    var id = form.getAttribute("data-action"), zone = form.querySelector("textarea"), surFiche = !form.classList.contains("suite-action");
+    var r = Ev.commenterAction(G(), moi(), form.getAttribute("data-evenement"), id, zone ? zone.value : "");
+    if (r.raison === "saisie") {
+      document.getElementById("erreur-" + zone.name).textContent = M("msgComErreurLong");
+      zone.setAttribute("aria-invalid", "true");
+      zone.focus();
+      return;
+    }
+    if (!r.ok) { return; }
+    delete ecrits[id];
+    sauver();
+    noteAction = r.quoi ? { id: id, texte: M(r.quoi === "efface" ? "actionCommentaireEfface" : "actionCommentaireEnregistre") } : null;
+    if (surFiche) { rendre({ garderDefilement: true, garderReplis: true, neuf: true }); }
+    else { majActions(r.evenement, r.action); }
+    var note = document.getElementById("note-action") || (surFiche ? document.querySelector("#vue .form-commentaire-action textarea") : document.querySelector("#action-" + id + " .case-action"));
+    if (note) { note.focus({ preventScroll: true }); }
+    if (noteAction) { amenerALEcran(note); }
+  }
+
+  // « Modifier le commentaire », sur la fiche : le champ s'ouvre, rempli.
+  function modifierCommentaireAction(bouton) {
+    var e = L.trouverEvenement(G(), bouton.getAttribute("data-evenement"));
+    var a = e && Ev.trouverAction(e, bouton.getAttribute("data-modifier-commentaire"));
+    if (!a || !peutChangerEtat(a)) { return; }
+    ecrits[a.id] = a.commentaire || "";
+    rendre({ garderDefilement: true, garderReplis: true });
+    var zone = document.querySelector("#vue .form-commentaire-action textarea");
+    if (zone) { zone.focus(); zone.setSelectionRange(zone.value.length, zone.value.length); }
+  }
+
+  // Un commentaire est en cours de frappe : ni enregistré, ni effacé (des espaces seuls ne sont pas un commentaire).
+  function ecritCommence(a) {
+    var texte = aUnEcrit(a) ? ecrits[a.id].trim() : "";
+    return !!texte && texte !== (a.commentaire || "");
+  }
+
+  // Essai 2 (critère 8) : supprimer une action est refusé, avant la fenêtre, tant que son commentaire est en cours de frappe.
+  // À l'ordinateur, la phrase est sous le champ, dans la colonne de gauche, et le curseur y va. Au téléphone, le champ est sur la fiche,
+  // derrière le lien retour : la phrase est dans le formulaire.
+  function commentaireActionEnCours(a, form) {
+    if (!ecritCommence(a)) { return false; }
+    var zone = document.getElementById("champ-commentaire-" + a.id), phrase = M("actionCommentaireDAbord");
+    if (!zone) {
+      erreurGenerale(form, phrase);
+      amenerALEcran(form.querySelector(".erreur-generale"));
+      return true;
+    }
+    for (var d = zone.closest("details"); d; d = d.parentElement.closest("details")) { d.open = true; }
+    document.getElementById("erreur-" + zone.name).textContent = phrase;
+    zone.setAttribute("aria-invalid", "true");
+    zone.focus({ preventScroll: true });
+    if (!zone.selectionEnd) { zone.setSelectionRange(zone.value.length, zone.value.length); } // champ jamais touché à cette place : à la fin du texte
+    zone.scrollIntoView({ block: "center" });
+    return true;
+  }
+
+  // Essai 3 (critère 8) : le même refus pour un geste qui ferait disparaître le champ depuis un autre écran (supprimer l'événement, quitter
+  // soi-même le bureau ou l'association). perdue(a, e) : ce geste ferait-il disparaître le champ de cette action ? La phrase nomme la première
+  // action concernée, et un lien mène à sa fiche, où son texte attend. Elle s'écrit au-dessus du bouton du bloc : un formulaire,
+  // ou l'écran de suppression, qui n'a de place pour elle qu'après un refus.
+  function refuserPourCommentaire(bloc, perdue) {
+    var trouve = null;
+    (G().evenements || []).forEach(function (e) {
+      e.actions.forEach(function (a) { if (!trouve && ecritCommence(a) && perdue(a, e)) { trouve = { a: a, e: e }; } });
+    });
+    if (!trouve) { return false; }
+    if (!bloc.querySelector(".erreur-generale")) { bloc.querySelector(".bouton").insertAdjacentHTML("beforebegin", '<p class="erreur-generale" role="alert"></p>'); }
+    var zone = bloc.querySelector(".erreur-generale");
+    zone.innerHTML = esc(M("actionCommentaireDAbordDe", { libelle: trouve.a.libelle })) + '<br><a class="lien-suite" href="' + hrefAction(trouve.a, trouve.e) + '">' +
+      esc(M("modifierLeCommentaire")) + "</a>";
+    habillerLiens();
+    amenerALEcran(zone);
+    return true;
+  }
+
+  // La phrase d'après un enregistrement ne reste que jusqu'au geste suivant.
+  function oublierNoteAction() {
+    var p = document.getElementById("note-action");
+    noteAction = null;
+    if (p) { p.remove(); }
   }
 
   // Demande 017, essai 2 (direction artistique, B2) : le chevron d'un libellé qui s'ouvre suit son dernier mot, à 8 px, et ne passe
@@ -304,41 +582,89 @@
   // Le prénom affiché sur une action : celui de sa personne aujourd'hui (elle a pu être renommée) ;
   // si elle n'est plus dans le groupe, le prénom noté sur l'action.
   // Une action confiée à une équipe porte le nom de l'équipe à la place du prénom.
-  function nomReferent(a) {
-    if (a.equipeId) {
-      var equipe = Gr.trouverEquipe(G(), a.equipeId);
-      return equipe ? nomEquipe(equipe) : (a.referent || "");
+  function nomReferent(r) {
+    if (r.equipeId) {
+      var equipe = Gr.trouverEquipe(G(), r.equipeId);
+      return equipe ? nomEquipe(equipe) : (r.referent || "");
     }
-    var p = Gr.referentAction(G(), a);
-    return p ? p.prenom : (a.referent || "");
+    var p = Gr.referentAction(G(), r);
+    return p ? p.prenom : (r.referent || "");
+  }
+
+  // ---------- Demande 018b : les référents, « À prendre », « Je m'en occupe », « Réservée au bureau » ----------
+
+  // Les noms à écrire, dans l'ordre : les personnes, les équipes, le nom libre ; ou « Tout le monde ». Vide : l'action n'a pas de référent.
+  function nomsReferents(a) {
+    if (a.toutLeMonde) { return [M("referentToutLeMonde")]; }
+    return L.referentsDe(a).map(nomReferent).filter(Boolean).concat(a.exterieur ? [a.exterieur] : []);
+  }
+  // « Malik, Nadia et Buvette » : chaque nom, sa virgule et son « et » tiennent d'un seul morceau, sauf un nom plus long que la ligne.
+  // max : au-delà de ce nombre de noms, « Malik, Nadia et 2 autres » ; 0 : tous les noms.
+  function nomsEcrits(a, max) {
+    var noms = nomsReferents(a), reste = max && noms.length > max ? noms.length - (max - 1) : 0;
+    if (reste) { noms = noms.slice(0, max - 1).concat([Mn("referentsEtAutres", reste, { noms: "" }).trim()]); }
+    return noms.map(function (nom, i) {
+      var dernier = i === noms.length - 1 && noms.length > 1;
+      var texte = dernier && !reste ? M("listeEt", { debut: "", dernier: nom }).trim().replace(" ", "\u00A0") : nom;
+      // Le nom libre passe à la ligne à ses espaces.
+      return "<span" + (a.exterieur && !reste && i === noms.length - 1 ? "" : ' class="nom-referent"') + ">" + esc(texte + (i < noms.length - 2 ? M("listeVirgule").trim() : "")) + "</span>";
+    }).join(" ");
+  }
+  function aPrendreEcrit() { return '<strong class="a-prendre">' + esc(M("actionAPrendre")) + "</strong>"; }
+  // N27 : le cadenas, un trait seul, toujours fermé, jamais sans ses mots. Il se lit, il ne se touche pas.
+  function reserveeEcrite() {
+    return '<span class="insecable reservee"><svg class="cadenas" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="3" y="7" width="10" height="7" rx="2"/>' +
+      '<path d="M5 7V4.5a3 3 0 0 1 6 0V7"/></svg>' + esc(M("actionReserveeBureau")) + "</span>";
+  }
+
+  // « Je m'en occupe », pour le bureau et les membres, sur une action « À prendre » à faire ; après le toucher, sa phrase à la même place.
+  function boutonPrendre(a, e) {
+    return !Ev.peutPrendre(G(), moi(), a) ? "" : '<button type="button" class="bouton bouton--secondaire bouton--petit prendre-action" data-evenement="' + esc(e.id) +
+      '" data-prendre="' + esc(a.id) + '" aria-label="' + esc(M("jeMenOccupeLu", { libelle: a.libelle })) + '">' + esc(M("jeMenOccupe")) + "</button>";
+  }
+  function gestePrendre(a, e) { return boutonPrendre(a, e) || (noteAction && noteAction.prise ? phraseAction(a, "prendre-action") : ""); }
+
+  // La ligne reste à sa place jusqu'au prochain écran ; rien n'est redessiné, aucun texte en cours de frappe ne bouge. Action prise
+  // entre-temps : la ligne est mise à jour, sans phrase.
+  function prendreAction(bouton) {
+    var id = bouton.getAttribute("data-prendre"), aLeCurseur = bouton === document.activeElement;
+    var r = Ev.prendreAction(G(), moi(), bouton.getAttribute("data-evenement"), id), x = actionPartout(id);
+    if (!x) { rendre({ garderDefilement: true, garderReplis: true }); return; }
+    if (r.ok) {
+      sauver();
+      noteAction = { id: id, texte: M("actionPrise"), prise: true };
+      // À l'ordinateur, le formulaire de cette action peut être ouvert à droite : il suit, pour ne pas la rendre en s'enregistrant.
+      var moiMeme = document.querySelector('#vue .form-action[data-action="' + id + '"] input[name="referent"][value="p:' + moi().id + '"]');
+      if (moiMeme) { moiMeme.checked = true; suivreChoixPlusieurs(moiMeme.closest(".choix--plusieurs")); }
+    }
+    majActions(x.evenement, x.action);
+    var note = document.getElementById("note-action");
+    if (!note) { return; }
+    if (aLeCurseur) { note.focus({ preventScroll: true }); }
+    if (!note.closest("#liste")) { amenerALEcran(note); }
+  }
+
+  // « Je ne peux plus m'en occuper », sur la fiche. Refusé tant que la personne a commencé un commentaire dont elle perdrait le champ
+  // (situation 018, critère 8). Qui garde la case (le bureau, une personne de l'équipe référente) reste sur la fiche.
+  function seDesister(bouton) {
+    var x = actionPartout(bouton.getAttribute("data-desister"));
+    if (!x) { rendre({ focus: true }); return; }
+    var garde = Ev.gardeLaCase(G(), moi(), x.action);
+    if (!garde && commentaireActionEnCours(x.action)) { return; }
+    var r = Ev.seDesister(G(), moi(), x.evenement.id, x.action.id, nomsReferents);
+    if (!r.ok) { majActions(x.evenement, x.action); return; }
+    sauver();
+    var phrase = M(r.aPrendre ? "actionRendue" : "actionQuittee");
+    if (!garde) { message = phrase; aller("#evenement/" + x.evenement.id + "/actions"); return; }
+    majActions(r.evenement, r.action);
+    noteAction = { id: r.action.id, texte: phrase };
+    document.getElementById("fiche-action").insertAdjacentHTML("afterend", phraseAction(r.action, "anime"));
+    var note = document.getElementById("note-action");
+    note.focus({ preventScroll: true });
+    amenerALEcran(note);
   }
 
   function peutChangerEtat(a) { return Ev.peutChangerEtat(G(), moi(), a); }
-
-  function changerStatut(bouton) {
-    // La règle refuse le geste de qui n'est ni le référent de l'action ni du bureau : un bouton fabriqué à la main ne change rien.
-    var r = Ev.changerEtatAction(G(), moi(), bouton.getAttribute("data-evenement"), bouton.getAttribute("data-action"));
-    if (!r.ok) { return; }
-    var e = r.evenement, a = r.action;
-    sauver();
-    // On remplace la ligne sur place : elle reste visible jusqu'au prochain écran.
-    var li = document.getElementById("action-" + a.id);
-    var ouverte = !!li.querySelector('a[aria-current="true"]');
-    li.outerHTML = ligneAction(a, e, li.getAttribute("data-contexte"));
-    // Essai 3 : dans la colonne de gauche, la ligne de l'action ouverte reste marquée ; le curseur ne quitte pas un champ de la colonne de droite.
-    var lienAction = ouverte ? document.querySelector("#action-" + esc(a.id) + " a.action-texte--lien") : null;
-    if (lienAction) { lienAction.setAttribute("aria-current", "true"); }
-    if (!champDeTexteActif()) { document.querySelector("#action-" + esc(a.id) + " .statut").focus(); }
-    var av = document.getElementById("avancement");
-    if (av) {
-      av.innerHTML = texteAvancement(e);
-      document.getElementById("barre").style.width = pourcentage(e) + "%";
-      groupesEcheance(e).forEach(function (g, i) {
-        var meta = document.getElementById("groupe-meta-" + i);
-        if (meta && g.actions.indexOf(a) >= 0) { meta.innerHTML = metaGroupe(g, e); }
-      });
-    }
-  }
 
   // ---------- Accueil : trois blocs au plus, chacun ouvre son détail ----------
 
@@ -491,7 +817,10 @@
     }
     // Sections, dans cet ordre : « En retard », « Cette semaine », « Plus tard ». Plus aucun créneau ici (décision du 2026-11-19, soir) :
     // la section « Rappels » faisait doublon avec l'écran des créneaux en manque.
-    var groupes = [["En retard", r.enRetard, true], ["Cette semaine", r.cetteSemaine, false]];
+    // Demande 018 : les retards des autres ne sont listés que pour le bureau ; un référent trouve les siens.
+    // Demande 018b : une action réservée au bureau n'est dans aucune liste des autres.
+    var retards = r.enRetard.filter(function (x) { return litRetard(x.action); });
+    var groupes = [["En retard", retards, true], ["Cette semaine", r.cetteSemaine.filter(function (x) { return L.voitAction(p, x.action); }), false]];
     if (!toutes) { groupes.push(["Plus tard", r.plusTard, false]); }
     groupes = groupes.filter(function (g) { return g[1].length; });
     if (!groupes.length) {
@@ -499,10 +828,7 @@
     } else {
       groupes.forEach(function (g) { html += section(g[0], g[1], g[2]); });
     }
-    // La phrase sur l'étiquette ne s'affiche que si la personne peut changer l'état d'une action de l'écran.
-    var touchable = !groupes.length || groupes.some(function (g) { return g[1].some(function (x) { return peutChangerEtat(x.action); }); });
-    var note = (touchable ? "Touchez l\'étiquette d\'une action pour changer son statut." : "") + (toutes ? " Les autres actions sont dans chaque événement." : "");
-    if (note) { html += '<p class="discret note-bas">' + note.trim() + "</p>"; }
+    if (toutes) { html += '<p class="discret note-bas">Les autres actions sont dans chaque événement.</p>'; }
     return { titre: toutes ? "Toutes les actions" : "Mes actions", onglet: "accueil", html: html };
   }
 
@@ -543,8 +869,8 @@
     var passe = L.estPasse(e);
     var infos = [];
     if (!passe) {
-      var retards = e.actions.filter(function (a) { return L.estEnRetard(a, e); }).length;
-      infos.push(L.compterFaites(e) + " sur " + pluriel(e.actions.length, "action faite", "actions faites"));
+      var retards = compterRetards(e, e.actions), lu = evenementLu(e);
+      infos.push(L.compterFaites(lu) + " sur " + pluriel(lu.actions.length, "action faite", "actions faites"));
       if (retards) { infos.push('<span class="texte-alerte">' + retards + " en retard</span>"); }
     } else if (e.bilan) {
       infos.push(esc(e.bilan.benevoles) + " parents ont aidé");
@@ -655,7 +981,7 @@
         if (!e) {
           return '<td><span class="' + classe + '"' + (L.memeJour(d, auj) ? ' aria-label="Aujourd\'hui, ' + esc(fmtJourLong.format(d)) + '"' : "") + ">" + d.getDate() + "</span></td>";
         }
-        var p = L.etatPreparation(e);
+        var p = L.etatPreparation(evenementLu(e));
         return '<td><a class="' + classe + " jour--" + p + '" href="#evenement/' + esc(e.id) + '" id="jour-' + esc(e.id) + '"' +
           ' aria-label="' + esc(fmtJourLong.format(d) + " : " + e.titre + ", " + minuscule(L.LIBELLES_PREPARATION[p])) + '">' + d.getDate() + "</a></td>";
       }).join("") + "</tr>";
@@ -698,7 +1024,7 @@
 
   // ---------- Un événement (3 onglets) ----------
 
-  function ecranEvenement(id, onglet, sous) {
+  function ecranEvenement(id, onglet, sous, reste) {
     // Créer un événement : le bureau seul ; les autres retrouvent la liste, sans message.
     if (id === "nouveau" && !onglet) { return gere() ? ecranCreerEvenement() : ecranEvenements(); }
     // Demande 009, écran 9 : le même écran, prérempli avec le titre d'une idée retenue ; même règle pour qui n'est pas du bureau.
@@ -712,9 +1038,14 @@
       onglet = "actions";
     }
     var passe = L.estPasse(e);
-    // Ajouter ou modifier une action, un créneau : le bureau seul, événement à venir ; sinon, l'événement.
+    // Ajouter ou modifier une action : le bureau seul, événement à venir. Sa fiche (demande 018) : le bureau et ses référents, événement
+    // à venir ou passé. Les autres retrouvent l'événement, sans phrase.
     if (onglet === "action") {
-      if (sous && peutModifier(e)) { return ecranAction(e, sous); }
+      var action = sous && sous !== "nouvelle" ? Ev.trouverAction(e, sous) : null;
+      if (sous === "nouvelle" && !reste && peutModifier(e)) { return ecranAction(e); }
+      if (sous && sous !== "nouvelle" && !action && gere()) { return nExistePlus(e, "actionIntrouvable", "actions"); }
+      if (action && reste && peutModifier(e)) { return ecranAction(e, action); }
+      if (action && !reste && peutChangerEtat(action)) { return ecranFicheAction(e, action); }
       onglet = "actions";
     }
     // Demande 020 : les créneaux ne se saisissent plus un par un (l'écran de la 006 est retiré jusqu'à la 020b) ; on crée un poste.
@@ -769,8 +1100,11 @@
     return '<a href="#evenement/' + esc(e.id) + "/" + esc(cle) + '"' + (cle === actif ? ' aria-current="page"' : "") + ">" + esc(libelle) + "</a>";
   }
 
+  // « N en retard » se lit du bureau seul (journal du 2026-12-03) : pour les autres, rien à écrire.
+  function compterRetards(e, actions) { return gere() ? actions.filter(function (a) { return L.estEnRetard(a, e); }).length : 0; }
+
   function texteAvancement(e) {
-    var nbRetard = e.actions.filter(function (a) { return L.estEnRetard(a, e); }).length;
+    var nbRetard = compterRetards(e, e.actions);
     var t = "<strong>" + L.compterFaites(e) + " sur " + e.actions.length + "</strong> actions faites";
     if (nbRetard) { t += ' · <span class="texte-alerte">' + nbRetard + " en retard</span>"; }
     return t;
@@ -778,16 +1112,21 @@
 
   function pourcentage(e) { return Math.round(100 * L.compterFaites(e) / Math.max(1, e.actions.length)); }
 
+  // Demande 018b : le groupe « À prendre » dit combien d'actions restent à prendre ; « Sans date limite » n'a pas de date.
   function metaGroupe(g, e) {
+    if (g.sorte === "a-prendre") { return esc(Mn("nActions", g.actions.filter(function (a) { return a.statut !== "fait" && L.estAPrendre(a); }).length)); }
     var faites = g.actions.filter(function (a) { return a.statut === "fait"; }).length;
-    var retards = g.actions.filter(function (a) { return L.estEnRetard(a, e); }).length;
-    return esc(dateCourte(L.ajouterJours(L.dateEvenement(e), -g.joursAvant))) + " · " + faites + " sur " + g.actions.length +
+    var retards = compterRetards(e, g.actions), joursAvant = Math.max.apply(null, g.actions.map(function (a) { return a.joursAvant; }));
+    return (g.sorte === "sans-date" ? "" : esc(dateCourte(L.ajouterJours(L.dateEvenement(e), -joursAvant))) + " · ") + faites + " sur " + g.actions.length +
       (retards ? ' · <span class="texte-alerte">' + retards + " en retard</span>" : "");
   }
 
   // Les échéances sont repliées ; on ouvre d'office celles qui ont du retard,
-  // ou la première qui n'est pas terminée.
-  function ongletActions(e) {
+  // ou la première qui n'est pas terminée. Demande 018b : « À prendre », en premier, est ouvert jusqu'à cinq actions et replié au-delà.
+  // Un groupe où un commentaire est en cours de frappe est ouvert : l'action a pu changer de groupe.
+  var A_PRENDRE_OUVERTES = 5;
+  function ongletActions(evenement) {
+    var e = evenementLu(evenement);
     var modifiable = peutModifier(e);
     var ajout = modifiable
       ? '<a class="bouton bouton--principal" id="ajouter-action" href="#evenement/' + esc(e.id) + '/action/nouvelle">' + esc(M("ajouterUneAction")) + "</a>"
@@ -796,21 +1135,22 @@
     var refaire = gere() ? '<p><a class="lien-suite" id="refaire-evenement" href="' + hrefEvenement(e, "refaire") + '">' + esc(M("refaireCetEvenement")) + "</a></p>" : "";
     if (!e.actions.length) { return ajout + etatVide("panneau", M("aucuneAction"), modifiable ? esc(M("aucuneActionAide")) : "") + refaire; }
     var groupes = groupesEcheance(e);
-    var aOuvrir = groupes.filter(function (g) { return g.actions.some(function (a) { return L.estEnRetard(a, e); }); });
+    var echeances = groupes.filter(function (g) { return g.sorte === "echeance"; });
+    var aOuvrir = echeances.filter(function (g) { return g.actions.some(function (a) { return L.estEnRetard(a, e); }); });
     if (!aOuvrir.length) {
-      aOuvrir = groupes.filter(function (g) { return g.actions.some(function (a) { return a.statut !== "fait"; }); }).slice(0, 1);
+      aOuvrir = echeances.filter(function (g) { return g.actions.some(function (a) { return a.statut !== "fait"; }); }).slice(0, 1);
     }
+    aOuvrir = aOuvrir.concat(groupes.filter(function (g) { return (g.sorte === "a-prendre" && g.actions.length <= A_PRENDRE_OUVERTES) || g.actions.some(ecritCommence); }));
     var html = ajout + '<p class="avancement" id="avancement">' + texteAvancement(e) + "</p>" +
       '<div class="barre" aria-hidden="true"><span id="barre" style="width:' + pourcentage(e) + '%"></span></div>';
-    groupes.forEach(function (g, i) {
-      html += '<details class="repli" id="groupe-' + i + '"' + (aOuvrir.indexOf(g) >= 0 ? " open" : "") + ">" +
+    groupes.forEach(function (g) {
+      var i = g.sorte === "echeance" ? echeances.indexOf(g) : g.sorte;
+      html += '<details class="repli" id="groupe-' + i + '" data-groupe="' + g.sorte + '"' + (aOuvrir.indexOf(g) >= 0 ? " open" : "") + ">" +
         '<summary><span class="repli-titres"><span class="repli-titre">' + esc(g.echeance) + "</span>" +
         '<span class="repli-meta" id="groupe-meta-' + i + '">' + metaGroupe(g, e) + "</span></span></summary>" +
         '<div class="repli-corps"><ul class="actions">' + g.actions.map(function (a) { return ligneAction(a, e, "evenement"); }).join("") + "</ul></div></details>";
     });
-    // Sans action dont elle puisse changer l'état, la personne lit la phrase courte.
-    var touche = e.actions.some(peutChangerEtat);
-    html += '<p class="discret note-bas">' + esc(M(modifiable ? "noteActionsBureau" : touche ? "noteActions" : "noteActionsLecture")) + "</p>";
+    html += '<p class="discret note-bas">' + esc(M("noteActionsLecture")) + "</p>";
     return html + refaire;
   }
 
@@ -1299,7 +1639,10 @@
 
   // La grille d'un jour : un tableau dont l'en-tête (l'événement et le jour, puis la ligne des heures) se répète sur chaque page ;
   // une ligne par poste, jamais coupée entre deux pages. Les colonnes sont les bornes du jour, à l'échelle du papier.
-  function jourFeuille(e, j, groupe) {
+  // Correction du 2026-12-03 (verdict de Yoann) : chaque créneau parti dans « Créneaux courts » laisse dans la grille un renvoi numéroté,
+  // repris devant sa ligne dans la liste. renvois : { n } : le dernier numéro donné ; la numérotation court sur toute la feuille, d'un
+  // jour à l'autre, pour qu'un numéro ne désigne jamais deux créneaux.
+  function jourFeuille(e, j, groupe, renvois) {
     var echelle = Math.min(FEUILLE.heures / (j.fin - j.debut), FEUILLE.heureMax / 60);
     var x = function (m) { return (m - j.debut) * echelle; };
     var bornes = bornesDuJour(j);
@@ -1320,7 +1663,7 @@
         (suivante.fin ? '<span class="f-heure f-heure--fin">' + esc(suivante.texte) + "</span>" : "") + "</th>";
     }
     html += "</tr></thead><tbody>";
-    var courts = [];
+    var courts = [], numeros = {};
     j.lignes.forEach(function (l) {
       // Deux créneaux d'un même poste qui se chevauchent (saisis à la main avant la 020) : une ligne de plus pour ce poste.
       var rangs = [];
@@ -1336,9 +1679,9 @@
           for (; i < d; i++) { html += '<td class="f-vide' + (estTrait[bornes[i]] ? " f-trait" : "") + '"></td>'; }
           var largeurBloc = x(Ev.enMinutes(c.fin)) - x(Ev.enMinutes(c.debut));
           var garde = dansLaGrilleFeuille(c, largeurBloc, groupe);
-          if (!garde) { courts.push(c); }
+          if (!garde) { courts.push(c); numeros[c.id] = ++renvois.n; }
           html += '<td class="f-bloc' + (garde ? (c.places === 0 ? " f-bloc--ferme" : "") : " f-bloc--parti") + '" colspan="' + (f - d) + '">' +
-            (garde ? '<div class="f-cases">' + casesFeuille(c, groupe) + "</div>" : "") + "</td>";
+            (garde ? '<div class="f-cases">' + casesFeuille(c, groupe) + "</div>" : '<span class="f-renvoi">' + numeros[c.id] + "</span>") + "</td>";
           i = f;
         });
         for (; i < bornes.length - 1; i++) { html += '<td class="f-vide' + (estTrait[bornes[i]] ? " f-trait" : "") + '"></td>'; }
@@ -1349,7 +1692,7 @@
     if (courts.length) {
       html += listeFeuille(e, jour, MA("feuilleCreneauxCourts"), courts, groupe, function (c) {
         var horaire = horaires(c.debut, c.fin);
-        return horaireInsecable(MA("feuilleCreneauCourt", reperHoraire({ poste: nomDuPoste(e, c), horaire: horaire })), horaire);
+        return '<span class="f-renvoi">' + numeros[c.id] + "</span> " + horaireInsecable(MA("feuilleCreneauCourt", reperHoraire({ poste: nomDuPoste(e, c), horaire: horaire })), horaire);
       });
     }
     return '<section class="f-jour">' + html + "</section>";
@@ -1357,7 +1700,8 @@
 
   function htmlFeuille(e, groupe) {
     var jours = Ev.joursDeLaGrille(e, horairePoste);
-    var html = jours.map(function (j) { return jourFeuille(e, j, groupe); }).join("");
+    var renvois = { n: 0 };
+    var html = jours.map(function (j) { return jourFeuille(e, j, groupe, renvois); }).join("");
     var autres = e.creneaux.filter(function (c) { return !dansLaGrille(e, c); });
     if (autres.length) {
       html += '<section class="f-jour">' + listeFeuille(e, minuscule(dateEvenementLongue(e)), MA("autresCreneaux"), autres, groupe, function (c) {
@@ -1450,6 +1794,14 @@
     return v;
   }
 
+  // Correction du 2026-12-03 (verdict de Yoann) : le choix « Jour » a la forme des cases à toucher (N13), comme la durée : son nom
+  // au-dessus, puis une case par jour, sans rond ; le bouton radio reste dans la page pour le clavier et les lecteurs d'écran.
+  // options : [{ valeur, titre }] ; choisi : la valeur choisie d'avance.
+  function choixJour(nom, options, choisi) {
+    return '<fieldset class="choix quand jour-poste"><legend>' + esc(M("champJourPoste")) + "</legend>" +
+      choixCases(nom, M("champJourPoste"), options, choisi, "choix--cases choix--jour") + "</fieldset>";
+  }
+
   function ecranCreerPoste(e) {
     var v = valeursPoste(e);
     var valeur = function (x) { return x ? ' value="' + esc(x) + '"' : ""; };
@@ -1464,7 +1816,7 @@
     var html = retour(hrefEvenement(e, "volontaires"), e.titre) + entete(G().nom, M("creerUnPoste")) + bandeauMessage() +
       '<form class="form-poste" data-evenement="' + esc(e.id) + '" novalidate>' +
       champ("nom-poste", M("champNomPoste"), 'autocomplete="off" autocapitalize="sentences" maxlength="' + Ev.LIMITES_POSTE.nom + '"', M("champNomPosteAide")) +
-      choix("jour-poste", M("champJourPoste"), jours, [jourChoisi], "radio", "choix--jour") +
+      choixJour("jour-poste", jours, jourChoisi) +
       '<div class="champs-ligne">' +
       champ("debut-poste", M("champDebutCreneau"), valeur(v.debut), "", "time") +
       champ("fin-poste", M("champFinCreneau"), valeur(v.fin), "", "time") + "</div>" +
@@ -1630,13 +1982,9 @@
   // Une ligne ajoutée, pas encore enregistrée : le choix « Jour » (N13), ses trois champs déjà remplis, « Pas encore enregistré », et un
   // seul geste, qui retire la ligne sans fenêtre.
   function ligneAjoutPoste(e, a) {
-    var nom = "jour-" + a.cle;
+    // Correction du 2026-12-03 (verdict de Yoann) : le même choix « Jour » que dans « Créer un poste » (choixJour), mot pour mot.
     return '<div class="ligne-creneau ligne-creneau--ajout" data-ajout="' + esc(a.cle) + '">' +
-      '<fieldset class="choix choix--cases choix--jour-ajout" id="champ-' + esc(nom) + '"><legend>' + esc(M("champJourPoste")) + "</legend>" +
-      joursDuPoste(e).map(function (o) {
-        return '<label class="choix-option"><input class="visuellement-cache" type="radio" name="' + esc(nom) + '" value="' + esc(o.valeur) + '"' +
-          (o.valeur === String(a.jour) ? " checked" : "") + '><span class="choix-titre">' + esc(o.titre) + "</span></label>";
-      }).join("") + "</fieldset>" +
+      choixJour("jour-" + a.cle, joursDuPoste(e), String(a.jour)) +
       champsLigne(a.cle, a, function (champ) { return M("champNouveauCreneauLu", { champ: champ }); }, '<span class="etiquette">' + esc(M("creneauPasEnregistre")) + "</span>") +
       '<div class="ligne-gestes"><button type="button" class="lien-bouton lien-bouton--ligne" data-retirer-ajout="' + esc(a.cle) + '">' + esc(M("supprimerCeCreneau")) + "</button></div></div>";
   }
@@ -1756,9 +2104,22 @@
   // Toujours rouge : le geste efface. Le curseur va sur « Annuler ».
   var REPERE_NOM = "\u0003", REPERE_NOMS = "\u0002", REPERE_RANG = "\u0004";
   function sansReperes(t) { return String(t == null ? "" : t).split(REPERE_NOM).join("").split(REPERE_NOMS).join("").split(REPERE_RANG).join(""); }
+  // Une phrase où chaque repère de rang (REPERE_RANG k REPERE_RANG) devient le k-ième nom, en gras, posé comme du texte.
+  function nomsEnGras(texte, noms) {
+    return texte.split(REPERE_RANG).map(function (morceau, k) {
+      return k % 2 ? "<strong>" + esc(sansReperes(noms[Number(morceau)]).replace(/ (\S+)$/, "\u00A0$1")) + "</strong>" : esc(morceau);
+    }).join("");
+  }
+  function rangsEnPhrase(noms) { return nomsEnPhrase(noms.map(function (x, k) { return REPERE_RANG + k + REPERE_RANG; })); }
   // Rend { question, suite } : la question en texte, la suite en HTML (chaque morceau saisi est échappé ; seuls les éléments sont écrits ici).
+  // valeurs.sans : les noms des personnes sans contact ; valeurs.avec : les noms de celles qui en ont laissé un.
   function partiesPertes(modele, valeurs, noms) {
-    var brut = remplacer(modele, { nom: REPERE_NOM, noms: REPERE_NOMS, n: valeurs.n === undefined ? noms.length : valeurs.n, creneaux: valeurs.creneaux });
+    var sans = valeurs.sans || [], avec = valeurs.avec || [];
+    // Retouche du 2026-12-03 : plusieurs personnes, dont certaines sans contact. Deux phrases nomment tout le monde, chacun une fois,
+    // à la place de la liste : « Yasmine K. et Hugo P. seront prévenus. Camille D. n'a pas laissé de contact. »
+    var mele = sans.length > 0 && avec.length > 0;
+    var brut = remplacer(modele, { nom: REPERE_NOM, noms: REPERE_NOMS, n: valeurs.n === undefined ? noms.length : valeurs.n, creneaux: valeurs.creneaux,
+      suite: mele ? "" : sansReperes(suitePrevenir(valeurs.prevenues === undefined ? noms.length - sans.length : valeurs.prevenues, sans)) });
     var coupe = brut.indexOf("?") + 1 || brut.length;
     var nom = sansReperes(valeurs.nom);
     var suite = brut.slice(coupe).trim().split(REPERE_NOM).join(nom);
@@ -1767,10 +2128,12 @@
     else {
       var avant = suite.slice(0, i).trim(), apres = suite.slice(i + 1);
       // La phrase des noms est d'abord écrite avec un repère par nom, puis chaque repère devient un nom, dans son élément.
-      var liste = nomsEnPhrase(noms.map(function (x, k) { return REPERE_RANG + k + REPERE_RANG; })).split(REPERE_RANG).map(function (morceau, k) {
-        return k % 2 ? "<strong>" + esc(sansReperes(noms[Number(morceau)]).replace(/ (\S+)$/, "\u00A0$1")) + "</strong>" : esc(morceau);
-      }).join("");
-      if (avant) {
+      var liste = nomsEnGras(rangsEnPhrase(noms), noms);
+      if (mele && avant) {
+        html = '<span class="fenetre-intro">' + esc(avant) + '</span> <span class="fenetre-noms">' +
+          nomsEnGras(remplacer(formeSelon("prevenirNommes", avec.length), { noms: rangsEnPhrase(avec) }), avec) + " " +
+          nomsEnGras(remplacer(formeSelon("sansContact", sans.length), { noms: rangsEnPhrase(sans) }), sans) + "</span>";
+      } else if (avant) {
         // Le point qui suit les noms reste avec eux ; le point de la dernière initiale (« Camille D. ») en tient lieu.
         var suivi = apres.charAt(0) === ".", initiale = /\.$/.test(String(noms[noms.length - 1] || ""));
         html = '<span class="fenetre-intro">' + esc(avant) + '</span> <span class="fenetre-noms">' + liste + (suivi && !initiale ? "." : "") + '</span> <span class="fenetre-fin">' + esc(apres.slice(suivi ? 1 : 0).trim()) + "</span>";
@@ -1792,6 +2155,15 @@
     if (zone && zone.scrollHeight > zone.clientHeight + 1) { zone.classList.add("fenetre-noms--defile"); zone.tabIndex = 0; }
   }
   function formeSelon(cle, n) { var f = MA(cle); return typeof f === "string" ? f : f[n > 1 ? 1 : 0]; }
+  // Correction du 2026-12-03 (verdict de Yoann) : « sera prévenue » ne s'écrit que pour une personne qui a laissé un contact ; pour les
+  // autres, « Karim B. n'a pas laissé de contact. ». avec : le nombre de places dont la personne a laissé un contact ; sans : les noms
+  // (prénom et initiale) de celles qui n'en ont laissé aucun. Tout le monde en a laissé un : « Cette personne sera prévenue. » ou « Elles
+  // seront prévenues. » ; sinon, « 2 personnes seront prévenues. » (s'il y en a), puis « Paul T. n'a pas laissé de contact. ».
+  function sansContactEnPhrase(sans) { return remplacer(formeSelon("sansContact", sans.length), { noms: nomsEnPhrase(sans) }); }
+  function suitePrevenir(avec, sans) {
+    if (!sans.length) { return formeSelon("prevenirTous", avec); }
+    return (avec > 0 ? remplacer(formeSelon("prevenirCertaines", avec), { n: avec }) + " " : "") + sansContactEnPhrase(sans);
+  }
 
   // « Fermer ce créneau » : sans inscrit, un toucher, effet immédiat ; avec des inscrits, la fenêtre les nomme d'abord.
   function fermerCreneauPoste(cible) {
@@ -1808,7 +2180,7 @@
     };
     var noms = Ev.nomsInscrits(G(), c);
     if (!noms.length) { faire(); return; }
-    confirmerPertes(formeSelon("confirmerFermetureCreneau", noms.length), { nom: nomCreneau(x.evenement, c) }, noms, M("fenetreFermerCreneau"), faire);
+    confirmerPertes(formeSelon("confirmerFermetureCreneau", noms.length), { nom: nomCreneau(x.evenement, c), sans: Ev.nomsSansContact(G(), c), avec: Ev.nomsAvecContact(G(), [c]) }, noms, M("fenetreFermerCreneau"), faire);
   }
   // « Rouvrir ce créneau » : un toucher, sans fenêtre ; le créneau retrouve ses places d'avant, et le message dit combien.
   function rouvrirCreneauPoste(cible) {
@@ -1824,7 +2196,7 @@
     var c = x ? L.trouverCreneau(x.evenement, cible.getAttribute("data-supprimer-creneau")) : null;
     if (!c || c.posteId !== x.poste.id) { rendre({ garderDefilement: true }); return; }
     var nom = nomCreneau(x.evenement, c), noms = Ev.nomsInscrits(G(), c);
-    confirmerPertes(noms.length ? formeSelon("confirmerSuppressionCreneauInscrits", noms.length) : M("confirmerSuppressionCreneau"), { nom: nom }, noms, M("fenetreSupprimerCreneau"), function () {
+    confirmerPertes(noms.length ? formeSelon("confirmerSuppressionCreneauInscrits", noms.length) : M("confirmerSuppressionCreneau"), { nom: nom, sans: Ev.nomsSansContact(G(), c), avec: Ev.nomsAvecContact(G(), [c]) }, noms, M("fenetreSupprimerCreneau"), function () {
       var r = posteAffiche() ? Ev.retirerCreneau(G(), moi(), x.evenement.id, c.id) : { ok: false };
       if (!r.ok) { rendre({ garderDefilement: true }); return; }
       sauver();
@@ -1850,7 +2222,7 @@
     if (!x) { rendre({ garderDefilement: true }); return; }
     var pertes = Ev.pertesPoste(G(), x.evenement, x.poste), nom = x.poste.nom;
     var modele = pertes.noms.length ? formeSelon("confirmerSuppressionPosteInscrits", pertes.noms.length) : formeSelon("confirmerSuppressionPoste", pertes.creneaux);
-    confirmerPertes(modele, { nom: nom, n: pertes.noms.length || pertes.creneaux }, pertes.noms, M("fenetreSupprimerPoste"), function () {
+    confirmerPertes(modele, { nom: nom, n: pertes.noms.length || pertes.creneaux, sans: pertes.sansContact, prevenues: pertes.prevenues, avec: pertes.avecContact }, pertes.noms, M("fenetreSupprimerPoste"), function () {
       var r = posteAffiche() ? Ev.supprimerPoste(G(), moi(), x.evenement.id, x.poste.id) : { ok: false };
       if (r.ok) { sauver(); message = M("posteSupprime", { nom: nom }); }
       posteOuvert = null;
@@ -1946,13 +2318,15 @@
     if (!r.ok && r.raison === "confirmer") {
       var plusieurs = r.creneaux.length > 1;
       confirmerPertes(formeSelon(plusieurs ? "confirmerFermetureCreneaux" : "confirmerFermetureCreneau", r.noms.length),
-        { nom: plusieurs ? p.nom : nomCreneau(e, r.creneaux[0]), creneaux: r.creneaux.length }, r.noms,
+        { nom: plusieurs ? p.nom : nomCreneau(e, r.creneaux[0]), creneaux: r.creneaux.length, sans: r.sansContact, prevenues: r.prevenues, avec: r.avecContact }, r.noms,
         M(plusieurs ? "fenetreFermerCreneaux" : "fenetreFermerCreneau"), function () { envoyerLePoste(form, true); });
       return;
     }
     if (r.ok) {
       sauver();
-      message = M("posteEnregistre", { nom: r.poste.nom }) + (r.prevenus ? " " + Mn("posteHeureChangeeInscrits", r.prevenus) : "");
+      // Correction du 2026-12-03 : après un changement d'heure, le message nomme aussi les inscrits qui n'ont laissé aucun contact.
+      message = M("posteEnregistre", { nom: r.poste.nom }) + (r.prevenus ? " " + Mn("posteHeureChangeeInscrits", r.prevenus) : "") +
+        (r.sansContact.length ? " " + sansContactEnPhrase(r.sansContact) : "");
     }
     posteOuvert = null;
     quitteParEnvoi = true;
@@ -2118,7 +2492,7 @@
   }
 
   function optionChoix(nom, type, o, coche) {
-    return '<label class="choix-option"><input type="' + type + '" name="' + nom + '" value="' + esc(o.valeur) + '"' + (coche ? " checked" : "") + ">" +
+    return '<label class="choix-option"><input type="' + type + '" name="' + nom + '" value="' + esc(o.valeur) + '"' + (o.nom ? ' data-nom="' + esc(o.nom) + '"' : "") + (coche ? " checked" : "") + ">" +
       '<span class="choix-texte"><span class="choix-titre">' +
       (o.pastille ? '<span class="pastille-couleur" style="background:' + esc(o.pastille) + '" aria-hidden="true"></span>' : "") +
       esc(o.titre) + "</span>" + (o.detail ? '<span class="choix-detail">' + esc(o.detail) + "</span>" : "") + "</span></label>";
@@ -2177,8 +2551,9 @@
   // et sa bordure d'erreur s'effacent, sans attendre l'enregistrement, qui refait le contrôle complet.
   // Les phrases des autres champs restent.
   // La phrase sous l'heure de fin porte aussi sur l'heure de début quand elle les compare : elle s'efface si l'une des deux change.
-  var ERREURS_A_DEUX = { "debut-evenement": "fin-evenement", "debut-creneau": "fin-creneau", "debut-poste": "fin-poste" };
-  var CODES_A_DEUX = ["sans-debut", "avant"];
+  var ERREURS_A_DEUX = { "debut-evenement": "fin-evenement", "debut-creneau": "fin-creneau", "debut-poste": "fin-poste", referent: "reservee", "referent-exterieur": "reservee" };
+  // Demande 018b : la phrase sous « Réservée au bureau » porte aussi sur « Qui s'en occupe ? » : elle s'efface si l'un des deux change.
+  var CODES_A_DEUX = ["sans-debut", "avant", "hors-bureau"];
 
   // Correction du 2026-12-01 (demande 021) : une phrase ne disparaît que quand son propre champ est corrigé. Quand le curseur
   // quitte un champ dont le contenu vient d'être refusé (montrerErreurs le déplace vers le premier champ faux), le champ émet
@@ -2383,11 +2758,13 @@
   function ecranSupprimerEvenement(e) {
     var p = Ev.compterPertes(e);
     var liste = listeDeComptes([["nActions", p.actions], ["nCreneaux", p.creneaux], ["nInscrits", p.inscrits]]);
+    var sans = Ev.inscritsSansContact(G(), e);
     var html = '<section class="confirmation">' +
       '<h1 tabindex="-1">' + esc(M("supprimerEvenementTitre")) + "</h1>" +
       '<p class="confirmation-quoi">' + esc(M("supprimerEvenementQuoi", { nom: e.titre, date: dateEnPhrase(e) })) + "</p>" +
       (liste ? "<p>" + esc(M("supprimerEvenementPerte", { liste: liste })) + "</p>" : "") +
-      (p.inscrits ? "<p>" + esc(M("supprimerEvenementInscrits")) + "</p>" : "") +
+      // Correction du 2026-12-03 : « seront prévenues » seulement pour les personnes qui ont laissé un contact ; les autres sont nommées.
+      (p.inscrits ? '<p id="supprimer-prevenir">' + esc(sans.noms.length ? suitePrevenir(p.inscrits - sans.places, sans.noms) : M("supprimerEvenementInscrits")) + "</p>" : "") +
       '<p class="texte-alerte">' + esc(M("supprimerEvenementDefinitif")) + "</p>" +
       '<button type="button" class="bouton bouton--alerte" data-supprimer-evenement="' + esc(e.id) + '">' + esc(M("supprimerLEvenement")) + "</button>" +
       '<a class="lien-suite" href="' + hrefEvenement(e, "modifier") + '">' + esc(M("garderLEvenement")) + "</a>" +
@@ -2398,7 +2775,10 @@
   // Après la suppression, rien n'est gardé des inscrits, sauf leurs jetons (voir js/evenements.js).
   function supprimerEvenement(bouton) {
     if (!estAsso()) { return; }
-    var r = Ev.supprimerEvenement(G(), moi(), bouton.getAttribute("data-supprimer-evenement"));
+    var eid = bouton.getAttribute("data-supprimer-evenement");
+    // Demande 018, essai 3 : refusé tant qu'un commentaire est en cours de frappe sur l'une de ses actions.
+    if (gere() && refuserPourCommentaire(bouton.parentNode, function (a, e) { return e.id === eid; })) { return; }
+    var r = Ev.supprimerEvenement(G(), moi(), eid);
     if (!r.ok) { rendre({ focus: true }); return; }
     sauver();
     message = M("evenementSupprime", { nom: r.titre });
@@ -2431,43 +2811,96 @@
   }
 
   // Écrans 4 et 5 : ajouter ou modifier une action.
+  // Demande 018b : « Qui s'en occupe ? » accepte zéro, un ou plusieurs choix ; à la création, rien n'est coché. nom : ce que le résumé écrit.
   function sectionsReferent(a) {
     var p = moi();
     var possibles = Ev.referentsPossibles(G());
+    var vous = M("referentVous", { prenom: p.prenom }), tous = M("referentToutLeMonde");
     var sections = [
-      { options: [{ valeur: "p:" + p.id, titre: M("referentVous", { prenom: p.prenom }) }] },
-      { titre: M("equipes"), options: possibles.equipes.map(function (x) { return { valeur: "e:" + x.id, titre: nomEquipe(x) }; }) },
-      { titre: M("personnes"), options: possibles.personnes.filter(function (x) { return x.id !== p.id; }).map(function (x) { return { valeur: "p:" + x.id, titre: Gr.nomComplet(x) }; }) }
+      { options: [{ valeur: "p:" + p.id, titre: vous, nom: vous }, { valeur: "tous", titre: tous, nom: tous }] },
+      { titre: M("equipes"), options: possibles.equipes.map(function (x) { return { valeur: "e:" + x.id, titre: nomEquipe(x), nom: nomEquipe(x) }; }) },
+      { titre: M("personnes"), options: possibles.personnes.filter(function (x) { return x.id !== p.id; }).map(function (x) { return { valeur: "p:" + x.id, titre: Gr.nomComplet(x), nom: x.prenom }; }) }
     ].filter(function (s) { return s.options.length; });
-    var choisi = a ? Ev.choixReferent(a) : "p:" + p.id;
-    var propose = sections.some(function (s) { return s.options.some(function (o) { return o.valeur === choisi; }); });
-    if (!propose) {
+    var coches = a && a.toutLeMonde ? ["tous"] : [];
+    (a ? L.referentsDe(a) : []).forEach(function (r, i) {
+      var valeur = r.equipeId ? "e:" + r.equipeId : "p:" + r.referentId;
+      var propose = sections.some(function (s) { return s.options.some(function (o) { return o.valeur === valeur; }); });
       // La personne notée sur l'action n'est plus proposée (retirée du groupe, ou visiteur) : on peut la garder.
-      if (a && nomReferent(a)) { sections[0].options.push({ valeur: "garder", titre: nomReferent(a) }); choisi = "garder"; }
-      else { choisi = "p:" + p.id; }
-    }
-    return { sections: sections, choisi: choisi };
+      if (!propose) { valeur = "garder:" + i; sections[0].options.push({ valeur: valeur, titre: nomReferent(r), nom: nomReferent(r) }); }
+      coches.push(valeur);
+    });
+    return { sections: sections, coches: coches };
   }
 
-  function ecranAction(e, id) {
-    var nouvelle = id === "nouvelle";
-    var a = nouvelle ? null : Ev.trouverAction(e, id);
-    if (!nouvelle && !a) { return nExistePlus(e, "actionIntrouvable", "actions"); }
+  // Demande 018b : un choix replié à plusieurs cases. Il reste ouvert tant qu'on coche ; replié ou non, son titre nomme ce qui est coché.
+  // plus : ce qui suit les cases, dans le repli (le champ « Quelqu'un d'extérieur »).
+  function choixPlusieurs(nom, legende, aide, sections, coches, ouvert, plus) {
+    var choisis = [];
+    var corps = sections.map(function (s) {
+      return (s.titre ? '<p class="surtitre">' + esc(s.titre) + "</p>" : "") + s.options.map(function (o) {
+        var coche = coches.indexOf(o.valeur) >= 0;
+        if (coche) { choisis.push(o); }
+        return optionChoix(nom, "checkbox", o, coche);
+      }).join("");
+    }).join("");
+    return '<fieldset class="choix choix--liste choix--replie choix--plusieurs" id="champ-' + nom + '" aria-describedby="' + (aide ? "aide-" + nom + " " : "") + "erreur-" + nom + '">' +
+      "<legend>" + esc(legende) + "</legend>" + (aide ? '<p class="champ-aide" id="aide-' + nom + '">' + esc(aide) + "</p>" : "") +
+      '<details class="repli"' + (ouvert ? " open" : "") + '><summary><span class="repli-titres"><span class="repli-titre">' + esc(resumeChoix(choisis, plus ? plus.texte : "")) + "</span></span></summary>" +
+      '<div class="repli-corps">' + corps + (plus ? plus.html : "") + "</div></details>" +
+      '<p class="champ-erreur" id="erreur-' + nom + '"></p></fieldset>';
+  }
+  // « Personne pour l'instant », « Vous (Sophie) », « Malik et Nadia », « Buvette et la mairie » : les personnes, les équipes, le nom libre.
+  function resumeChoix(choisis, texte) {
+    var equipe = function (o) { return o.valeur.indexOf("e:") === 0; };
+    var noms = choisis.filter(function (o) { return !equipe(o); }).concat(choisis.filter(equipe)).map(function (o) { return o.nom; });
+    texte = String(texte || "").replace(/\s+/g, " ").trim();
+    return nomsEnPhrase(noms.concat(texte ? [texte] : [])) || M("referentAucun");
+  }
+  // « Tout le monde » reste seul : le cocher décoche les autres et retire le champ « Quelqu'un d'extérieur » de l'écran, avec son texte ; cocher
+  // quelqu'un d'autre le décoche, et le champ revient tel qu'il était. coche : la case qui vient de changer, s'il y en a une.
+  function suivreChoixPlusieurs(zone, coche) {
+    var cases = Array.prototype.slice.call(zone.querySelectorAll('input[type="checkbox"]'));
+    if (coche && coche.checked) { cases.forEach(function (c) { if (c !== coche && (c.value === "tous" || coche.value === "tous")) { c.checked = false; } }); }
+    var tous = cases.some(function (c) { return c.value === "tous" && c.checked; });
+    var champ = zone.querySelector("#zone-exterieur");
+    if (champ) { champ.hidden = tous; }
+    zone.querySelector(".repli-titre").textContent = resumeChoix(cases.filter(function (c) { return c.checked; }).map(function (c) {
+      return { valeur: c.value, nom: c.getAttribute("data-nom") };
+    }), champ && !tous ? champ.querySelector("input").value : "");
+  }
+
+  // « Réservée au bureau » : une case, avec l'aspect de « Sur deux jours ».
+  function caseReservee(cochee) {
+    return '<div class="choix champ-deux-jours" id="champ-reservee"><label class="choix-option">' +
+      '<input type="checkbox" name="reservee"' + (cochee ? " checked" : "") + ' aria-describedby="erreur-reservee">' +
+      '<span class="choix-texte"><span class="choix-titre">' + reserveeEcrite() + '</span><span class="choix-detail">' + esc(M("champReserveeBureauAide")) + "</span></span></label>" +
+      '<p class="champ-erreur" id="erreur-reservee"></p></div>';
+  }
+
+  // a : l'action à modifier ; sans elle, une nouvelle action. Demande 018 : le retour d'une action à modifier mène à sa fiche.
+  function ecranAction(e, a) {
+    var nouvelle = !a;
     var sorte = a ? Ev.sorteEcheance(a) : "veille";
     var ref = sectionsReferent(a);
     var titre = M(nouvelle ? "ajouterUneAction" : "modifierLAction");
-    var html = retour(hrefEvenement(e, "actions"), e.titre) + entete(G().nom, titre) + (nouvelle ? bandeauMessage() : "") +
+    var html = (nouvelle ? retour(hrefEvenement(e, "actions"), e.titre) : retour(hrefAction(a, e), a.libelle)) + entete(G().nom, titre) + (nouvelle ? bandeauMessage() : "") +
       '<form class="form-action" data-evenement="' + esc(e.id) + '" data-action="' + (a ? esc(a.id) : "") + '" novalidate>' +
       champ("libelle-action", M("champLibelleAction"), 'autocomplete="off" autocapitalize="sentences" maxlength="80"' + (a ? ' value="' + esc(a.libelle) + '"' : ""), M("champLibelleActionAide")) +
-      choixReplie("referent", M("champReferent"), ref.sections, ref.choisi) +
+      choixPlusieurs("referent", M("champReferent"), M("champReferentAide"), ref.sections, ref.coches, false, {
+        texte: a ? a.exterieur : "",
+        html: '<div class="zone-exterieur" id="zone-exterieur"' + (a && a.toutLeMonde ? " hidden" : "") + ">" + champ("referent-exterieur", M("champReferentExterieur"),
+          'autocomplete="off" autocapitalize="none" maxlength="' + Ev.LIMITE_EXTERIEUR + '"' + (a && a.exterieur ? ' value="' + esc(a.exterieur) + '"' : ""), M("champReferentExterieurAide")) + "</div>"
+      }) +
       choix("echeance", M("champEcheance"), [
         { valeur: "jour-j", titre: M("echeanceJourJ") }, { valeur: "veille", titre: M("echeanceVeille") },
-        { valeur: "jours", titre: M("echeancePlusieursJours") }, { valeur: "date", titre: M("echeanceDatePrecise") }
+        { valeur: "jours", titre: M("echeancePlusieursJours") }, { valeur: "date", titre: M("echeanceDatePrecise") },
+        { valeur: "sans", titre: M("echeanceSansDate") }
       ], [sorte]) +
       '<div id="zone-jours"' + (sorte === "jours" ? "" : " hidden") + ">" +
       champ("jours-avant", M("champJoursAvant"), 'inputmode="numeric" autocomplete="off" maxlength="3" class="champ-court"' + (a && sorte === "jours" ? ' value="' + esc(a.joursAvant) + '"' : ""), "") + "</div>" +
       '<div id="zone-date"' + (sorte === "date" ? "" : " hidden") + ">" +
       champ("date-echeance", M("champDateEcheance"), 'max="' + esc(Ev.ecrireDate(L.dateEvenement(e))) + '"' + (a && sorte === "date" ? ' value="' + esc(Ev.ecrireDate(L.dateLimite(a, e))) + '"' : ""), "", "date") + "</div>" +
+      caseReservee(!!a && a.reservee === true) +
       '<p class="erreur-generale" role="alert"></p>' +
       '<button type="submit" class="bouton bouton--principal">' + esc(M(nouvelle ? "ajouterLAction" : "enregistrerLAction")) + "</button>" +
       (nouvelle
@@ -2476,7 +2909,48 @@
       "</form>";
     // Demande 016, à l'ordinateur : les actions de l'événement restent à gauche, l'action ouverte est à droite.
     return { titre: titre, onglet: "evenements", html: html, champ: nouvelle ? "libelle-action" : null,
-      liste: { sorte: "actions", evenement: e.id, ouvert: "#evenement/" + e.id + "/action/" + id } };
+      liste: { sorte: "actions", evenement: e.id, ouvert: nouvelle ? "" : hrefAction(a, e) } };
+  }
+
+  // ---------- Demande 018 : la fiche d'une action, pour le bureau et ses référents ----------
+
+  function sousTitreFiche(a, e) {
+    var quand = quandAction(a, e, true);
+    return '<p class="sous-titre' + (L.estEnRetard(a, e) && litRetard(a) ? " action--retard" : "") + '"' + (quand ? "" : " hidden") + ">" + quandEcrit(quand) + "</p>";
+  }
+
+  // Demande 018b : « Qui s'en occupe ? » nomme tous les référents. « À prendre », et « Je m'en occupe » ; pour qui est référent à son nom, tant que
+  // l'action est à faire, « Je ne peux plus m'en occuper ». Une action faite sans référent n'a pas cette ligne.
+  function ligneReferentsFiche(a, e) {
+    var aPrendre = a.statut !== "fait" && L.estAPrendre(a), noms = nomsEcrits(a, 0);
+    var geste = gestePrendre(a, e) + (Ev.peutSeDesister(G(), moi(), a)
+      ? '<button type="button" class="lien-bouton lien-bouton--ligne" data-desister="' + esc(a.id) + '">' + esc(M("jeNePeuxPlus")) + "</button>" : "");
+    return '<li id="fiche-referents"' + (noms || aPrendre ? "" : " hidden") + '><span class="fiche-cle">' + esc(M("champReferent")) + "</span><span>" + (aPrendre ? aPrendreEcrit() : noms) + "</span>" +
+      (geste ? '<div class="fiche-geste">' + geste + "</div>" : "") + "</li>";
+  }
+
+  function ecranFicheAction(e, a) {
+    var limite = L.dateLimite(a, e);
+    // Une échéance à date précise a la date pour nom : elle ne s'écrit qu'une fois.
+    var pourQuand = a.sansDate ? M("echeanceSansDate") : a.dateLimite ? dateLongue(limite) : titreEcheance(a, e) + " · " + fmtLong.format(limite);
+    var ligne = function (cle, valeur) { return valeur ? '<li><span class="fiche-cle">' + esc(M(cle)) + "</span><span>" + esc(valeur) + "</span></li>" : ""; };
+    var champ = !a.commentaire || aUnEcrit(a);
+    var html = retour(hrefEvenement(e, "actions"), e.titre) +
+      '<header class="entete" id="fiche-action" data-action="' + esc(a.id) + '"><div class="titre-action"><h1 tabindex="-1">' + esc(a.libelle) + "</h1>" + caseAction(a, e) + "</div>" +
+      sousTitreFiche(a, e) + (a.reservee ? '<p class="sous-titre">' + reserveeEcrite() + "</p>" : "") + "</header>" +
+      '<ul class="fiche">' + ligne("actionFicheEvenement", e.titre) + ligneReferentsFiche(a, e) + ligne("champEcheance", pourQuand) + "</ul>" +
+      '<section class="section" id="commentaire-action"><h2 class="section-titre" id="titre-commentaire-action">' + esc(M("actionCommentaire")) + "</h2>" + phraseAction(a, "note-fiche") +
+      (champ
+        ? '<form class="form-commentaire-action" data-evenement="' + esc(e.id) + '" data-action="' + esc(a.id) + '" novalidate>' +
+          champCommentaireAction(a.id, aUnEcrit(a) ? ecrits[a.id] : "", "titre-commentaire-action") +
+          '<button type="submit" class="bouton bouton--principal">' + esc(M("enregistrerLeCommentaire")) + "</button></form>"
+        : '<p class="message-texte">' + esc(a.commentaire) + "</p>" +
+          (Ev.lireDate(a.commentaireLe) ? '<p class="discret">' + esc(M("actionCommentaireJour", { jour: jourEcrit(a.commentaireLe, fmtJourMoisCourt) })) + "</p>" : "") +
+          '<button type="button" class="lien-bouton lien-bouton--ligne" data-evenement="' + esc(e.id) + '" data-modifier-commentaire="' + esc(a.id) + '">' + esc(M("modifierLeCommentaire")) + "</button>") +
+      "</section>" +
+      (Ev.lireDate(a.creeeLe) ? '<p class="discret creee-le">' + esc(M("actionCreeeLe", { jour: jourEcrit(a.creeeLe, fmtJourMoisAnnee) })) + "</p>" : "") +
+      (peutModifier(e) ? '<p><a class="lien-suite" id="modifier-action" href="' + hrefAction(a, e) + '/modifier">' + esc(M("modifierLAction")) + "</a></p>" : "");
+    return { titre: a.libelle, onglet: "evenements", html: html, liste: { sorte: "actions", evenement: e.id, ouvert: hrefAction(a, e) } };
   }
 
   // « Plusieurs jours avant » montre le nombre de jours ; « À une date précise » montre la date limite.
@@ -2490,14 +2964,21 @@
     if (!estAsso()) { return; }
     var g = G(), el = form.elements;
     var eid = form.getAttribute("data-evenement"), aid = form.getAttribute("data-action");
+    var referents = Array.prototype.map.call(form.querySelectorAll('input[name="referent"]:checked'), function (c) { return c.value; });
+    // Un formulaire sans l'un des deux champs de la 018b ne change pas ce qu'il dirait (la règle garde la valeur de l'action).
+    var exterieur = el["referent-exterieur"], reservee = el.reservee;
     var saisie = {
-      libelle: el["libelle-action"].value, referent: valeurRadio(form, "referent"), echeance: valeurRadio(form, "echeance"),
+      libelle: el["libelle-action"].value, referents: referents, exterieur: referents.indexOf("tous") >= 0 ? "" : exterieur ? exterieur.value : undefined,
+      reservee: reservee ? reservee.checked : undefined, echeance: valeurRadio(form, "echeance"),
       jours: el["jours-avant"].value, date: el["date-echeance"].value
     };
     var r = aid ? Ev.modifierAction(g, moi(), eid, aid, saisie) : Ev.ajouterAction(g, moi(), eid, saisie);
     var e = r.erreurs || {};
-    if (montrerErreurs(form, ["libelle-action", "referent", "echeance", "jours-avant", "date-echeance"],
-      { "libelle-action": e.libelle, referent: e.referent, echeance: e.echeance, "jours-avant": e.jours, "date-echeance": e.date }, {
+    // Une phrase sous un champ rangé dans le repli se lit : le repli s'ouvre.
+    if (e.exterieur) { form.querySelector("#champ-referent details").open = true; }
+    if (montrerErreurs(form, ["libelle-action", "referent-exterieur", "referent", "echeance", "jours-avant", "date-echeance", "reservee"],
+      { "libelle-action": e.libelle, "referent-exterieur": e.exterieur, referent: e.referent, echeance: e.echeance, "jours-avant": e.jours, "date-echeance": e.date, reservee: e.reservee }, {
+        "referent-exterieur": M("erreurTropLong"), reservee: M("erreurReserveeHorsBureau"),
         "libelle-action:vide": M("erreurLibelleVide"), "libelle-action:long": M("erreurLibelleLong"),
         referent: M("champReferent"), echeance: M("champEcheance"), "jours-avant": M("erreurJoursAvant"),
         "date-echeance:vide": M("erreurDateEcheanceVide"), "date-echeance:apres": M("erreurDateEcheanceApres")
@@ -2522,6 +3003,7 @@
     var e = L.trouverEvenement(G(), eid);
     var a = e && Ev.trouverAction(e, bouton.getAttribute("data-supprimer-action"));
     if (!a || !peutModifier(e)) { rendre({ focus: true }); return; }
+    if (commentaireActionEnCours(a, form)) { return; }
     confirmer(M("confirmerSuppressionAction", { libelle: a.libelle }), M("fenetreSupprimerAction"), function () {
       if (!Ev.supprimerAction(G(), moi(), eid, a.id).ok) { rendre({ focus: true }); return; }
       sauver();
@@ -3801,8 +4283,12 @@
       prenom: form.elements.prenom.value, nom: form.elements.nom.value,
       contact: form.elements.contact.value, role: valeurRadio(form, "role")
     };
-    var r = id ? Gr.modifierPersonne(g, id, saisie) : Gr.ajouterPersonne(g, saisie);
     erreurGenerale(form, "");
+    // Demande 018, essai 3 : quitter soi-même le bureau retire la case et le champ des actions dont on n'est pas référent.
+    if (id === moi().id && Gr.gestionnaires(g).length > 1 && refuserPourCommentaire(form, function (a) {
+      return !Ev.peutChangerEtat(g, { id: id, role: saisie.role }, a);
+    })) { return; }
+    var r = id ? Gr.modifierPersonne(g, id, saisie) : Gr.ajouterPersonne(g, saisie);
     if (montrerErreurs(form, ["prenom", "nom", "contact", "role"], r.erreurs || {}, TEXTES_PERSONNE())) { return; }
     if (r.raison === "dernier-gestionnaire") { erreurGenerale(form, M("dernierGestionnaire")); return; }
     if (!r.ok) { return; }
@@ -3824,6 +4310,9 @@
     if (!x || !gere()) { return; }
     var form = bouton.closest("form");
     if (Gr.gestionnaires(g).length <= 1 && Gr.peutGerer(g, x)) { erreurGenerale(form, M("dernierGestionnaire")); return; }
+    erreurGenerale(form, "");
+    // Demande 018, essai 3 : se retirer soi-même fait disparaître tous ses champs.
+    if (x.id === moi().id && refuserPourCommentaire(form, function () { return true; })) { return; }
     confirmer(M("confirmerRetrait", { nom: Gr.nomComplet(x) }), M("fenetreRetirerPersonne"), function () {
       var r = Gr.retirerPersonne(g, x.id);
       if (!r.ok) { erreurGenerale(form, M("dernierGestionnaire")); return; }
@@ -3939,7 +4428,7 @@
       ["Bouton principal", p.principaleFond, "Texte " + (p.surPrincipale === "#FFFFFF" ? "blanc" : "foncé") + " : contraste " + ratio(p.surPrincipale, p.principaleFond)],
       ["Principale pour écrire", p.principaleTexte, remplacer(F.principaleTexte, { blanc: ratio(p.principaleTexte, "#FFFFFF"), fond: ratio(p.principaleTexte, FOND), pale: ratio(p.principaleTexte, p.principalePale), douce: ratio(p.principaleTexte, L.SURFACE_DOUCE) })],
       ["Principale pâle", p.principalePale, "Fonds légers (encadrés, pastilles)"],
-      ["Accent bleu canard", "#0B6E77", "« En cours », chiffres, informations : " + ratio("#0B6E77", FOND)],
+      ["Accent bleu canard", "#0B6E77", "Chiffres, informations : " + ratio("#0B6E77", FOND)],
       ["Alerte", "#B8322A", "Retards et annulation : " + ratio("#B8322A", FOND)],
       ["Fond crème", FOND, "Fond de toutes les pages"],
       ["Texte", "#2A211C", "Texte courant : " + ratio("#2A211C", FOND)],
@@ -3961,6 +4450,7 @@
       "<li>Aucun défilement de côté sur un téléphone de 360 px.</li>" +
       "<li>" + esc(F.regleSouligne) + "</li>" +
       "<li>" + esc(F.regleMouvements) + "</li>" +
+      "<li>" + esc(M("charteRegleToucher")) + "</li>" +
       (regleVocabulaire ? "<li>" + esc(regleVocabulaire) + "</li>" : "") +
       // Demande 020 : les cases et les résumés dans la règle de la couleur ; les 44 px des cases (association seulement).
       // Demande 020c, essai 2 (direction artistique, C2) : le « Supprimer » gris d'une liste est une règle, avec les autres.
@@ -3996,17 +4486,40 @@
       '<p><a class="lien-suite" href="#charte">Voir le détail</a></p>' +
       '<a class="carte" href="#charte"><span class="carte-etiquette">Carte</span><span class="carte-titre">Un résumé qui s\'ouvre au toucher</span></a>' +
       '<p><span class="etiquette">Manquent 2</span> <span class="etiquette etiquette--alerte">En retard</span> <span class="etiquette etiquette--ok">Complet</span></p>' +
-      '<ul class="actions"><li class="action"><div class="action-texte"><p class="action-libelle">Statut d\'une action</p><p class="action-meta">On touche l\'étiquette pour avancer</p></div>' +
-      '<span class="statut statut--en-cours" style="display:inline-flex;align-items:center;justify-content:center">En cours</span></li>' +
       // L'état qui se lit sans se toucher : une étiquette, pas un bouton (demande 006b).
-      '<li class="action"><div class="action-texte"><p class="action-libelle">' + esc(M("charteSuppression").actionLecture) + '</p><p class="action-meta">' + esc(M("charteSuppression").actionLectureMeta) + "</p></div>" +
-      '<span class="etiquette">' + esc(L.LIBELLES_STATUT["en-cours"]) + "</span></li></ul>" +
+      '<ul class="actions">' + htmlLigneAction({ libelle: M("charteEtatLecture"), meta: [esc(M("charteSuppression").actionLectureMeta)], etat: etiquette(L.LIBELLES_STATUT["a-faire"]) }) + "</ul>" +
       exemplesSuppression() +
       etatVide("calme", "État vide", "Une petite illustration et une phrase qui dit quoi faire.") +
       exemplesFormulaire() +
+      // Demande 018, essai 2 (direction artistique, C3) : deux groupes qui ont leur titre, à la suite ; rien ne se lit sous « Actions » par erreur.
+      (estAsso() ? exemplesActions() : "") +
       exemplesMessages() +
       "</section>" + exemplesFinition() + exemplesLien() + (estAsso() ? exemplesAppel() + exemplesVolontaires() + exemplesInscription() : "");
     return { titre: "Charte graphique", onglet: "groupe", html: html };
+  }
+
+  // Demande 018 (association seulement) : la case d'une action, ce que lit qui ne l'a pas, le commentaire proposé, le retard. Tous inertes.
+  function exemplesActions() {
+    var C = M("charteActions");
+    var ligne = function (cle, quand, x) {
+      var noms = C.exemples[cle];
+      return htmlLigneAction({ libelle: noms[0], meta: [esc(C.exempleEvenement), esc(noms[1])].concat(quand ? [quandEcrit(quand)] : []), fait: x.fait, retard: x.retard, href: x.lecture ? "" : "#charte", etat: x.lecture ? etiquette(x.lecture) : caseExemple(x.fait), suite: x.suite });
+    };
+    var bloc = function (legende, lignes) { return '<p class="discret">' + esc(legende) + '</p><ul class="actions">' + lignes + "</ul>"; };
+    var fait = M("actionFaiteLe", { jour: C.exempleJour });
+    return '<h3 id="charte-actions">' + esc(C.titre) + "</h3>" +
+      bloc(C.caseVide, ligne("caseVide", C.exempleQuand, {})) +
+      bloc(C.caseCochee, ligne("caseCochee", fait, { fait: true })) +
+      bloc(C.etiquettes, ligne("aFaire", C.exempleQuand, { lecture: L.LIBELLES_STATUT["a-faire"] }) + ligne("faite", "", { fait: true, lecture: fait })) +
+      bloc(C.commentaire, ligne("commentaire", fait, { fait: true, suite: '<div class="suite-action">' + champCommentaireAction("", "") +
+        '<button type="button" class="bouton bouton--secondaire bouton--petit" data-exemple>' + esc(M("enregistrerLeCommentaire")) + "</button></div>" })) +
+      bloc(C.retard, ligne("retard", C.exempleRetard, { retard: true })) +
+      // Demande 018b : « À prendre » et son bouton, « Réservée au bureau », le choix à plusieurs cases.
+      bloc(C.aPrendre, htmlLigneAction({ libelle: C.exemples.aPrendre[0], meta: [esc(C.exempleEvenement), aPrendreEcrit(), quandEcrit(C.exempleQuand)], suivie: true, etat: etiquette(L.LIBELLES_STATUT["a-faire"]),
+        rang: '<button type="button" class="bouton bouton--secondaire bouton--petit prendre-action" data-exemple>' + esc(M("jeMenOccupe")) + "</button>" })) +
+      bloc(C.reservee, htmlLigneAction({ libelle: C.exemples.reservee[0], meta: [esc(C.exempleEvenement), esc(C.exemples.reservee[1]), quandEcrit(C.exempleQuand), reserveeEcrite()], suivie: true, href: "#charte", etat: caseExemple(false) })) +
+      '<p class="discret">' + esc(C.choixPlusieurs) + "</p>" +
+      choixPlusieurs("exemple-plusieurs", M("champReferent"), "", [{ options: C.exemplePersonnes.map(function (nom, i) { return { valeur: String(i), titre: nom, nom: nom }; }) }], ["1", "2"], true);
   }
 
   // Demande 017 (direction artistique, point 9) : contours et ombres, chevrons, la fenêtre de confirmation (à plat sur un pavé de voile,
@@ -4091,9 +4604,7 @@
       '<p class="message-ok">' + esc(C.messageOk) + "</p>" +
       '<button type="button" class="lien-bouton" data-exemple>' + esc(C.lienBouton) + "</button>" +
       '<button type="button" class="lien-bouton lien-bouton--alerte" data-exemple>' + esc(C.lienBoutonAlerte) + "</button>" +
-      '<ul class="actions"><li class="action"><a class="action-texte action-texte--lien" href="#charte">' +
-      '<p class="action-libelle">' + libelleAvecChevron(C.actionLibelle) + '</p><p class="action-meta">' + esc(C.actionMeta) + "</p></a>" +
-      '<span class="statut" style="display:inline-flex;align-items:center;justify-content:center">' + esc(L.LIBELLES_STATUT["a-faire"]) + "</span></li></ul>";
+      '<ul class="actions">' + htmlLigneAction({ libelle: C.actionLibelle, meta: [esc(M("charteLigneOuvre"))], href: "#charte", etat: caseExemple(false) }) + "</ul>";
   }
 
   // Les composants de la demande 007, montrés une fois chacun : la paire de réponse dans ses trois états (N1),
@@ -4271,9 +4782,9 @@
       // pointillé, un bloc resté vide, et une ligne de « Créneaux courts ».
       '<p class="discret" id="regle-papier">' + esc(V.papier) + "</p>" +
       '<div class="feuille-exemple" id="exemple-feuille"><div class="f-cases f-cases--ligne">' + feuille("libre", M("caseLibre")) + feuille("prise", V.prises[0]) + feuille("ferme", M("creneauFerme")) +
-      '<span class="f-bloc-vide"></span></div>' +
+      '<span class="f-bloc-vide"><span class="f-renvoi">1</span></span></div>' +
       '<p class="f-sous-titre">' + esc(M("feuilleCreneauxCourts")) + "</p>" +
-      '<div class="f-ligne"><span class="f-nom">' + esc(M("feuilleCreneauCourt", { poste: V.postes[0], horaire: h[2] })) + '</span><span class="f-cases f-cases--ligne">' +
+      '<div class="f-ligne"><span class="f-nom"><span class="f-renvoi">1</span> ' + esc(M("feuilleCreneauCourt", { poste: V.postes[0], horaire: h[2] })) + '</span><span class="f-cases f-cases--ligne">' +
       feuille("prise", V.prises[1]) + feuille("libre", M("caseLibre")) + "</span></div></div></section>";
   }
 
@@ -4445,16 +4956,22 @@
   // leur créneau, supprime leur poste ou l'événement (« Place annulée »), les retire (« Inscription retirée »), ou change l'heure de
   // leur créneau (« Heure changée »). La sorte, la date du geste, les destinataires en prénom et initiale, puis le texte. Le poste,
   // l'événement, le jour et l'horaire sont ceux du moment du geste. Ni nom complet, ni téléphone, ni e-mail. Rien n'est envoyé.
-  // Essai 2 (vérification, remarque 2) : l'horaire d'un message s'écrit comme le tableau le montrait au moment du geste. Un horaire écrit
-  // à la main (« Le matin, avant 9 h ») est repris tel quel ; un créneau qui a ses heures, la veille comprise, donne ses heures
-  // (« 18 h – 20 h » : le jour est déjà dit par le message).
-  function horaireMessage(debut, fin, ecrit) {
-    var heures = horaires(debut, fin);
-    var sans = function (t) { return String(t == null ? "" : t).replace(/[\s\u00A0\u202F]+/g, " ").trim(); };
-    if (!sans(ecrit) || sans(ecrit) === sans(heures) || sans(ecrit) === sans(horairePoste(debut, fin, -1))) { return heures; }
-    return String(ecrit);
+  // Correction du 2026-12-03 (verdict de Yoann) : un message d'annulation ou de changement donne toujours les heures réelles du créneau
+  // (« 7 h 30 – 9 h »), jamais l'horaire écrit à la main (« Le matin, avant 9 h »). Cela défait le point 4 de l'essai 2.
+  // Demande 018b : un désistement, à la même place et sous la même forme.
+  function entreeDesistement(a) {
+    var v = { groupe: G().nom, nom: a.qui, libelle: a.libelle, evenement: a.evenement, noms: nomsEnPhrase(a.reste) };
+    return htmlAvis(a, M("demoSorteDesistement"), a.reste.length ? Mn("desistementTexteReste", a.reste.length, v) : M("desistementTexte", v));
+  }
+  function htmlAvis(a, sorte, texte) {
+    return '<section class="section confirmation envoi" id="envoi-' + esc(a.id) + '" data-sorte="' + esc(a.sorte) + '">' +
+      "<h2>" + esc(sorte) + "</h2>" +
+      '<p class="discret envoi-quand"><span class="insecable">' + esc(M("msgDemoQuand", { quand: quandPrecis(Ev.lireDate(a.le), a.heure) })) + "</span></p>" +
+      '<p class="envoi-a">' + esc(M("msgA", { destinataires: nomsEnPhrase(a.a || []) })) + "</p>" +
+      '<p class="confirmation-quoi">' + esc(texte) + "</p></section>";
   }
   function entreeAvis(a) {
+    if (a.sorte === "desistement") { return entreeDesistement(a); }
     var sortes = {
       "place-annulee": ["demoSortePlaceAnnulee", "placeAnnuleeTexte"], "inscription-retiree": ["demoSorteInscriptionRetiree", "inscriptionRetireeTexte"],
       "heure-changee": ["demoSorteHeureChangee", "heureChangeeTexte"]
@@ -4462,14 +4979,10 @@
     var s = sortes[a.sorte], jour = Ev.lireDate(a.jour);
     if (!s) { return ""; }
     var texte = MA(s[1], {
-      groupe: G().nom, poste: a.poste, jour: jour ? fmtLong.format(jour) : "", horaire: horaireMessage(a.debut, a.fin, a.horaire),
-      ancien: a.ancienDebut ? horaireMessage(a.ancienDebut, a.ancienFin, a.ancienHoraire) : "", evenement: a.evenement
+      groupe: G().nom, poste: a.poste, jour: jour ? fmtLong.format(jour) : "", horaire: horaires(a.debut, a.fin),
+      ancien: a.ancienDebut ? horaires(a.ancienDebut, a.ancienFin) : "", evenement: a.evenement
     });
-    return '<section class="section confirmation envoi" id="envoi-' + esc(a.id) + '" data-sorte="' + esc(a.sorte) + '">' +
-      "<h2>" + esc(MA(s[0])) + "</h2>" +
-      '<p class="discret envoi-quand"><span class="insecable">' + esc(M("msgDemoQuand", { quand: quandPrecis(Ev.lireDate(a.le), a.heure) })) + "</span></p>" +
-      '<p class="envoi-a">' + esc(M("msgA", { destinataires: nomsEnPhrase(a.a || []) })) + "</p>" +
-      '<p class="confirmation-quoi">' + esc(texte) + "</p></section>";
+    return htmlAvis(a, MA(s[0]), texte);
   }
 
   function ecranEnvois() {
@@ -4478,7 +4991,7 @@
     var avis = estAsso() ? L.avisVolontaires(G()) : [];
     var html = retour("#accueil", M("ongletAccueil")) + entete(D("etiquette"), M("msgEnvoiTitre"));
     if (!liste.length && !rappelsVeille.length && !avis.length) {
-      html += etatVide("panneau", M("msgDemoVide"), esc(M("msgDemoVideAide")));
+      html += etatVide("panneau", M("msgDemoVide"), "");
     } else {
       // Les rappels demandés d'abord ; puis les entrées de la 020c (place annulée, inscription retirée, heure changée), la plus
       // récente d'abord ; puis les cinq notifications les plus récentes, et « Voir les N notifications plus anciennes ».
@@ -4987,7 +5500,9 @@
     var t = ctx ? L.trouverInscription(ctx.groupe, x.jeton) : null;
     fermerFenetreVolontaire(true);
     if (!t || !ctx.bureau || !ctx.actif) { return; }
-    confirmer(MA("confirmerRetraitInscrit", { nom: L.nomEntier(t.volontaire, ctx.groupe) }), MA("fenetreRetirerInscrit"), function () {
+    // Correction du 2026-12-03 : « Cette personne sera prévenue. » si elle a laissé un contact ; sinon « Karim B. n'a pas laissé de contact. ».
+    var sans = L.aUnContact(t.volontaire, ctx.groupe) ? [] : [L.nomPublic(t.volontaire, ctx.groupe)];
+    confirmer(MA("confirmerRetraitInscrit", { nom: L.nomEntier(t.volontaire, ctx.groupe), suite: suitePrevenir(1 - sans.length, sans) }), MA("fenetreRetirerInscrit"), function () {
       if (parLien || !gere()) { return; }
       // L'inscrit s'est retiré entre-temps : pas de phrase, la case est déjà « Libre ».
       var r = L.retirerInscrit(G(), x.jeton);
@@ -5715,7 +6230,11 @@
       case "calendrier": r = estAsso() ? ecranEvenements() : ecranCalendrier(); break;
       case "evenements": r = ecranEvenements(); break;
       // Une adresse d'événement a quatre morceaux au plus : au-delà (anciens écrans retirés de la demande 009), la page n'existe pas.
-      case "evenement": r = morceaux.length > 4 ? introuvable() : ecranEvenement(morceaux[1], morceaux[2], morceaux[3]); break;
+      // Demande 018 : une seule en a cinq, « modifier » une action.
+      case "evenement":
+        r = morceaux.length > 4 && !(morceaux.length === 5 && morceaux[2] === "action" && morceaux[4] === "modifier")
+          ? introuvable() : ecranEvenement(morceaux[1], morceaux[2], morceaux[3], morceaux[4]);
+        break;
       case "association": case "groupe": r = ecranGroupe(); break;
       case "personnes": r = ecranPersonnes(); break;
       case "personne": r = ecranPersonne(morceaux[1]); break;
@@ -5892,7 +6411,7 @@
     if (!ORDI.matches || !colonnes || colonnes.ici) { return; }
     var textes = {}, n = 0;
     Array.prototype.forEach.call(document.querySelectorAll("#vue textarea[id], #vue input[id]"), function (c) {
-      if (!estChampDeTexte(c)) { return; }
+      if (!estChampDeTexte(c) || c.hasAttribute("data-commentaire-action")) { return; } // demande 018 : il est déjà retenu (ecrits)
       if (c.value !== c.defaultValue) { textes[c.id] = c.value; n++; }
     });
     if (n) { brouillons[adresse] = textes; } else { delete brouillons[adresse]; }
@@ -5943,12 +6462,22 @@
     var liste = document.getElementById("liste");
     var cle = cleListe(l), meme = liste.getAttribute("data-cle") === cle;
     var haut = meme ? liste.scrollTop : 0;
-    var replis = meme ? Array.prototype.map.call(liste.querySelectorAll("details[id]"), function (d) { return [d.id, d.open]; }) : [];
+    // Demande 018b : un groupe d'actions est retrouvé par son titre (il peut changer de rang) ; « À prendre », tant qu'il reste du même côté de
+    // ses cinq actions. Un groupe où un commentaire est en cours de frappe reste ouvert.
+    var cleRepli = function (d) {
+      var sorte = d.getAttribute("data-groupe");
+      return !sorte ? d.id : sorte === "a-prendre" ? sorte + (d.querySelectorAll("li").length > A_PRENDRE_OUVERTES) : sorte + ":" + d.querySelector(".repli-titre").textContent;
+    };
+    var replis = {};
+    if (meme) { Array.prototype.forEach.call(liste.querySelectorAll("details[id]"), function (d) { replis[cleRepli(d)] = d.open; }); }
     var suites = meme ? Array.prototype.map.call(liste.querySelectorAll("section[id] > .suite-liste:not([hidden])"), function (x) { return x.parentNode.id; }) : [];
     liste.innerHTML = html === undefined ? htmlListe(l) : html;
     liste.setAttribute("data-cle", cle);
     if (l.sorte === "evenements") { ordonnerEvenements(liste, true); }
-    replis.forEach(function (x) { var d = document.getElementById(x[0]); if (d && d.tagName === "DETAILS" && liste.contains(d)) { d.open = x[1]; } });
+    Array.prototype.forEach.call(liste.querySelectorAll("details[id]"), function (d) {
+      var cle = cleRepli(d);
+      if (Object.prototype.hasOwnProperty.call(replis, cle) && !(d.open && d.querySelector(".form-commentaire-action"))) { d.open = replis[cle]; }
+    });
     suites.forEach(function (id) {
       var s = document.getElementById(id), b = s && liste.contains(s) ? s.querySelector("[data-voir-suite]") : null;
       if (b) { deplierSuite(b); }
@@ -6089,7 +6618,7 @@
     var champ = champDeTexteActif();
     // Seulement quand la personne a écrit dans le champ : un champ vide ou inchangé laisse partir le curseur, comme avant.
     if (!champ || champ.value === champ.defaultValue || !ev.target.closest) { return; }
-    var cible = ev.target.closest("button, summary");
+    var cible = ev.target.closest("button, summary, input.case-action");
     if (cible && cible.type !== "submit" && cible.closest("#vue, #liste")) { ev.preventDefault(); }
   });
 
@@ -6154,6 +6683,8 @@
   function remplirOnglets() {
     // Le groupe ou la démo change (autre groupe, essai ouvert, démo réinitialisée) : les textes commencés ailleurs sont oubliés.
     brouillons = {};
+    ecrits = {};
+    noteAction = null;
     adresseAffichee = null;
     var entrees = [["accueil", "#accueil", M("ongletAccueil")], ["messages", "#messages", M("ongletMessages")]];
     if (estAsso()) { entrees.push(["evenements", "#evenements", M("ongletEvenements")]); }
@@ -6253,6 +6784,7 @@
     var titreRepli = ev.target.closest("summary");
     if (titreRepli && titreRepli.parentNode && titreRepli.parentNode.tagName === "DETAILS") { titreRepli.parentNode.classList.add("anime"); }
     var cible = ev.target.closest("button, a");
+    if (noteAction && (cible || titreRepli)) { oublierNoteAction(); }
     if (!cible) { return; }
     if (cible.hasAttribute("data-reglage")) { changerReglage(); return; }
     // Demande 010 : la réponse par lien.
@@ -6280,7 +6812,9 @@
     if (cible.hasAttribute("data-relancer")) {
       if (Msg.noterRelance(G(), moi(), cible.getAttribute("data-relancer")).ok) { sauver(); }
     }
-    if (cible.classList.contains("statut")) { changerStatut(cible); return; }
+    if (cible.hasAttribute("data-modifier-commentaire")) { modifierCommentaireAction(cible); return; }
+    if (cible.hasAttribute("data-prendre")) { prendreAction(cible); return; }
+    if (cible.hasAttribute("data-desister")) { seDesister(cible); return; }
     // Demande 021 : une case « Libre », sa propre case, la case d'un inscrit (bureau) ; « Annuler mon inscription » du message.
     if (cible.hasAttribute("data-inscrire")) { ouvrirFenetreVolontaire("inscription", cible); return; }
     if (cible.hasAttribute("data-ma-case")) { ouvrirFenetreVolontaire("retrait", cible); return; }
@@ -6329,6 +6863,7 @@
 
   document.addEventListener("change", function (ev) {
     var c = ev.target;
+    if (c.classList.contains("case-action") && c.type === "checkbox") { cocherAction(c); return; }
     if (!contenuRefuse(c)) { effacerErreur(c); }
     // La phrase des 80 caractères n'est pas une erreur d'envoi : elle reste écrite tant que la limite est atteinte.
     if (c.id === "champ-question") { compterCaracteres(c); }
@@ -6350,6 +6885,8 @@
       var replie = c.closest(".choix--replie");
       replie.querySelector(".repli-titre").textContent = c.closest(".choix-option").querySelector(".choix-titre").textContent;
       replie.querySelector("details").open = false;
+    } else if (c.type === "checkbox" && c.closest(".choix--plusieurs")) {
+      suivreChoixPlusieurs(c.closest(".choix--plusieurs"), c);
     } else if (c.name === "echeance") {
       montrerChampsEcheance(c.form);
     } else if (c.form && c.form.classList.contains("form-question")) {
@@ -6376,6 +6913,8 @@
     effacerErreur(ev.target);
     if (ev.target.id === "champ-question") { compterCaracteres(ev.target); }
     if (ev.target.id === "champ-commentaire") { compterCommentaire(ev.target); }
+    if (ev.target.hasAttribute("data-commentaire-action")) { suivreCommentaireAction(ev.target); }
+    if (ev.target.name === "referent-exterieur") { suivreChoixPlusieurs(ev.target.closest(".choix--plusieurs")); }
     if (ev.target.form && ev.target.form.classList.contains("form-poste")) { apercuPoste(ev.target.form); }
     if (ev.target.form && ev.target.form.classList.contains("form-evenement") && ev.target.form.elements["deux-jours"]) { majDeuxJours(ev.target.form); }
     if (ev.target.form && ev.target.form.classList.contains("form-inscription") && ev.target.type !== "checkbox" && ev.target.type !== "radio") { saisieInscription(ev.target); }
@@ -6391,7 +6930,7 @@
       "form-inscription": envoyerInscription, "form-personne": envoyerPersonne, "form-equipe": envoyerEquipe, "form-groupe": envoyerGroupe,
       "form-evenement": envoyerEvenement, "form-action": envoyerAction, "form-poste": envoyerPoste, "form-le-poste": envoyerLePoste,
       "form-question": envoyerQuestion, "form-commentaire": publierCommentaire, "form-ecrire": envoyerEcrit,
-      "form-invite": envoyerInvite
+      "form-invite": envoyerInvite, "form-commentaire-action": enregistrerCommentaireAction
     };
     Object.keys(envois).forEach(function (classe) {
       if (f.classList.contains(classe)) { ev.preventDefault(); envois[classe](f); }
@@ -6406,6 +6945,9 @@
     // Demande 021 : la fenêtre d'inscription, de retrait ou la fiche se ferme aussi ; le message d'après-inscription ne suit pas.
     fermerFenetreVolontaire(false);
     noteVolontaire = null;
+    noteAction = null;
+    fermerChampsIntacts(Object.keys(ecrits));
+    annoncer("");
     fermerCases(false);
     posteGarde = null;
     posteOuvert = null;

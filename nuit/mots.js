@@ -251,8 +251,9 @@ var MOTS = {
     msgDemoQuand: "le {quand}",
     msgDemoVoirAnciennes: ["Voir {n} notification plus ancienne", "Voir les {n} notifications plus anciennes"],
     msgDemoComSupprime: "Commentaire supprimé depuis.",
-    msgDemoVide: "Rien ne serait parti pour l'instant.",
-    msgDemoVideAide: "Posez une question ou relancez-la : la notification apparaîtra ici.",
+    // Correction du 2026-12-03 (verdict de Yoann) : l'écran vide ne parle plus des seules questions (un créneau fermé y écrit aussi une
+    // entrée) ; la phrase d'aide msgDemoVideAide est retirée.
+    msgDemoVide: "Rien n'a encore été envoyé.",
 
     // La notification d'un commentaire, pour l'auteur du message seul
     msgNotifComEntete: "{groupe} · {prenom} a commenté votre message :",
@@ -371,6 +372,8 @@ var MOTS = {
     msgReglageEnregistre: "Réglage enregistré.",
 
     // Page Charte : la paire de réponse, seule exception à « un seul bouton principal »
+    // Demande 018 (journal du 2026-12-03) : ce qui se touche, ce qui se lit.
+    charteRegleToucher: "Ce qui se touche porte un trait, un soulignement ou un chevron, et fait 44\u00A0px au moins\u00A0; une étiquette n'en porte aucun.",
     charteReglePaire: "Seule exception : la paire « Oui » / « Non » d'un message. Aucun autre bouton principal sur le même écran.",
     chartePaire: {
       titre: "Paire de réponse",
@@ -549,17 +552,16 @@ var MOTS = {
       messageOk: "L'équipe « Les verts » est créée.",
       lienBouton: "Revenir à la liste",
       lienBoutonAlerte: "Supprimer cette équipe",
-      actionLibelle: "Acheter les serviettes en papier",
-      // Demande 017 : le libellé n'est plus souligné, le chevron dit qu'il s'ouvre.
-      actionMeta: "Le libellé ouvre l'action, le chevron le montre"
+      // La ligne grise de cet exemple (charteLigneOuvre) est propre à chaque sorte de groupe.
+      actionLibelle: "Acheter les serviettes en papier"
     },
 
-    // Exemples de la page Charte ajoutés par la demande 006b : confirmation d'une suppression, état qui se lit sans se toucher.
+    // Exemples de la page Charte ajoutés par la demande 006b : confirmation d'une suppression, état qui se lit sans se toucher (son libellé,
+    // charteEtatLecture, est propre à chaque sorte de groupe).
     charteSuppression: {
       quoi: "Vous allez supprimer l'équipe «\u00A0Les verts\u00A0».",
       definitif: "On ne peut pas revenir en arrière.",
       bouton: "Supprimer l'équipe",
-      actionLecture: "État d'une action, en lecture seule",
       actionLectureMeta: "Une étiquette\u00A0: elle ne se touche pas"
     },
 
@@ -697,6 +699,9 @@ var MOTS = {
     charteCouleurTexte: "Essayez une autre couleur principale : tout l'affichage suit, en restant lisible.",
     charteCouleurDetail: "Aplats, repères, illustrations. Remplaçable par celle du groupe.",
     charteExemplePrincipal: "Créer une équipe",
+    // Demande 018, essai 2 : les deux exemples de ligne, sans le mot « action » (critère 37).
+    charteEtatLecture: "État en lecture seule",
+    charteLigneOuvre: "Le libellé ouvre le détail, le chevron le montre",
     charteRegleVocabulaire: ""
   },
 
@@ -803,7 +808,7 @@ var MOTS = {
     // Actions d'un événement
     ajouterUneAction: "Ajouter une action",
     aucuneAction: "Aucune action pour cet événement.",
-    aucuneActionAide: "Une action, c'est une chose à faire, quelqu'un pour s'en occuper et une date.",
+    aucuneActionAide: "Une action, c'est une chose à faire. Qui s'en occupe, et pour quand\u00A0: vous pouvez le dire plus tard.",
     champLibelleAction: "Que faut-il faire ?",
     champLibelleActionAide: "Par exemple : Acheter les serviettes en papier.",
     champReferent: "Qui s'en occupe ?",
@@ -825,9 +830,7 @@ var MOTS = {
     supprimerCetteAction: "Supprimer cette action",
     confirmerSuppressionAction: "Supprimer l'action « {libelle} » ?",
     actionSupprimee: "« {libelle} » est supprimée.",
-    noteActions: "Touchez une échéance pour voir ses actions, puis l'étiquette d'une action pour changer son statut.",
     noteActionsLecture: "Touchez une échéance pour voir ses actions.",
-    noteActionsBureau: "Touchez une échéance pour voir ses actions. L'étiquette change le statut, le libellé ouvre l'action pour la modifier.",
     erreurLibelleVide: "Indiquez ce qu'il faut faire.",
     erreurLibelleLong: "C'est un peu long : 80 lettres au plus.",
     erreurJoursAvant: "Indiquez un nombre de jours, de 2 à 365.",
@@ -835,19 +838,76 @@ var MOTS = {
     erreurDateEcheanceApres: "La date limite doit tomber le jour de l'événement ou avant.",
     actionIntrouvable: "Cette action n'existe plus.",
 
+    // Demande 018 : dire que c'est fait, la fiche d'une action, son commentaire. {jour} : « 3 déc. » ; {nom} : « Julien P. ».
+    actionFaiteLe: "Fait le\u00A0{jour}",
+    actionFaiteParLe: "Fait par {nom} le\u00A0{jour}",
+    actionFaite: "Fait",
+    actionCaseLu: "Fait\u00A0: {libelle}",
+    actionCocheeLu: "Fait. Un commentaire est proposé dessous.",
+    actionCommentaire: "Commentaire",
+    actionCommentaireAide: "Par exemple\u00A0: 40 affiches A3.",
+    enregistrerLeCommentaire: "Enregistrer le commentaire",
+    actionCommentaireEnregistre: "Commentaire enregistré.",
+    actionCommentaireEfface: "Commentaire effacé.",
+    // Essai 2 (critère 8) : supprimer l'action est refusé tant que son commentaire est en cours de frappe.
+    actionCommentaireDAbord: "Enregistrez ou effacez d'abord le commentaire de cette action.",
+    // Essai 3 (critère 8) : le même refus depuis un autre écran, où le champ n'est pas affiché (supprimer l'événement, quitter le bureau ou
+    // l'association). {libelle} : l'action concernée ; le lien « Modifier le commentaire » mène à sa fiche.
+    actionCommentaireDAbordDe: "Enregistrez ou effacez d'abord le commentaire de l'action «\u00A0{libelle}\u00A0».",
+    actionCommentaireJour: "Mis à jour le {jour}",
+    modifierLeCommentaire: "Modifier le commentaire",
+    actionFicheEvenement: "Événement",
+    actionCreeeLe: "Créée le {jour}",
+
+    // Demande 018b : les référents d'une action, « À prendre », « Je m'en occupe », sans date limite, « Réservée au bureau ».
+    champReferentAide: "Ne cochez personne si vous ne savez pas encore\u00A0: l'action sera «\u00A0À prendre\u00A0».",
+    referentAucun: "Personne pour l'instant",
+    referentToutLeMonde: "Tout le monde",
+    champReferentExterieur: "Quelqu'un d'extérieur",
+    champReferentExterieurAide: "Par exemple\u00A0: la mairie, le traiteur. 40 lettres au plus.",
+    referentsEtAutres: ["{noms} et {n}\u00A0autre", "{noms} et {n}\u00A0autres"],
+    actionAPrendre: "À prendre",
+    jeMenOccupe: "Je m'en occupe",
+    jeMenOccupeLu: "Je m'occupe de\u00A0: {libelle}",
+    actionPrise: "C'est noté. Vous la retrouvez dans «\u00A0Mes actions\u00A0».",
+    jeNePeuxPlus: "Je ne peux plus m'en occuper",
+    actionRendue: "C'est noté, le bureau est prévenu. L'action est de nouveau «\u00A0À prendre\u00A0».",
+    actionQuittee: "C'est noté, le bureau est prévenu. Vous ne vous en occupez plus.",
+    // Menu Démo, « Voir ce qui serait envoyé ». {nom} : « Karim B. » ; {noms} : les référents qui restent ; seconde forme à partir de deux.
+    demoSorteDesistement: "Désistement",
+    desistementTexte: "{groupe} · {nom} ne peut plus s'occuper de «\u00A0{libelle}\u00A0» ({evenement}). L'action est de nouveau «\u00A0À prendre\u00A0».",
+    desistementTexteReste: ["{groupe} · {nom} ne peut plus s'occuper de «\u00A0{libelle}\u00A0» ({evenement}). {noms} s'en occupe toujours.", "{groupe} · {nom} ne peut plus s'occuper de «\u00A0{libelle}\u00A0» ({evenement}). {noms} s'en occupent toujours."],
+    echeanceSansDate: "Pas de date limite",
+    groupeSansDate: "Sans date limite",
+    actionReserveeBureau: "Réservée au bureau",
+    champReserveeBureauAide: "Les membres et les visiteurs ne la voient pas.",
+    erreurReserveeHorsBureau: "Une action réservée au bureau se confie au bureau. Gardez seulement des personnes du bureau, ou décochez «\u00A0Réservée au bureau\u00A0».",
+
     // Créneaux pour les volontaires
     // Demande 020c : ces mots de la 006 servent à l'écran du poste. Ceux du formulaire de créneau de la 006, qui ne servaient plus à
     // aucun écran depuis la 020, sont retirés (parcours 020c, « Mots de la 006 qui ne servent plus à aucun écran »).
     // Dans les phrases « … perd sa place. » : {nom} est le poste et l'horaire (« Buvette, 9 h – 12 h ») ; la première forme sert pour
     // une personne, la seconde à partir de deux ; {noms} : le prénom et l'initiale de chacun, virgules et « et ».
+    // Correction du 2026-12-03 (verdict de Yoann) : « sera prévenue » ne s'écrit que pour une personne qui a laissé un contact. {suite}
+    // est composée de trois mots : prevenirTous (tout le monde a laissé un contact), sinon prevenirCertaines ({n} : celles qui en ont
+    // laissé un ; rien si aucune) suivi de sansContact ({noms} : les autres, en prénom et initiale).
+    //   « Fatou S. perd sa place. Cette personne sera prévenue. » · « Paul T. perd sa place. Paul T. n'a pas laissé de contact. »
+    //   « 3 personnes perdent leur place : Damien C., Karim B. et Paul T. 2 personnes seront prévenues. Paul T. n'a pas laissé de contact. »
+    prevenirTous: ["Cette personne sera prévenue.", "Elles seront prévenues."],
+    prevenirCertaines: ["{n} personne sera prévenue.", "{n} personnes seront prévenues."],
+    // Retouche du 2026-12-03 (journal : « Yasmine K. et Hugo P. seront prévenus. Camille D. n'a pas laissé de contact. ») : quand plusieurs
+    // personnes perdent leur place et que certaines seulement ont laissé un contact, la fenêtre les nomme en deux phrases, prevenirNommes
+    // puis sansContact, à la place de la liste. Pour une seule personne, une forme qui ne dit pas son genre.
+    prevenirNommes: ["{noms} recevra un message.", "{noms} seront prévenus."],
+    sansContact: ["{noms} n'a pas laissé de contact.", "{noms} n'ont pas laissé de contact."],
     ajouterUnCreneau: "Ajouter un créneau",
     champDebutCreneau: "Heure de début",
     champFinCreneau: "Heure de fin",
     supprimerCeCreneau: "Supprimer ce créneau",
     confirmerSuppressionCreneau: "Supprimer le créneau « {nom} » ?",
     confirmerSuppressionCreneauInscrits: [
-      "Supprimer le créneau «\u00A0{nom}\u00A0»\u00A0? {noms} perd sa place. Cette personne sera prévenue.",
-      "Supprimer le créneau «\u00A0{nom}\u00A0»\u00A0? {n} personnes perdent leur place\u00A0: {noms}. Elles seront prévenues."
+      "Supprimer le créneau «\u00A0{nom}\u00A0»\u00A0? {noms} perd sa place. {suite}",
+      "Supprimer le créneau «\u00A0{nom}\u00A0»\u00A0? {n} personnes perdent leur place\u00A0: {noms}. {suite}"
     ],
     creneauSupprime: "Le créneau « {nom} » est supprimé.",
     erreurDebutVide: "Indiquez l'heure de début.",
@@ -960,8 +1020,9 @@ var MOTS = {
     // La fiche d'un inscrit (bureau seul) et son retrait : {nom} est le nom complet dans la phrase de confirmation,
     // le prénom et l'initiale dans le message.
     retirerCetInscrit: "Retirer cet inscrit",
-    // Demande 020c (journal du 2026-12-02, « Prévenir ») : la personne retirée sera prévenue.
-    confirmerRetraitInscrit: "Retirer {nom} de ce créneau ? Cette personne sera prévenue.",
+    // Demande 020c (journal du 2026-12-02, « Prévenir ») : la personne retirée sera prévenue. Correction du 2026-12-03 : {suite} est
+    // « Cette personne sera prévenue. » (prevenirTous) si elle a laissé un contact, sinon « Karim B. n'a pas laissé de contact. » (sansContact).
+    confirmerRetraitInscrit: "Retirer {nom} de ce créneau ? {suite}",
     fenetreRetirerInscrit: "Retirer l'inscrit",
     inscriptionRetiree: "L'inscription de {nom} est retirée. La place est libre.",
     inscritSansContact: "Pas de contact dans sa fiche.",
@@ -1043,14 +1104,14 @@ var MOTS = {
     creneauRouvert: ["Le créneau {horaire} est rouvert, avec {n} place.", "Le créneau {horaire} est rouvert, avec {n} places."],
     // Fermer un créneau qui a des inscrits : la fenêtre les nomme (la première forme pour une personne, la seconde à partir de deux).
     confirmerFermetureCreneau: [
-      "Fermer le créneau «\u00A0{nom}\u00A0»\u00A0? {noms} perd sa place. Cette personne sera prévenue.",
-      "Fermer le créneau «\u00A0{nom}\u00A0»\u00A0? {n} personnes perdent leur place\u00A0: {noms}. Elles seront prévenues."
+      "Fermer le créneau «\u00A0{nom}\u00A0»\u00A0? {noms} perd sa place. {suite}",
+      "Fermer le créneau «\u00A0{nom}\u00A0»\u00A0? {n} personnes perdent leur place\u00A0: {noms}. {suite}"
     ],
     fenetreFermerCreneau: "Fermer le créneau",
     // Plusieurs créneaux passés à 0 dans le même enregistrement : {creneaux} est leur nombre (2 ou plus), {nom} le poste.
     confirmerFermetureCreneaux: [
-      "Fermer {creneaux} créneaux du poste «\u00A0{nom}\u00A0»\u00A0? {noms} perd sa place. Cette personne sera prévenue.",
-      "Fermer {creneaux} créneaux du poste «\u00A0{nom}\u00A0»\u00A0? {n} personnes perdent leur place\u00A0: {noms}. Elles seront prévenues."
+      "Fermer {creneaux} créneaux du poste «\u00A0{nom}\u00A0»\u00A0? {noms} perd sa place. {suite}",
+      "Fermer {creneaux} créneaux du poste «\u00A0{nom}\u00A0»\u00A0? {n} personnes perdent leur place\u00A0: {noms}. {suite}"
     ],
     fenetreFermerCreneaux: "Fermer les créneaux",
     enregistrerLePoste: "Enregistrer le poste",
@@ -1064,8 +1125,8 @@ var MOTS = {
       "Supprimer le poste «\u00A0{nom}\u00A0» et ses {n} créneaux\u00A0? Personne n'y est inscrit."
     ],
     confirmerSuppressionPosteInscrits: [
-      "Supprimer le poste «\u00A0{nom}\u00A0»\u00A0? {noms} perd sa place. Cette personne sera prévenue.",
-      "Supprimer le poste «\u00A0{nom}\u00A0»\u00A0? {n} personnes perdent leur place\u00A0: {noms}. Elles seront prévenues."
+      "Supprimer le poste «\u00A0{nom}\u00A0»\u00A0? {noms} perd sa place. {suite}",
+      "Supprimer le poste «\u00A0{nom}\u00A0»\u00A0? {n} personnes perdent leur place\u00A0: {noms}. {suite}"
     ],
     creneauPasEnregistre: "Pas encore enregistré",
     fenetreSupprimerPoste: "Supprimer le poste",
@@ -1141,7 +1202,8 @@ var MOTS = {
     supprimerEvenementTitre: "Supprimer cet événement\u00A0?",
     supprimerEvenementQuoi: "Vous allez supprimer «\u00A0{nom}\u00A0», prévu le {date}.",
     supprimerEvenementPerte: "Seront effacés avec lui\u00A0: {liste}.",
-    // Demande 020c (journal du 2026-12-02, « Prévenir ») : les personnes inscrites seront prévenues.
+    // Demande 020c (journal du 2026-12-02, « Prévenir ») : les personnes inscrites seront prévenues. Correction du 2026-12-03 : cette phrase
+    // ne s'écrit que si toutes ont laissé un contact ; sinon prevenirCertaines et sansContact, comme dans les fenêtres.
     supprimerEvenementInscrits: "Les personnes inscrites seront prévenues.",
     supprimerEvenementDefinitif: "On ne peut pas revenir en arrière.",
     supprimerLEvenement: "Supprimer l'événement",
@@ -1204,8 +1266,12 @@ var MOTS = {
     aideQuestions: [
       ["Comment créer un événement ?",
         "Ouvrez « Événements » et touchez « Créer un événement ». Seuls le nom et la date sont obligatoires. Ajoutez ensuite ses actions, puis ses postes pour les volontaires. Seul le bureau peut le faire."],
-      ["Comment changer le statut d'une action ?",
-        "Ouvrez l'événement, touchez l'échéance, puis l'étiquette de l'action : « À faire » passe à « En cours », puis à « Fait »."],
+      // Demande 018 : une case à cocher, deux états.
+      ["Comment dire qu'une action est faite\u00A0?",
+        "Cochez la case à droite de l'action, dans «\u00A0Mes actions\u00A0» ou dans l'événement, onglet «\u00A0Actions\u00A0». Un commentaire est proposé juste après\u00A0; rien n'oblige à l'écrire. Pour rouvrir l'action, décochez la case. Seuls le bureau et la personne qui s'en occupe ont la case."],
+      // Demande 018b : zéro référent, « Je m'en occupe », se désister.
+      ["Comment noter une action sans savoir qui la fera\u00A0?",
+        "Dans «\u00A0Ajouter une action\u00A0», ne cochez personne sous «\u00A0Qui s'en occupe\u00A0?\u00A0». L'action est «\u00A0À prendre\u00A0», en haut de l'onglet «\u00A0Actions\u00A0» de l'événement\u00A0: une personne du bureau ou un membre touche «\u00A0Je m'en occupe\u00A0». Pour se désister, elle ouvre l'action et touche «\u00A0Je ne peux plus m'en occuper\u00A0»\u00A0: le bureau est prévenu."],
       ["Comment trouver des parents pour aider ?",
         "Dans l'événement, onglet « Volontaires », touchez « Partager le tableau », puis « Copier le lien ». Collez-le dans le groupe de la classe ou envoyez-le sur WhatsApp."],
       ["Que voient les parents ?",
@@ -1222,7 +1288,7 @@ var MOTS = {
         "À l'ordinateur, dans l'événement, onglet «\u00A0Volontaires\u00A0», touchez «\u00A0Imprimer le tableau\u00A0». La feuille montre le prénom et l'initiale, jamais les coordonnées."],
       // Demande 020c : fermer un créneau (téléphone et ordinateur), corriger ou supprimer un poste (ordinateur).
       ["Comment fermer un créneau\u00A0?",
-        "Dans l'événement, onglet «\u00A0Volontaires\u00A0», touchez le nom du poste, puis «\u00A0Fermer ce créneau\u00A0». Le tableau affiche «\u00A0Fermé\u00A0» et plus personne ne peut s'y inscrire. Si des personnes y sont inscrites, une fenêtre les nomme\u00A0: elles perdent leur place et sont prévenues. «\u00A0Rouvrir ce créneau\u00A0» lui rend ses places."],
+        "Dans l'événement, onglet «\u00A0Volontaires\u00A0», touchez le nom du poste, puis «\u00A0Fermer ce créneau\u00A0». Le tableau affiche «\u00A0Fermé\u00A0» et plus personne ne peut s'y inscrire. Si des personnes y sont inscrites, une fenêtre les nomme\u00A0: elles perdent leur place, et celles qui ont laissé un contact sont prévenues. «\u00A0Rouvrir ce créneau\u00A0» lui rend ses places."],
       ["Comment corriger ou supprimer un poste\u00A0?",
         "À l'ordinateur, dans l'événement, onglet «\u00A0Volontaires\u00A0», touchez le nom du poste. Changez son nom, ses heures ou ses places, puis «\u00A0Enregistrer le poste\u00A0». «\u00A0Supprimer ce poste\u00A0» est en bas de l'écran."],
       ["Comment ajouter une personne ou une équipe ?",
@@ -1245,6 +1311,31 @@ var MOTS = {
     charteCouleurTexte: "Essayez une autre couleur principale : tout l'affichage suit, en restant lisible.",
     charteCouleurDetail: "Aplats, repères, illustrations. Remplaçable par celle de l'association.",
     charteExemplePrincipal: "Créer un événement",
+    charteEtatLecture: "État d'une action, en lecture seule",
+    // Demande 017 : le libellé n'est plus souligné, le chevron dit qu'il s'ouvre.
+    charteLigneOuvre: "Le libellé ouvre l'action, le chevron le montre",
+    // Demande 018 : les lignes d'action de la page Charte. exemples : libellé, événement et référent de chaque ligne montrée (inertes).
+    charteActions: {
+      titre: "Actions",
+      caseVide: "Une action à faire, pour qui peut la cocher\u00A0: une case vide. C'est un endroit où la forme n'a pas de mot à côté d'elle\u00A0; la ligne dit la date, et le mot reste lu.",
+      caseCochee: "Une action faite\u00A0: la case pleine, le libellé gris, et «\u00A0Fait le…\u00A0». Jamais barrée.",
+      etiquettes: "Pour qui lit seulement\u00A0: «\u00A0À faire\u00A0», ou «\u00A0Fait le 3\u00A0déc.\u00A0», du même gris. Le mot «\u00A0Fait\u00A0» ne s'écrit qu'une fois.",
+      commentaire: "Juste après la coche, un commentaire est proposé, jamais imposé.",
+      retard: "Seul le retard garde le rouge, toujours avec ses mots.",
+      // Demande 018b.
+      aPrendre: "«\u00A0À prendre\u00A0» se lit\u00A0; «\u00A0Je m'en occupe\u00A0» se touche\u00A0: lui seul porte un trait.",
+      reservee: "Le cadenas ne va jamais sans ses mots\u00A0: «\u00A0Réservée au bureau\u00A0».",
+      choixPlusieurs: "Un choix à plusieurs cases, replié\u00A0: son résumé nomme ce qui est coché.",
+      exemplePersonnes: ["Claire", "Malik", "Nadia"],
+      exempleEvenement: "Kermesse",
+      exempleQuand: "pour le sam. 12\u00A0juin",
+      exempleRetard: "en retard de 17 jours",
+      exempleJour: "3\u00A0déc.",
+      exemples: { caseVide: ["Commander les gobelets", "Malik"], caseCochee: ["Imprimer les affiches", "Julien"], aFaire: ["Réserver la salle polyvalente", "Claire"], faite: ["Prévenir la directrice", "Sophie"],
+        commentaire: ["Faire le plan des emplacements", "Nadia"], retard: ["Demander l'arrêté en mairie", "Claire"],
+        // reservee : jamais le libellé ni le référent d'une action réservée des données d'exemple ; tout le monde ouvre cette page (critère 15).
+        aPrendre: ["Prêter deux tables pliantes"], reservee: ["Comparer les devis", "Sophie"] }
+    },
     charteRegleVocabulaire: "« Actions » côté bureau, « volontaires » côté parents."
   }
 };
