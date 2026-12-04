@@ -868,7 +868,7 @@ var MOTS = {
     referentsEtAutres: ["{noms} et {n}\u00A0autre", "{noms} et {n}\u00A0autres"],
     actionAPrendre: "À prendre",
     jeMenOccupe: "Je m'en occupe",
-    jeMenOccupeLu: "Je m'occupe de\u00A0: {libelle}",
+    jeMenOccupeLu: "Je m'en occupe\u00A0: {libelle}",
     actionPrise: "C'est noté. Vous la retrouvez dans «\u00A0Mes actions\u00A0».",
     jeNePeuxPlus: "Je ne peux plus m'en occuper",
     actionRendue: "C'est noté, le bureau est prévenu. L'action est de nouveau «\u00A0À prendre\u00A0».",
@@ -1268,7 +1268,7 @@ var MOTS = {
         "Ouvrez « Événements » et touchez « Créer un événement ». Seuls le nom et la date sont obligatoires. Ajoutez ensuite ses actions, puis ses postes pour les volontaires. Seul le bureau peut le faire."],
       // Demande 018 : une case à cocher, deux états.
       ["Comment dire qu'une action est faite\u00A0?",
-        "Cochez la case à droite de l'action, dans «\u00A0Mes actions\u00A0» ou dans l'événement, onglet «\u00A0Actions\u00A0». Un commentaire est proposé juste après\u00A0; rien n'oblige à l'écrire. Pour rouvrir l'action, décochez la case. Seuls le bureau et la personne qui s'en occupe ont la case."],
+        "Cochez la case à droite de l'action, dans «\u00A0Mes actions\u00A0» ou dans l'événement, onglet «\u00A0Actions\u00A0». Un commentaire est proposé juste après\u00A0; rien n'oblige à l'écrire. Pour rouvrir l'action, décochez la case. Seuls le bureau et ceux à qui l'action est confiée ont la case."],
       // Demande 018b : zéro référent, « Je m'en occupe », se désister.
       ["Comment noter une action sans savoir qui la fera\u00A0?",
         "Dans «\u00A0Ajouter une action\u00A0», ne cochez personne sous «\u00A0Qui s'en occupe\u00A0?\u00A0». L'action est «\u00A0À prendre\u00A0», en haut de l'onglet «\u00A0Actions\u00A0» de l'événement\u00A0: une personne du bureau ou un membre touche «\u00A0Je m'en occupe\u00A0». Pour se désister, elle ouvre l'action et touche «\u00A0Je ne peux plus m'en occuper\u00A0»\u00A0: le bureau est prévenu."],
