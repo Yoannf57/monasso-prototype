@@ -372,6 +372,8 @@ var MOTS = {
     msgReglageEnregistre: "Réglage enregistré.",
 
     // Page Charte : la paire de réponse, seule exception à « un seul bouton principal »
+    // Demande 018 (journal du 2026-12-03) : ce qui se touche, ce qui se lit.
+    charteRegleToucher: "Ce qui se touche porte un trait, un soulignement ou un chevron, et fait 44\u00A0px au moins\u00A0; une étiquette n'en porte aucun.",
     charteReglePaire: "Seule exception : la paire « Oui » / « Non » d'un message. Aucun autre bouton principal sur le même écran.",
     chartePaire: {
       titre: "Paire de réponse",
@@ -550,17 +552,16 @@ var MOTS = {
       messageOk: "L'équipe « Les verts » est créée.",
       lienBouton: "Revenir à la liste",
       lienBoutonAlerte: "Supprimer cette équipe",
-      actionLibelle: "Acheter les serviettes en papier",
-      // Demande 017 : le libellé n'est plus souligné, le chevron dit qu'il s'ouvre.
-      actionMeta: "Le libellé ouvre l'action, le chevron le montre"
+      // La ligne grise de cet exemple (charteLigneOuvre) est propre à chaque sorte de groupe.
+      actionLibelle: "Acheter les serviettes en papier"
     },
 
-    // Exemples de la page Charte ajoutés par la demande 006b : confirmation d'une suppression, état qui se lit sans se toucher.
+    // Exemples de la page Charte ajoutés par la demande 006b : confirmation d'une suppression, état qui se lit sans se toucher (son libellé,
+    // charteEtatLecture, est propre à chaque sorte de groupe).
     charteSuppression: {
       quoi: "Vous allez supprimer l'équipe «\u00A0Les verts\u00A0».",
       definitif: "On ne peut pas revenir en arrière.",
       bouton: "Supprimer l'équipe",
-      actionLecture: "État d'une action, en lecture seule",
       actionLectureMeta: "Une étiquette\u00A0: elle ne se touche pas"
     },
 
@@ -698,6 +699,9 @@ var MOTS = {
     charteCouleurTexte: "Essayez une autre couleur principale : tout l'affichage suit, en restant lisible.",
     charteCouleurDetail: "Aplats, repères, illustrations. Remplaçable par celle du groupe.",
     charteExemplePrincipal: "Créer une équipe",
+    // Demande 018, essai 2 : les deux exemples de ligne, sans le mot « action » (critère 37).
+    charteEtatLecture: "État en lecture seule",
+    charteLigneOuvre: "Le libellé ouvre le détail, le chevron le montre",
     charteRegleVocabulaire: ""
   },
 
@@ -804,7 +808,7 @@ var MOTS = {
     // Actions d'un événement
     ajouterUneAction: "Ajouter une action",
     aucuneAction: "Aucune action pour cet événement.",
-    aucuneActionAide: "Une action, c'est une chose à faire, quelqu'un pour s'en occuper et une date.",
+    aucuneActionAide: "Une action, c'est une chose à faire. Qui s'en occupe, et pour quand\u00A0: vous pouvez le dire plus tard.",
     champLibelleAction: "Que faut-il faire ?",
     champLibelleActionAide: "Par exemple : Acheter les serviettes en papier.",
     champReferent: "Qui s'en occupe ?",
@@ -826,15 +830,110 @@ var MOTS = {
     supprimerCetteAction: "Supprimer cette action",
     confirmerSuppressionAction: "Supprimer l'action « {libelle} » ?",
     actionSupprimee: "« {libelle} » est supprimée.",
-    noteActions: "Touchez une échéance pour voir ses actions, puis l'étiquette d'une action pour changer son statut.",
     noteActionsLecture: "Touchez une échéance pour voir ses actions.",
-    noteActionsBureau: "Touchez une échéance pour voir ses actions. L'étiquette change le statut, le libellé ouvre l'action pour la modifier.",
     erreurLibelleVide: "Indiquez ce qu'il faut faire.",
     erreurLibelleLong: "C'est un peu long : 80 lettres au plus.",
     erreurJoursAvant: "Indiquez un nombre de jours, de 2 à 365.",
     erreurDateEcheanceVide: "Indiquez la date limite.",
     erreurDateEcheanceApres: "La date limite doit tomber le jour de l'événement ou avant.",
     actionIntrouvable: "Cette action n'existe plus.",
+
+    // Demande 018 : dire que c'est fait, la fiche d'une action, son commentaire. {jour} : « 3 déc. » ; {nom} : « Julien P. ».
+    actionFaiteLe: "Fait le\u00A0{jour}",
+    actionFaiteParLe: "Fait par {nom} le\u00A0{jour}",
+    actionFaite: "Fait",
+    actionCaseLu: "Fait\u00A0: {libelle}",
+    actionCocheeLu: "Fait. Un commentaire est proposé dessous.",
+    actionCommentaire: "Commentaire",
+    actionCommentaireAide: "Par exemple\u00A0: 40 affiches A3.",
+    enregistrerLeCommentaire: "Enregistrer le commentaire",
+    actionCommentaireEnregistre: "Commentaire enregistré.",
+    actionCommentaireEfface: "Commentaire effacé.",
+    // Essai 2 (critère 8) : supprimer l'action est refusé tant que son commentaire est en cours de frappe.
+    actionCommentaireDAbord: "Enregistrez ou effacez d'abord le commentaire de cette action.",
+    // Essai 3 (critère 8) : le même refus depuis un autre écran, où le champ n'est pas affiché (supprimer l'événement, quitter le bureau ou
+    // l'association). {libelle} : l'action concernée ; le lien « Modifier le commentaire » mène à sa fiche.
+    actionCommentaireDAbordDe: "Enregistrez ou effacez d'abord le commentaire de l'action «\u00A0{libelle}\u00A0».",
+    actionCommentaireJour: "Mis à jour le {jour}",
+    modifierLeCommentaire: "Modifier le commentaire",
+    actionFicheEvenement: "Événement",
+    actionCreeeLe: "Créée le {jour}",
+
+    // Demande 018b : les référents d'une action, « À prendre », « Je m'en occupe », sans date limite, « Réservée au bureau ».
+    champReferentAide: "Ne cochez personne si vous ne savez pas encore\u00A0: l'action sera «\u00A0À prendre\u00A0».",
+    referentAucun: "Personne pour l'instant",
+    referentToutLeMonde: "Tout le monde",
+    champReferentExterieur: "Quelqu'un d'extérieur",
+    champReferentExterieurAide: "Par exemple\u00A0: la mairie, le traiteur. 40 lettres au plus.",
+    referentsEtAutres: ["{noms} et {n}\u00A0autre", "{noms} et {n}\u00A0autres"],
+    actionAPrendre: "À prendre",
+    jeMenOccupe: "Je m'en occupe",
+    jeMenOccupeLu: "Je m'en occupe\u00A0: {libelle}",
+    actionPrise: "C'est noté. Vous la retrouvez dans «\u00A0Mes actions\u00A0».",
+    jeNePeuxPlus: "Je ne peux plus m'en occuper",
+    actionRendue: "C'est noté, le bureau est prévenu. L'action est de nouveau «\u00A0À prendre\u00A0».",
+    actionQuittee: "C'est noté, le bureau est prévenu. Vous ne vous en occupez plus.",
+    // Menu Démo, « Voir ce qui serait envoyé ». {nom} : « Karim B. » ; {noms} : les référents qui restent ; seconde forme à partir de deux.
+    demoSorteDesistement: "Désistement",
+    desistementTexte: "{groupe} · {nom} ne peut plus s'occuper de «\u00A0{libelle}\u00A0» ({evenement}). L'action est de nouveau «\u00A0À prendre\u00A0».",
+    desistementTexteReste: ["{groupe} · {nom} ne peut plus s'occuper de «\u00A0{libelle}\u00A0» ({evenement}). {noms} s'en occupe toujours.", "{groupe} · {nom} ne peut plus s'occuper de «\u00A0{libelle}\u00A0» ({evenement}). {noms} s'en occupent toujours."],
+    echeanceSansDate: "Pas de date limite",
+    groupeSansDate: "Sans date limite",
+    actionReserveeBureau: "Réservée au bureau",
+    champReserveeBureauAide: "Les membres et les visiteurs ne la voient pas.",
+    erreurReserveeHorsBureau: "Une action réservée au bureau se confie au bureau. Gardez seulement des personnes du bureau, ou décochez «\u00A0Réservée au bureau\u00A0».",
+
+    // Demande 025 : les réunions et leurs comptes rendus, pour le bureau seul. {date} : « 3 décembre 2026 » ; {sorte} : reunionBureau ou reunionAG.
+    reunions: "Réunions",
+    nReunions: ["{n} réunion", "{n} réunions"],
+    aucuneReunion: "Aucune réunion pour l'instant.",
+    aucuneReunionAide: "Créez la première\u00A0: ses chapitres seront déjà posés.",
+    creerUneReunion: "Créer une réunion",
+    creerLaReunion: "Créer la réunion",
+    modifierLaReunion: "Modifier la réunion",
+    enregistrerLaReunion: "Enregistrer la réunion",
+    champSorteReunion: "Quelle réunion\u00A0?",
+    reunionBureau: "Réunion de bureau",
+    reunionAG: "Assemblée générale",
+    reunionDu: "{sorte} du {date}",
+    erreurSorteReunion: "Choisissez la sorte de réunion.",
+    // Les chapitres posés d'avance, dans l'ordre ; leur numéro se calcule.
+    chapitresBureau: ["Présents", "Points abordés", "Décisions", "Prochaine réunion"],
+    chapitresAG: ["Présents", "Bilan de l'année", "Comptes", "Élection du bureau", "Questions diverses"],
+    compteRenduBrouillon: "Brouillon",
+    compteRenduValide: "Validé",
+    compteRenduEnCours: "Enregistrement…",
+    compteRenduEnregistre: "Enregistré.",
+    compteRenduPasEnregistre: "Ce navigateur n'enregistre pas. Gardez cette page ouverte et copiez votre texte ailleurs.",
+    // Un chapitre : « 1. Présents ».
+    chapitreNumerote: "{n}. {titre}",
+    chapitreSansTitre: "Sans titre",
+    champTitreChapitre: "Titre du chapitre",
+    champTexteChapitre: "Texte du chapitre",
+    mettreEnGras: "Mettre en gras",
+    faireUneListe: "Faire une liste",
+    ajouterUnChapitre: "Ajouter un chapitre",
+    supprimerCeChapitre: "Supprimer ce chapitre",
+    confirmerSuppressionChapitre: "Supprimer le chapitre «\u00A0{titre}\u00A0»\u00A0? Son texte sera effacé.",
+    confirmerSuppressionChapitreActions: "Supprimer le chapitre «\u00A0{titre}\u00A0»\u00A0? Son texte sera effacé. Ses actions restent dans leurs événements.",
+    fenetreSupprimerChapitre: "Supprimer le chapitre",
+    validerLeCompteRendu: "Valider le compte rendu",
+    rouvrirLeCompteRendu: "Rouvrir le compte rendu",
+    imprimerLeCompteRendu: "Imprimer le compte rendu",
+    // Une action décidée. {jour} : « 12 déc. 2026 ».
+    champDateLimiteFacultatif: "Date limite (facultatif)",
+    actionDecidee: "Action décidée",
+    actionDecideePourLe: "pour le {jour}",
+    actionAjouteeReunion: "«\u00A0{libelle}\u00A0» est ajoutée à «\u00A0{evenement}\u00A0».",
+    actionCommenceeDAbord: "Ajoutez ou effacez d'abord l'action commencée.",
+    aucunEvenementPourAction: "Aucun événement à venir. Écrivez la décision dans le texte du chapitre.",
+    erreurEvenementAction: "Choisissez l'événement.",
+    voirLAction: "Voir l'action",
+    reprendreLAction: "Reprendre l'action",
+    retirerDuCompteRendu: "Retirer cette action du compte rendu",
+    confirmerRetraitCompteRendu: "Retirer «\u00A0{libelle}\u00A0» du compte rendu\u00A0? L'action elle-même n'est pas supprimée.",
+    fenetreRetirerAction: "Retirer l'action",
+    voirLaReunion: "Voir la réunion du {date}",
 
     // Créneaux pour les volontaires
     // Demande 020c : ces mots de la 006 servent à l'écran du poste. Ceux du formulaire de créneau de la 006, qui ne servaient plus à
@@ -848,6 +947,10 @@ var MOTS = {
     //   « 3 personnes perdent leur place : Damien C., Karim B. et Paul T. 2 personnes seront prévenues. Paul T. n'a pas laissé de contact. »
     prevenirTous: ["Cette personne sera prévenue.", "Elles seront prévenues."],
     prevenirCertaines: ["{n} personne sera prévenue.", "{n} personnes seront prévenues."],
+    // Retouche du 2026-12-03 (journal : « Yasmine K. et Hugo P. seront prévenus. Camille D. n'a pas laissé de contact. ») : quand plusieurs
+    // personnes perdent leur place et que certaines seulement ont laissé un contact, la fenêtre les nomme en deux phrases, prevenirNommes
+    // puis sansContact, à la place de la liste. Pour une seule personne, une forme qui ne dit pas son genre.
+    prevenirNommes: ["{noms} recevra un message.", "{noms} seront prévenus."],
     sansContact: ["{noms} n'a pas laissé de contact.", "{noms} n'ont pas laissé de contact."],
     ajouterUnCreneau: "Ajouter un créneau",
     champDebutCreneau: "Heure de début",
@@ -1138,6 +1241,89 @@ var MOTS = {
       horaires: ["9 h – 10 h", "10 h – 10 h 30", "10 h 30 – 11 h"]
     },
 
+    // ---------- Demande 028 : la fiche de l'association et le dossier de passation, pour le bureau seul ----------
+    // {nom} : le premier champ de la ligne ; {date} : « 31 août 2027 ».
+    cadreTitre: "Cadre administratif",
+    cadreCarte: "SIRET, dernière assemblée générale",
+    cadreVide: "Rien n'est encore rempli.",
+    modifierLeCadre: "Modifier le cadre administratif",
+    enregistrerLeCadre: "Enregistrer le cadre administratif",
+    cadreEnregistre: "Le cadre administratif est enregistré.",
+    champRegime: "Régime",
+    regimeLoi1901: "Loi 1901",
+    regimeDroitLocal: "Droit local d'Alsace-Moselle",
+    champNumeroInscription: "Numéro d'inscription",
+    champSiret: "SIRET",
+    champCreation: "Date de création",
+    champDerniereAG: "Dernière assemblée générale",
+    erreurSiret: "Un SIRET a 14 chiffres.",
+    erreurDateAVenir: "Cette date n'est pas encore passée.",
+    contactsTitre: "Contacts et contrats",
+    contactsCarte: "La mairie, l'assurance, les fournisseurs",
+    contactsVide: "Aucun contact pour l'instant.",
+    ajouterUnContact: "Ajouter un contact",
+    ajouterLeContact: "Ajouter le contact",
+    enregistrerLeContact: "Enregistrer le contact",
+    champContactQui: "Qui\u00A0?",
+    champContactQuiAide: "Par exemple\u00A0: la mairie, l'assureur.",
+    champContactPourquoi: "Pour quoi\u00A0? (facultatif)",
+    champContactEcheance: "Fin du contrat (facultatif)",
+    contactEcheance: "Contrat jusqu'au {date}",
+    erreurContactQui: "Indiquez qui joindre.",
+    accesTitre: "Accès et documents",
+    accesCarte: "Les statuts, les clés, les comptes en ligne",
+    accesAide: "N'écrivez jamais de mot de passe\u00A0: ce dossier s'imprime et passe de main en main.",
+    accesVide: "Aucun accès ni document pour l'instant.",
+    ajouterUnAcces: "Ajouter un accès ou un document",
+    ajouterCetteLigne: "Ajouter cette ligne",
+    enregistrerCetteLigne: "Enregistrer cette ligne",
+    champAccesQuoi: "Quoi\u00A0?",
+    champAccesQuoiAide: "Par exemple\u00A0: les statuts, la boîte e-mail.",
+    champAccesOu: "Où ça se trouve\u00A0? (facultatif)",
+    champAccesQui: "Qui le détient\u00A0? (facultatif)",
+    accesDetenuPar: "Détenu par {nom}",
+    erreurAccesQuoi: "Indiquez de quoi il s'agit.",
+    ligneAjoutee: "«\u00A0{nom}\u00A0» est dans la liste.",
+    ligneEnregistree: "Changements enregistrés pour «\u00A0{nom}\u00A0».",
+    ligneSupprimee: "«\u00A0{nom}\u00A0» n'est plus dans la liste.",
+    ligneIntrouvable: "Cette ligne n'existe plus.",
+    supprimerCetteLigne: "Supprimer cette ligne",
+    confirmerSuppressionLigne: "Supprimer «\u00A0{nom}\u00A0»\u00A0? On ne peut pas revenir en arrière.",
+    fenetreSupprimerLigne: "Supprimer la ligne",
+    preparerLaPassation: "Préparer la passation",
+    passationTitre: "Dossier de passation",
+    imprimerLeDossier: "Imprimer le dossier",
+    passationAvertissement: "Ce dossier nomme des personnes\u00A0: remettez-le au nouveau bureau seulement.",
+    passationEvenements: "Événements des 12 derniers mois",
+    passationActions: "Actions à faire",
+
+    // ---------- Demande 024b : les retours, et ce qui se lit de la dernière fois ----------
+    retoursTitre: "Retours",
+    noterLesRetours: "Noter les retours",
+    lireLesRetours: "Lire les retours",
+    noterLesRetoursDe: "Noter les retours de «\u00A0{nom}\u00A0»",
+    retoursCetteFois: "Cette fois",
+    retoursDerniereFois: "La dernière fois",
+    retoursOrigine: "{nom}, {date}",
+    champRemarque: "Votre remarque",
+    champRemarqueAide: "Par exemple\u00A0: Trop de pâte à crêpes. Seul le bureau la lit.",
+    ajouterLaRemarque: "Ajouter la remarque",
+    remarqueAjoutee: "Remarque ajoutée.",
+    remarqueSupprimee: "Remarque supprimée.",
+    supprimerCetteRemarque: "Supprimer cette remarque",
+    confirmerSuppressionRemarque: "Supprimer cette remarque\u00A0? Elle disparaîtra pour tout le bureau.",
+    fenetreSupprimerRemarque: "Supprimer la remarque",
+    erreurRemarqueVide: "Écrivez votre remarque.",
+    erreurRemarqueLongue: "C'est un peu long\u00A0: 140 lettres au plus.",
+    // Le refus de supprimer l'événement, ou de quitter soi-même le bureau ou l'association, tant qu'une remarque est commencée.
+    remarqueDAbord: "Ajoutez ou effacez d'abord votre remarque sur «\u00A0{nom}\u00A0».",
+    reprendreLaRemarque: "Reprendre la remarque",
+    // Sur la fiche d'une action, dans un événement refait.
+    noteDerniereFois: "Note de la dernière fois",
+    // Sur l'écran « Supprimer cet événement ».
+    nRemarques: ["{n} remarque", "{n} remarques"],
+    supprimerEvenementNotes: "Ses notes ne se liront plus dans l'événement refait.",
+
     // ---------- Demande 006b : modifier, supprimer et refaire un événement ----------
     // \u00A0 est une espace insécable : après « et avant », avant ? et :, pour qu'aucun de ces signes ne passe seul à la ligne.
 
@@ -1215,8 +1401,12 @@ var MOTS = {
     aideQuestions: [
       ["Comment créer un événement ?",
         "Ouvrez « Événements » et touchez « Créer un événement ». Seuls le nom et la date sont obligatoires. Ajoutez ensuite ses actions, puis ses postes pour les volontaires. Seul le bureau peut le faire."],
-      ["Comment changer le statut d'une action ?",
-        "Ouvrez l'événement, touchez l'échéance, puis l'étiquette de l'action : « À faire » passe à « En cours », puis à « Fait »."],
+      // Demande 018 : une case à cocher, deux états.
+      ["Comment dire qu'une action est faite\u00A0?",
+        "Cochez la case à droite de l'action, dans «\u00A0Mes actions\u00A0» ou dans l'événement, onglet «\u00A0Actions\u00A0». Un commentaire est proposé juste après\u00A0; rien n'oblige à l'écrire. Pour rouvrir l'action, décochez la case. Seuls le bureau et ceux à qui l'action est confiée ont la case."],
+      // Demande 018b : zéro référent, « Je m'en occupe », se désister.
+      ["Comment noter une action sans savoir qui la fera\u00A0?",
+        "Dans «\u00A0Ajouter une action\u00A0», ne cochez personne sous «\u00A0Qui s'en occupe\u00A0?\u00A0». L'action est «\u00A0À prendre\u00A0», en haut de l'onglet «\u00A0Actions\u00A0» de l'événement\u00A0: une personne du bureau ou un membre touche «\u00A0Je m'en occupe\u00A0». Pour se désister, elle ouvre l'action et touche «\u00A0Je ne peux plus m'en occuper\u00A0»\u00A0: le bureau est prévenu."],
       ["Comment trouver des parents pour aider ?",
         "Dans l'événement, onglet « Volontaires », touchez « Partager le tableau », puis « Copier le lien ». Collez-le dans le groupe de la classe ou envoyez-le sur WhatsApp."],
       ["Que voient les parents ?",
@@ -1233,9 +1423,18 @@ var MOTS = {
         "À l'ordinateur, dans l'événement, onglet «\u00A0Volontaires\u00A0», touchez «\u00A0Imprimer le tableau\u00A0». La feuille montre le prénom et l'initiale, jamais les coordonnées."],
       // Demande 020c : fermer un créneau (téléphone et ordinateur), corriger ou supprimer un poste (ordinateur).
       ["Comment fermer un créneau\u00A0?",
-        "Dans l'événement, onglet «\u00A0Volontaires\u00A0», touchez le nom du poste, puis «\u00A0Fermer ce créneau\u00A0». Le tableau affiche «\u00A0Fermé\u00A0» et plus personne ne peut s'y inscrire. Si des personnes y sont inscrites, une fenêtre les nomme\u00A0: elles perdent leur place et sont prévenues. «\u00A0Rouvrir ce créneau\u00A0» lui rend ses places."],
+        "Dans l'événement, onglet «\u00A0Volontaires\u00A0», touchez le nom du poste, puis «\u00A0Fermer ce créneau\u00A0». Le tableau affiche «\u00A0Fermé\u00A0» et plus personne ne peut s'y inscrire. Si des personnes y sont inscrites, une fenêtre les nomme\u00A0: elles perdent leur place, et celles qui ont laissé un contact sont prévenues. «\u00A0Rouvrir ce créneau\u00A0» lui rend ses places."],
       ["Comment corriger ou supprimer un poste\u00A0?",
         "À l'ordinateur, dans l'événement, onglet «\u00A0Volontaires\u00A0», touchez le nom du poste. Changez son nom, ses heures ou ses places, puis «\u00A0Enregistrer le poste\u00A0». «\u00A0Supprimer ce poste\u00A0» est en bas de l'écran."],
+      // Demande 025 : les réunions et leurs comptes rendus.
+      ["Comment écrire un compte rendu\u00A0?",
+        "Ouvrez «\u00A0Association\u00A0», puis «\u00A0Réunions\u00A0», et touchez «\u00A0Créer une réunion\u00A0». Touchez un chapitre pour écrire\u00A0: tout s'enregistre seul. Seul le bureau voit les comptes rendus."],
+      // Demande 024b : les retours d'un événement.
+      ["Comment se souvenir de ce qui a manqué\u00A0?",
+        "Après l'événement, touchez «\u00A0Noter les retours\u00A0» à l'accueil. Quand vous refaites l'événement, ces remarques s'affichent. Seul le bureau les lit."],
+      // Demande 028 : le dossier de passation.
+      ["Comment passer la main au nouveau bureau\u00A0?",
+        "Ouvrez «\u00A0Association\u00A0» et touchez «\u00A0Préparer la passation\u00A0», puis «\u00A0Imprimer le dossier\u00A0». Seul le bureau peut le faire."],
       ["Comment ajouter une personne ou une équipe ?",
         "Ouvrez « Association », puis « Personnes » ou « Équipes ». Seul le bureau peut modifier ces listes ; l'équipe « Le bureau » se forme d'office."],
       ["Comment demander qui est partant ?",
@@ -1256,6 +1455,31 @@ var MOTS = {
     charteCouleurTexte: "Essayez une autre couleur principale : tout l'affichage suit, en restant lisible.",
     charteCouleurDetail: "Aplats, repères, illustrations. Remplaçable par celle de l'association.",
     charteExemplePrincipal: "Créer un événement",
+    charteEtatLecture: "État d'une action, en lecture seule",
+    // Demande 017 : le libellé n'est plus souligné, le chevron dit qu'il s'ouvre.
+    charteLigneOuvre: "Le libellé ouvre l'action, le chevron le montre",
+    // Demande 018 : les lignes d'action de la page Charte. exemples : libellé, événement et référent de chaque ligne montrée (inertes).
+    charteActions: {
+      titre: "Actions",
+      caseVide: "Une action à faire, pour qui peut la cocher\u00A0: une case vide. C'est un endroit où la forme n'a pas de mot à côté d'elle\u00A0; la ligne dit la date, et le mot reste lu.",
+      caseCochee: "Une action faite\u00A0: la case pleine, le libellé gris, et «\u00A0Fait le…\u00A0». Jamais barrée.",
+      etiquettes: "Pour qui lit seulement\u00A0: «\u00A0À faire\u00A0», ou «\u00A0Fait le 3\u00A0déc.\u00A0», du même gris. Le mot «\u00A0Fait\u00A0» ne s'écrit qu'une fois.",
+      commentaire: "Juste après la coche, un commentaire est proposé, jamais imposé.",
+      retard: "Seul le retard garde le rouge, toujours avec ses mots.",
+      // Demande 018b.
+      aPrendre: "«\u00A0À prendre\u00A0» se lit\u00A0; «\u00A0Je m'en occupe\u00A0» se touche\u00A0: lui seul porte un trait.",
+      reservee: "Le cadenas ne va jamais sans ses mots\u00A0: «\u00A0Réservée au bureau\u00A0».",
+      choixPlusieurs: "Un choix à plusieurs cases, replié\u00A0: son résumé nomme ce qui est coché.",
+      exemplePersonnes: ["Claire", "Malik", "Nadia"],
+      exempleEvenement: "Kermesse",
+      exempleQuand: "pour le sam. 12\u00A0juin",
+      exempleRetard: "en retard de 17 jours",
+      exempleJour: "3\u00A0déc.",
+      exemples: { caseVide: ["Commander les gobelets", "Malik"], caseCochee: ["Imprimer les affiches", "Julien"], aFaire: ["Réserver la salle polyvalente", "Claire"], faite: ["Prévenir la directrice", "Sophie"],
+        commentaire: ["Faire le plan des emplacements", "Nadia"], retard: ["Demander l'arrêté en mairie", "Claire"],
+        // reservee : jamais le libellé ni le référent d'une action réservée des données d'exemple ; tout le monde ouvre cette page (critère 15).
+        aPrendre: ["Prêter deux tables pliantes"], reservee: ["Comparer les devis", "Sophie"] }
+    },
     charteRegleVocabulaire: "« Actions » côté bureau, « volontaires » côté parents."
   }
 };

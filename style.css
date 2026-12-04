@@ -19,7 +19,7 @@
   --principale-texte: #A9442C;    /* écrire en couleur (liens, titres de carte) */
   --principale-pale: #FDE1D2;     /* fond léger */
 
-  /* Accent : bleu canard, pour « en cours » et les informations. */
+  /* Accent : bleu canard, pour les informations. */
   --accent: #0B6E77;
   --accent-pale: #DDF0EF;
 
@@ -134,6 +134,8 @@ h2 { font-size: 1.25rem; line-height: 1.25; font-weight: 600; }
   display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: -6px 0 6px;
   text-decoration: none;
 }
+/* Demande 024b : un nom d'événement d'un seul mot très long passe à la ligne. */
+.retour, #accueil-retours { overflow-wrap: anywhere; }
 /* Demande 017 : un seul chevron, 8 × 8 px, trait de 2 px ; vers la gauche pour revenir. */
 .retour::before { content: ""; flex-shrink: 0; width: 8px; height: 8px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); border-radius: 1px; }
 
@@ -296,7 +298,78 @@ h2 { font-size: 1.25rem; line-height: 1.25; font-weight: 600; }
   border-right: 2px solid var(--texte-doux); border-top: 2px solid var(--texte-doux); transform: rotate(45deg); border-radius: 1px;
 }
 
-/* Statut d'une action : on touche pour le faire avancer */
+/* Demande 018 · La ligne d'une action : le texte, puis à droite la case ou l'étiquette, calée en haut (son centre à 36 px du haut de la
+   ligne) ; elle ne bouge pas quand le texte grandit. Au second rang, sur toute la largeur du bloc, le commentaire proposé. */
+.action--ligne { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; }
+.action--ligne .action-libelle, .action--ligne .action-meta { overflow-wrap: anywhere; }
+/* Le dernier mot garde son chevron ; plus long que sa colonne, il se coupe au lieu de pousser la case. */
+.action--ligne .fin-libelle { display: inline-block; max-width: 100%; white-space: normal; }
+.action--ligne > .action-texte--lien { padding-right: 0; }
+.action--ligne > .case-action, .action--ligne > .etiquette { align-self: start; }
+.action--ligne > .etiquette { margin-top: 11px; }
+
+/* N26 · La case d'une action : un carré de 28 px dans une zone à toucher de 48 px, qui déborde de 10 px dans la marge du bloc.
+   Vide : fond blanc, trait foncé. Cochée : pleine et foncée, coche blanche. Jamais une autre couleur. */
+.case-action {
+  -webkit-appearance: none; appearance: none; position: relative; display: block; flex-shrink: 0; width: 48px; height: 48px;
+  margin: 0 -10px 0 0; padding: 0; border: 0; background: none; color: var(--surface); cursor: pointer;
+}
+.case-action::before {
+  content: ""; position: absolute; top: 10px; left: 10px; width: 28px; height: 28px;
+  background: var(--surface); border: 2px solid var(--texte); border-radius: 8px;
+  transition: background-color var(--duree-courte) var(--courbe), transform var(--duree-courte) var(--courbe);
+}
+.case-action:checked::before, .case-action--cochee::before { background: var(--texte); }
+.case-action:checked::after, .case-action--cochee::after {
+  content: ""; position: absolute; top: 19px; left: 18px; width: 12px; height: 6px;
+  border-left: 3px solid currentColor; border-bottom: 3px solid currentColor; transform: rotate(-45deg);
+}
+span.case-action { cursor: default; }
+input.case-action:active::before { transform: scale(0.96); }
+/* Le contour du clavier entoure le carré, à 3 px, dans la zone à toucher. */
+.case-action:focus-visible { outline-offset: -7px; border-radius: 18px; }
+@media (hover: hover) { input.case-action:not(:checked):hover::before { background: var(--surface-douce); } }
+
+/* Le commentaire proposé sous une ligne, et la phrase qui suit son enregistrement. */
+.suite-action { grid-column: 1 / -1; min-width: 0; margin-top: 12px; }
+.action--ligne > .suite-action.message-ok { margin: 12px 0 0; }
+.form-commentaire-action .champ, .suite-action .champ { margin-bottom: 12px; }
+#note-action:focus { outline: none; }
+
+/* ---------- Demande 018b · Les référents d'une action ---------- */
+/* « À prendre » se lit : les seuls mots foncés et gras de la ligne grise. « Je m'en occupe » se touche : un petit bouton secondaire, seul sur son rang. */
+.a-prendre { font-weight: 600; color: var(--texte); white-space: nowrap; }
+.action--ligne > .prendre-action { grid-column: 1 / -1; justify-self: start; margin-top: 8px; }
+.action--ligne > .prendre-action.message-ok { justify-self: stretch; margin: 8px 0 0; }
+/* Un prénom ou un nom d'équipe ne se coupe pas, sauf s'il est plus long que la ligne. */
+.nom-referent { display: inline-block; max-width: 100%; }
+/* N27 · Le cadenas : un trait seul, 16 px, de la couleur de ses mots, dont il ne se sépare pas. */
+.cadenas {
+  width: 16px; height: 16px; margin-right: 6px; vertical-align: -1px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+/* La fiche : les gestes sont sous les noms, dans la même ligne. */
+.fiche li[hidden] { display: none; }
+.fiche-geste { flex-basis: 100%; }
+.fiche-geste .prendre-action { margin: 4px 0 0; }
+.fiche-geste .lien-bouton--ligne { display: flex; margin-bottom: -8px; }
+.exemples > .choix--plusieurs { margin-top: 14px; }
+#fiche-action .sous-titre + .sous-titre { margin-top: 2px; }
+#fiche-action .sous-titre[hidden] + .sous-titre { margin-top: 6px; }
+/* Le choix à plusieurs cases : le champ « Quelqu'un d'extérieur » vient 12 px sous la dernière case. */
+.zone-exterieur { margin-top: 12px; }
+
+/* La fiche d'une action : la case à droite du titre, centrée sur sa première ligne. */
+.titre-action { display: flex; align-items: flex-start; gap: 12px; }
+.titre-action h1 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* La zone à toucher est plus haute qu'un titre d'une ligne : elle ne compte pas dans sa hauteur, la phrase « quand » reste à 6 px. */
+.titre-action .case-action { margin-top: calc(0.575 * 2rem - 24px); margin-bottom: -12px; }
+#commentaire-action .note-fiche { margin: 0 0 12px; }
+#commentaire-action .message-texte { margin-top: 0; }
+#commentaire-action .message-texte + .discret { margin-top: 2px; }
+#commentaire-action .lien-bouton--ligne { display: flex; }
+.creee-le { margin-top: 24px; }
+
+/* Le bouton d'un réglage (N6) */
 .statut {
   flex-shrink: 0; min-width: 104px; min-height: 48px; padding: 6px 12px;
   font: inherit; font-size: 1rem; font-weight: 600; border-radius: 999px; cursor: pointer;
@@ -304,13 +377,6 @@ h2 { font-size: 1.25rem; line-height: 1.25; font-weight: 600; }
   transition: background-color var(--duree-courte) var(--courbe), border-color var(--duree-courte) var(--courbe),
     color var(--duree-courte) var(--courbe), transform var(--duree-courte) var(--courbe);
 }
-.statut--en-cours { background: var(--accent-pale); border-color: var(--accent); color: var(--accent); }
-.statut--fait { border-color: transparent; background: transparent; color: var(--texte-doux); font-weight: 600; min-height: 44px; }
-.statut--fait::before {
-  content: ""; display: inline-block; width: 10px; height: 5px; margin: 0 8px 3px 0;
-  border-left: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; transform: rotate(-45deg);
-}
-.action--retard .statut--a-faire { border-color: var(--alerte); color: var(--alerte); }
 .statut:active { transform: scale(0.96); }
 /* État qui se lit sans se toucher (ni référent de l'action, ni bureau) : une étiquette (.etiquette), pas un bouton (demande 006b). */
 
@@ -469,8 +535,8 @@ a.jour { font-weight: 600; }
 .echelle li { padding: 8px 0; border-bottom: 1px solid var(--trait); }
 .echelle .discret { display: block; }
 .exemples > * + * { margin-top: 14px; }
-.regles { list-style: disc; padding-left: 1.2em; }
-.regles li { padding: 3px 0; }
+.regles, .texte-riche ul { list-style: disc; padding-left: 1.2em; }
+.regles li, .texte-riche li { padding: 3px 0; }
 
 /* ---------- Lien « Aide » en haut de chaque écran (demande 005) ---------- */
 
@@ -546,7 +612,7 @@ p + .form-evenement { margin-top: 16px; }
 
 /* N1 · Paire de réponse « Oui » / « Non » : seule exception à « un seul bouton principal par écran ».
    Avant la réponse, deux boutons pleins de même taille, sans vert ni rouge. Après, le bouton choisi reste plein
-   et porte une coche (le dessin de .statut--fait) ; l'autre passe en contour. */
+   et porte une coche ; l'autre passe en contour. */
 .bouton--choisi::before {
   content: ""; flex-shrink: 0; width: 12px; height: 6px; margin-bottom: 4px;
   border-left: 3px solid currentColor; border-bottom: 3px solid currentColor; transform: rotate(-45deg);
@@ -673,12 +739,12 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
 
 /* N7 · Zone de saisie sur plusieurs lignes : les règles de .champ input, mot pour mot. Trois lignes de haut pour le commentaire,
    pleine largeur, pas de poignée d'agrandissement. Le compteur est dessous, en .discret ; il ne change jamais de couleur. */
-.champ textarea {
+.champ textarea, .texte-riche {
   display: block; width: 100%; min-height: calc(4.5em + 24px); padding: 11px 15px; resize: none;
   font: inherit; font-size: 1.1875rem; color: var(--texte);
   background: var(--surface); border: 1px solid var(--contour); border-radius: var(--rayon-petit);
 }
-.champ textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-pale); }
+.champ textarea:focus, .texte-riche:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-pale); }
 .champ textarea[aria-invalid="true"] { border-color: var(--alerte); box-shadow: 0 0 0 1px var(--alerte); }
 .compte-commentaire { margin-top: 4px; }
 .form-commentaire { margin-top: 16px; }
@@ -695,6 +761,7 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
 /* Un commentaire plus ancien, replié : .personne est un bloc, il faut le dire caché. */
 .personne[hidden] { display: none; }
 .commentaire-texte { overflow-wrap: anywhere; }
+#remarques:empty { display: none; } /* demande 024b */
 .commentaire .personne-detail { margin-top: 2px; }
 
 /* N8 · Le lien sous un commentaire : la largeur de ses mots, aligné à gauche sous la signature, 48 px de haut. Gris souligné, pas rouge. */
@@ -752,7 +819,7 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
 .formulaire { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--trait); }
 .formulaire-titre { font-weight: 600; margin-bottom: 12px; }
 .champ { margin-bottom: 16px; }
-.champ label { display: block; font-weight: 600; margin-bottom: 4px; }
+.champ label, .champ-nom { display: block; font-weight: 600; margin-bottom: 4px; }
 .champ-aide { color: var(--texte-doux); margin-bottom: 6px; }
 /* Demande 017 : un contour gris fin (1 px) ; le texte ne bouge pas, la marge intérieure gagne le pixel. */
 .champ input {
@@ -907,6 +974,7 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
 @media (min-width: 640px) {
   .vue { padding-top: 36px; }
   h1 { font-size: 2.375rem; }
+  .titre-action .case-action { margin-top: calc(0.575 * 2.375rem - 24px); }
   .nuancier { grid-template-columns: 1fr 1fr; }
   /* La colonne élargie de l'application ; les pages ouvertes par lien gardent leur largeur. */
   .espace-bureau .vue { max-width: 720px; }
@@ -992,6 +1060,7 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
   .ecran-accueil .vue > .lien-aide { grid-column: 2; grid-row: 1; justify-self: end; position: relative; z-index: 1; }
   .ecran-accueil .vue > #bloc-repondre { grid-row: 3; }
   .ecran-accueil .vue > #bloc-actions { grid-row: 4; }
+  .ecran-accueil .vue > #accueil-retours { grid-row: 5; } /* demande 024b : sous les blocs de la colonne de gauche */
   .ecran-accueil .vue > #bloc-prochain, .ecran-accueil .vue > #bloc-rendez-vous { grid-column: 2; grid-row: 3 / -1; }
   /* Demande 021b : le bloc d'appel prend le haut de la colonne de droite, sur la ligne de départ d'« À répondre ». Sans fusion,
      « Prochain événement » vient 12 px dessous, dans la même case de la grille : l'écart ne dépend pas de la colonne de gauche
@@ -1376,6 +1445,35 @@ a.nom-poste:hover { background: var(--surface-douce); }
 .feuille-exemple .f-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 4pt 12pt; padding: 3pt 0; border-top: 0.5pt solid #999; }
 .feuille-exemple .f-nom { font-weight: 600; }
 
+/* ---------- Demande 025 · Les comptes rendus ---------- */
+/* La zone de texte enrichi : le cadre et le texte de N7 ; elle grandit avec le texte. Gras en 600, puces de .regles. */
+.texte-riche { overflow-wrap: anywhere; white-space: pre-wrap; cursor: text; }
+.texte-riche b, .texte-riche strong, .chapitre-lu b { font-weight: 600; }
+.chapitre .choix-pastilles { margin: 4px 0 8px; }
+.chapitre .repli-titre, .chapitre-lu .section-titre { overflow-wrap: anywhere; min-width: 0; }
+.chapitre-lu .message-texte { margin-top: 0; white-space: pre-wrap; }
+.chapitre-lu .decisions { margin-top: 12px; }
+/* « Voir l'action » et « Retirer… » : côte à côte, ou l'un sous l'autre si la place manque. */
+.decisions .suite-action { display: flex; flex-wrap: wrap; gap: 0 24px; align-items: center; margin-top: 0; }
+.decisions .lien-suite { margin-top: 0; }
+.chapitres { margin-bottom: 14px; }
+.lien-bouton[hidden] { display: none; }
+#etat-enregistrement { min-height: 1.5em; }
+/* Le navigateur n'enregistre pas : la phrase reste en haut de l'écran pendant qu'on défile (réglage de .limite-personnes). */
+.pas-enregistre { position: sticky; top: 36px; z-index: 1; padding: 6px 0; background: var(--fond); }
+#fin-brouillon .bouton--principal { margin-top: 12px; }
+#fin-brouillon .erreur-generale:not(:empty) { margin-top: 12px; }
+#note-decision:focus { outline: none; }
+/* La feuille d'un compte rendu (N23) : en hauteur, avec l'interligne du texte courant. Le pixel de côté garde entier le cadre d'une action. */
+.feuille--texte { padding: 0 1px; line-height: 1.5; }
+.feuille--texte .etiquette { padding: 0; }
+
+/* ---------- Demande 028 · La fiche de l'association et le dossier de passation ---------- */
+.fiche--cadre, .lignes-fiche, .dossier { overflow-wrap: anywhere; }
+#preparer-passation { margin-top: 14px; }
+.dossier-evenement + .dossier-evenement { margin-top: 20px; }
+.dossier-evenement > ul { margin-top: 8px; }
+
 /* ---------- Impression (demande 016) : la page de liste ou le détail affiché, sans menu, sans bandeau du testeur,
    sans boutons, en texte noir sur fond blanc. Les replis sont ouverts le temps de l'impression (js/app.js). ---------- */
 
@@ -1392,7 +1490,9 @@ a.nom-poste:hover { background: var(--surface-douce); }
   .liste-ici .liste { display: block; }
   /* « Voir les N autres messages » ne s'imprime pas : les messages qu'il cachait, si. */
   .suite-liste[hidden] { display: block !important; }
-  /* L'état d'une action se lit, sans l'aspect d'un bouton. */
+  /* Demande 018 : la feuille retire les fonds ; la case garde son cadre, et la coche d'une case pleine s'imprime en noir. */
+  .case-action::before { border-color: #000 !important; }
+  /* Un réglage se lit, sans l'aspect d'un bouton. */
   .statut { min-width: 0; min-height: 0; padding: 0; border: 0 !important; }
   /* Demande 020b : tant que le tableau des volontaires est affiché, le papier ne montre que sa feuille (N23), quels que soient la
      largeur de la fenêtre et ce qui est ouvert à l'écran (menu, fenêtre, fiche d'un inscrit). La règle de la 021 qui retirait le
@@ -1404,8 +1504,15 @@ a.nom-poste:hover { background: var(--surface-douce); }
   .carte { padding-right: 16px; }
   .carte::after, .repli > summary::after, .personne--lien::after, .action-texte--lien .fin-libelle::after, .bloc-reponse a.carte-titre::after, .bloc-appel a.carte-ligne .carte-titre::after { display: none; }
   .fenetre { display: none !important; }
+  /* Demande 025 : sur le papier, seul un brouillon dit son état. */
+  .etat-reunion--valide { display: none; }
   .carte, .bloc-reponse, .repli, .action, .creneau, .personnes li, .membres li { break-inside: avoid; }
   h1, h2, summary { break-after: avoid; }
+  /* Demande 028 : sur la page du dossier, le pixel de côté garde entiers les cadres, et leurs traits sont gris. Le nom d'un événement et sa
+     date restent avec ce qui suit. */
+  .dossier { padding: 0 1px; }
+  .dossier li { border-color: #999 !important; }
+  .dossier-evenement > h3, .dossier-evenement > .discret:not(:last-child) { break-after: avoid; }
 }
 
 /* ---------- Mouvements (demande 017) : seulement l'opacité et la position, jamais la hauteur ; de 150 à 200 ms.
@@ -1425,8 +1532,8 @@ a.nom-poste:hover { background: var(--surface-douce); }
 /* Un repli que la personne ouvre, et « Voir les N autres messages ». */
 .repli.anime[open] > .repli-corps, .suite-liste.anime:not([hidden]) { animation: deplier var(--duree-courte) var(--courbe); }
 /* La réponse et la clôture : ce qui vient de changer. */
-.bouton--choisi.anime::before { animation: cocher var(--duree-courte) var(--courbe); }
-.message-ok.anime, .bloc-reponse.anime, .etiquette.anime, .astuce.anime { animation: apparaitre var(--duree) var(--courbe); }
+.bouton--choisi.anime::before, .case-action.anime:checked::after { animation: cocher var(--duree-courte) var(--courbe); }
+.message-ok.anime, .suite-action.anime, .bloc-reponse.anime, .etiquette.anime, .astuce.anime { animation: apparaitre var(--duree) var(--courbe); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, ::backdrop { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

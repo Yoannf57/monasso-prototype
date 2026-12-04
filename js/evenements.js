@@ -6,15 +6,21 @@
   Association seulement, et le bureau seul : chaque geste reçoit la personne qui le fait
   et le refuse (raison "droits") si elle n'est pas du bureau. Un événement passé ne reçoit
   plus ni action ni créneau (raison "passe").
-  Seule exception : l'état d'une action, que changent son référent (la personne, ou chaque
-  personne de l'équipe référente) et le bureau, personne d'autre.
+  Deux exceptions : l'état d'une action et son commentaire, que changent son référent (la personne, ou
+  chaque personne de l'équipe référente) et le bureau, personne d'autre, dans un événement passé aussi ;
+  « Je m'en occupe » et « Je ne peux plus m'en occuper » (demande 018b), pour soi-même seulement, dans un événement passé aussi.
   Les erreurs de saisie sont rendues sous forme de codes ; leurs textes sont dans mots.js.
 
   Un événement créé à la main : titre, date ("AAAA-MM-JJ"), debut et fin ("HH:MM" ou vide), lieu (ou vide).
   Une action : libelle, statut, joursAvant (nombre de jours avant l'événement), et
   - referentId (une personne) ou equipeId (une équipe), jamais les deux ;
   - referent : le nom noté ce jour-là, affiché si la personne ou l'équipe n'existe plus ;
-  - dateLimite ("AAAA-MM-JJ") seulement pour une échéance « à une date précise ».
+  - dateLimite ("AAAA-MM-JJ") seulement pour une échéance « à une date précise » ;
+  - demande 018b : autresReferents (les référents après le premier, écrits de la même façon) ; toutLeMonde (le bureau et les membres, sans
+    autre référent) ; exterieur (un nom libre, 40 lettres) ; rien de tout cela : l'action est « À prendre ». sansDate : pas de date
+    limite (joursAvant vaut alors 0 et ne sert pas) ; reservee : réservée au bureau, elle n'existe pas pour les autres ;
+  - demande 018 : creeeLe (le jour de sa création) ; quand elle est faite, faitPar, faitParNom (prénom et initiale) et faitLe ;
+    commentaire (un seul texte, 300 caractères) et commentaireLe. Jamais l'heure, jamais l'auteur du commentaire.
   Un créneau : titre, debut, fin, horaire (le texte affiché), places, inscrits ; il a lieu le jour de l'événement.
 
   Demande 020 : un événement a des postes (un stand ou une mission : Buvette, Caisse), chacun un identifiant et un nom.
@@ -37,6 +43,10 @@
   Demande 006b : le bureau seul modifie, supprime et refait un événement, à venir ou passé.
   Après une suppression, rien n'est gardé des inscrits (ni prénom, ni initiale, ni contact) : seuls leurs
   jetons le sont, dans groupe.jetonsSupprimes, pour dire « Cet événement n'existe plus. » sur leur lien personnel.
+
+  Demande 024b : les retours d'un événement (retours : [{ id, texte }], ni auteur ni date), pour le bureau seul, à venir ou passé.
+  Une copie garde l'identifiant de l'événement dont elle vient (origineId), et chacune de ses actions celui de l'ancienne action : les remarques
+  et les notes « de la dernière fois » se lisent là où elles sont, elles ne sont jamais recopiées. Événement ou action supprimés : rien à lire.
 */
 (function (racine) {
   "use strict";
@@ -48,6 +58,12 @@
   var HEURE = /^([01]\d|2[0-3]):[0-5]\d$/;
   var NOMBRE = /^\d{1,4}$/;
   var LIMITES = { titre: 60, lieu: 60, libelle: 80, intitule: 40, joursMin: 2, joursMax: 365, placesMin: 1, placesMax: 30 };
+  // Demande 018 : le commentaire d'une action.
+  var LIMITE_COMMENTAIRE = 300;
+  // Demande 018b : le nom libre d'un référent extérieur.
+  var LIMITE_EXTERIEUR = 40;
+  // Demande 024b : une remarque des retours.
+  var LIMITE_REMARQUE = 140;
   // Demande 020 : le nom d'un poste, la durée d'un créneau (en minutes) et le nombre de créneaux d'un poste.
   var LIMITES_POSTE = { nom: 40, dureeMin: 15, dureeMax: 480, creneauxMax: 48 };
   // Demande 020 : les durées proposées d'un toucher, en minutes ; « autre » ouvre le champ « Durée, en minutes ».
@@ -96,6 +112,8 @@
     if (L.estPasse(e, reference)) { return { ok: false, raison: "passe" }; }
     return { ok: true, evenement: e };
   }
+
+  function jourNote(reference) { return ecrireDate(L.aujourdhui(reference)); }
 
   function trouverAction(evenement, id) {
     return evenement.actions.filter(function (a) { return a.id === id; })[0] || null;
@@ -238,17 +256,20 @@
     var nouveauxPostes = {};
     var postesCopies = e.postes.map(function (p) { var q = { id: nouvelId("poste"), nom: p.nom }; nouveauxPostes[p.id] = q.id; return q; });
     var copie = {
-      id: nouvelId("ev"), titre: e.titre, date: v.valeurs.date,
+      id: nouvelId("ev"), origineId: e.id, titre: e.titre, date: v.valeurs.date,
       debut: e.debut || "", fin: e.fin || "", lieu: e.lieu || "",
       // Demande 020b : la copie d'un événement de deux jours dure deux jours.
       deuxJours: e.deuxJours === true || undefined,
       actions: e.actions.map(function (a) {
-        var b = { id: nouvelId("a"), libelle: a.libelle, statut: "a-faire", joursAvant: a.joursAvant };
-        if (a.referentId) { b.referentId = a.referentId; }
-        if (a.equipeId) { b.equipeId = a.equipeId; }
-        if (a.referent !== undefined) { b.referent = a.referent; }
+        // Demande 018 : ni qui a fait, ni quand, ni commentaire ; l'action est créée le jour de la copie.
+        var b = { id: nouvelId("a"), libelle: a.libelle, statut: "a-faire", joursAvant: a.joursAvant, creeeLe: jourNote(reference) };
+        // Demande 018b : tous les référents, le nom libre, la réserve au bureau et l'absence de date limite sont recopiés.
+        CHAMPS_RECOPIES.forEach(function (k) { if (a[k] !== undefined) { b[k] = JSON.parse(JSON.stringify(a[k])); } });
         if (a.echeance) { b.echeance = a.echeance; }
         if (a.dateLimite) { b.dateLimite = ecrireDate(L.ajouterJours(jour, -a.joursAvant)); }
+        // Demande 024b : où lire la note de la dernière fois. Réservée au bureau ce jour-là, elle le reste.
+        b.origineId = a.id;
+        if (a.reservee) { b.origineReservee = true; }
         return b;
       }),
       postes: postesCopies,
@@ -262,6 +283,48 @@
     if (!copie.deuxJours) { delete copie.deuxJours; }
     groupe.evenements.push(copie);
     return { ok: true, evenement: copie, original: o.evenement };
+  }
+
+  // ---------- Demande 024b : les retours, et ce qui se lit de la dernière fois ----------
+
+  // Les remarques d'un événement, la dernière ajoutée en premier ; aucune pour qui n'est pas du bureau.
+  function remarques(groupe, personne, evenement) {
+    if (!evenement || refus(groupe, personne)) { return []; }
+    return (Array.isArray(evenement.retours) ? evenement.retours : []).filter(function (x) { return !!x && typeof x.texte === "string"; }).reverse();
+  }
+  function ajouterRemarque(groupe, personne, evenementId, texte) {
+    var o = evenementDuBureau(groupe, personne, evenementId), t = nettoyer(texte);
+    if (!o.ok) { return o; }
+    if (!t || t.length > LIMITE_REMARQUE) { return { ok: false, raison: "saisie", erreur: t ? "long" : "vide" }; }
+    o.remarque = { id: nouvelId("rq"), texte: t };
+    o.evenement.retours = (Array.isArray(o.evenement.retours) ? o.evenement.retours : []).concat([o.remarque]);
+    return o;
+  }
+  function supprimerRemarque(groupe, personne, evenementId, remarqueId) {
+    var o = evenementDuBureau(groupe, personne, evenementId);
+    if (!o.ok) { return o; }
+    o.remarque = remarques(groupe, personne, o.evenement).filter(function (x) { return x.id === remarqueId; })[0];
+    if (!o.remarque) { return { ok: false, raison: "introuvable" }; }
+    o.evenement.retours.splice(o.evenement.retours.indexOf(o.remarque), 1);
+    return o;
+  }
+
+  // L'événement dont celui-ci est la copie, tant qu'il existe. Jamais plus loin : une copie de copie ne montre que l'événement dont elle vient.
+  function origine(groupe, evenement) { return evenement.origineId ? L.trouverEvenement(groupe, evenement.origineId) : null; }
+  function ancienneAction(groupe, evenement, action) {
+    var e = action.origineId ? origine(groupe, evenement) : null;
+    return e ? trouverAction(e, action.origineId) : null;
+  }
+  // Le commentaire de l'ancienne action, pour qui ouvre la fiche de la nouvelle ; réservée au bureau, pour le bureau seul.
+  function noteDerniereFois(groupe, personne, evenement, action) {
+    var a = peutChangerEtat(groupe, personne, action) ? ancienneAction(groupe, evenement, action) : null;
+    return !a || ((a.reservee || action.origineReservee) && !Gr.peutGerer(groupe, personne)) ? "" : a.commentaire || "";
+  }
+  // Une copie de cet événement montre-t-elle une de ses notes ? Elles partiraient avec lui.
+  function notesLuesAilleurs(groupe, evenement) {
+    return groupe.evenements.some(function (e) {
+      return e.origineId === evenement.id && e.actions.some(function (a) { return !!(ancienneAction(groupe, e, a) || {}).commentaire; });
+    });
   }
 
   // ---------- Actions ----------
@@ -294,29 +357,71 @@
     return action.referentId ? "p:" + action.referentId : "";
   }
 
-  // Les quatre choix de « Pour quand ? ».
+  // Demande 018b : « Qui s'en occupe ? » accepte zéro, un ou plusieurs choix (saisie.referents), et un nom libre (saisie.exterieur).
+  // Aux deux formes ci-dessus s'ajoutent "tous" (« Tout le monde ») et, en modification, "garder:N" : le référent numéro N de l'action, quand la
+  // liste ne le propose plus (personne partie, équipe supprimée). L'ancien appel, à un seul choix (saisie.referent), reste lu ; "garder" y
+  // garde tous les référents. Rend ce qui est choisi, dans l'ordre d'affichage (personnes, puis équipes), chacun une fois ; ok est faux si
+  // un choix est inconnu, ou si « Tout le monde » n'est pas seul.
+  var CHAMPS_REFERENT = ["referentId", "equipeId", "referent", "autresReferents", "toutLeMonde", "exterieur"];
+  var CHAMPS_RECOPIES = CHAMPS_REFERENT.concat(["reservee", "sansDate"]);
+  function lireReferents(groupe, saisie, action) {
+    var choix = Array.isArray(saisie.referents) ? saisie.referents : saisie.referent ? [saisie.referent] : [];
+    var actuels = action ? L.referentsDe(action) : [], possibles = referentsPossibles(groupe);
+    var r = { ok: true, liste: [], toutLeMonde: false, exterieur: nettoyer(saisie.exterieur === undefined && action ? action.exterieur : saisie.exterieur) }, vus = {};
+    choix.forEach(function (valeur) {
+      var v = String(valeur), garde = /^garder(?::(\d+))?$/.exec(v);
+      if (v === "tous") { r.toutLeMonde = true; return; }
+      var lus = garde ? actuels.filter(function (x, i) { return garde[1] === undefined || i === Number(garde[1]); }) : [lireReferent(groupe, v)].filter(Boolean);
+      if (!lus.length) { r.ok = false; }
+      lus.forEach(function (x) {
+        var cle = x.equipeId ? "e:" + x.equipeId : x.referentId ? "p:" + x.referentId : "n:" + x.referent;
+        if (!vus[cle]) { vus[cle] = true; r.liste.push(x); }
+      });
+    });
+    if (r.toutLeMonde && saisie.exterieur === undefined) { r.exterieur = ""; }
+    if (r.toutLeMonde && (r.liste.length || r.exterieur)) { r.ok = false; }
+    var rang = function (x) {
+      var liste = x.equipeId ? possibles.equipes : possibles.personnes, id = x.equipeId || x.referentId;
+      var i = liste.map(function (y) { return y.id; }).indexOf(id);
+      return (x.equipeId ? 10000 : 0) + (i < 0 ? 9999 : i);
+    };
+    r.liste = r.liste.map(function (x, i) { return { x: x, i: i }; }).sort(function (a, b) { return rang(a.x) - rang(b.x) || a.i - b.i; }).map(function (y) { return y.x; });
+    return r;
+  }
+
+  // Une action réservée au bureau n'a que des référents du bureau : des personnes du bureau, l'équipe « Le bureau », ou personne.
+  function duBureauSeul(groupe, r) {
+    return !r.toutLeMonde && !r.exterieur && r.liste.every(function (x) {
+      return x.equipeId ? x.equipeId === Gr.ID_EQUIPE_BUREAU : Gr.peutGerer(groupe, x.referentId ? Gr.trouverPersonne(groupe, x.referentId) : null);
+    });
+  }
+
+  // Les cinq choix de « Pour quand ? ».
   function sorteEcheance(action) {
+    if (action.sansDate) { return "sans"; }
     if (action.dateLimite) { return "date"; }
     if (action.joursAvant === 0) { return "jour-j"; }
     if (action.joursAvant === 1) { return "veille"; }
     return "jours";
   }
 
-  // « garder » (en modification) : la personne notée sur l'action n'est plus proposée dans la liste, on ne la change pas.
-  function validerAction(groupe, evenement, saisie, reference) {
+  // action : celle qu'on modifie, ou rien. Demande 018b : sans référent et sans date limite (« sans »), ce n'est pas une erreur.
+  function validerAction(groupe, evenement, saisie, reference, action) {
     var libelle = nettoyer(saisie.libelle);
     var erreurs = {};
     var valeurs = { libelle: libelle, joursAvant: 0, dateLimite: "" };
     if (!libelle) { erreurs.libelle = "vide"; } else if (libelle.length > LIMITES.libelle) { erreurs.libelle = "long"; }
 
-    if (saisie.referent === "garder") { valeurs.garderReferent = true; }
-    else {
-      var ref = lireReferent(groupe, saisie.referent);
-      if (!ref) { erreurs.referent = "invalide"; } else { valeurs.referent = ref; }
-    }
+    valeurs.referents = lireReferents(groupe, saisie, action);
+    valeurs.reservee = saisie.reservee === undefined ? !!action && action.reservee === true : saisie.reservee === true;
+    valeurs.sansDate = saisie.echeance === "sans";
+    if (!valeurs.referents.ok) { erreurs.referent = "invalide"; }
+    if (valeurs.referents.exterieur.length > LIMITE_EXTERIEUR) { erreurs.exterieur = "long"; }
+    if (valeurs.reservee && !duBureauSeul(groupe, valeurs.referents)) { erreurs.reservee = "hors-bureau"; }
 
     if (saisie.echeance === "jour-j") { valeurs.joursAvant = 0; }
     else if (saisie.echeance === "veille") { valeurs.joursAvant = 1; }
+    else if (valeurs.sansDate) { valeurs.joursAvant = 0; }
     else if (saisie.echeance === "jours") {
       var t = String(saisie.jours == null ? "" : saisie.jours).trim();
       var n = NOMBRE.test(t) ? Number(t) : NaN;
@@ -331,22 +436,26 @@
     return { ok: Object.keys(erreurs).length === 0, erreurs: erreurs, valeurs: valeurs };
   }
 
-  function poserReferent(action, ref) {
-    delete action.referentId;
-    delete action.equipeId;
-    if (ref.referentId) { action.referentId = ref.referentId; } else { action.equipeId = ref.equipeId; }
-    action.referent = ref.referent;
+  // r : { liste, toutLeMonde, exterieur }, déjà contrôlé.
+  function poserReferents(action, r) {
+    CHAMPS_REFERENT.forEach(function (k) { delete action[k]; });
+    if (r.liste.length) { Object.keys(r.liste[0]).forEach(function (k) { action[k] = r.liste[0][k]; }); }
+    if (r.liste.length > 1) { action.autresReferents = r.liste.slice(1); }
+    if (r.toutLeMonde) { action.toutLeMonde = true; }
+    if (r.exterieur) { action.exterieur = r.exterieur; }
   }
+  function poserOuRetirer(action, cle, vrai) { if (vrai) { action[cle] = true; } else { delete action[cle]; } }
 
   function ajouterAction(groupe, personne, evenementId, saisie, reference) {
     var o = evenementOuvert(groupe, personne, evenementId, reference);
     if (!o.ok) { return o; }
-    if (saisie.referent === "garder") { return { ok: false, raison: "saisie", erreurs: { referent: "invalide" } }; }
     var v = validerAction(groupe, o.evenement, saisie, reference);
     if (!v.ok) { return { ok: false, raison: "saisie", erreurs: v.erreurs }; }
-    var a = { id: nouvelId("a"), libelle: v.valeurs.libelle, statut: "a-faire", joursAvant: v.valeurs.joursAvant };
+    var a = { id: nouvelId("a"), libelle: v.valeurs.libelle, statut: "a-faire", joursAvant: v.valeurs.joursAvant, creeeLe: jourNote(reference) };
     if (v.valeurs.dateLimite) { a.dateLimite = v.valeurs.dateLimite; }
-    poserReferent(a, v.valeurs.referent);
+    poserReferents(a, v.valeurs.referents);
+    poserOuRetirer(a, "sansDate", v.valeurs.sansDate);
+    poserOuRetirer(a, "reservee", v.valeurs.reservee);
     o.evenement.actions.push(a);
     return { ok: true, action: a, evenement: o.evenement };
   }
@@ -356,12 +465,14 @@
     if (!o.ok) { return o; }
     var a = trouverAction(o.evenement, actionId);
     if (!a) { return { ok: false, raison: "introuvable" }; }
-    var v = validerAction(groupe, o.evenement, saisie, reference);
+    var v = validerAction(groupe, o.evenement, saisie, reference, a);
     if (!v.ok) { return { ok: false, raison: "saisie", erreurs: v.erreurs }; }
     a.libelle = v.valeurs.libelle;
-    if (!v.valeurs.garderReferent) { poserReferent(a, v.valeurs.referent); }
+    poserReferents(a, v.valeurs.referents);
+    poserOuRetirer(a, "reservee", v.valeurs.reservee);
     // L'ancien texte d'échéance (« 6 semaines avant ») ne reste que si l'échéance n'a pas bougé.
-    if (v.valeurs.joursAvant !== a.joursAvant || v.valeurs.dateLimite) { delete a.echeance; }
+    if (v.valeurs.joursAvant !== a.joursAvant || v.valeurs.dateLimite || v.valeurs.sansDate !== !!a.sansDate) { delete a.echeance; }
+    poserOuRetirer(a, "sansDate", v.valeurs.sansDate);
     a.joursAvant = v.valeurs.joursAvant;
     if (v.valeurs.dateLimite) { a.dateLimite = v.valeurs.dateLimite; } else { delete a.dateLimite; }
     return { ok: true, action: a, evenement: o.evenement };
@@ -380,20 +491,107 @@
 
   // Qui peut changer l'état d'une action : son référent (la personne, ou chaque personne de
   // l'équipe référente) et le bureau. Une action sans référent : le bureau seul.
+  // Demande 018b : une action confiée à « Tout le monde », le bureau et chaque membre, jamais un visiteur ; une action réservée, le bureau.
   function peutChangerEtat(groupe, personne, action) {
-    if (!groupe || !personne || !action || !Gr.estAssociation(groupe)) { return false; }
-    return Gr.peutGerer(groupe, personne) || L.estReferent(action, personne, groupe);
+    if (!groupe || !personne || !action || !Gr.estAssociation(groupe) || !L.voitAction(personne, action)) { return false; }
+    return Gr.peutGerer(groupe, personne) || L.estReferent(action, personne, groupe) || (action.toutLeMonde === true && personne.role !== "visiteur");
   }
 
-  // Passe l'action à l'état suivant. Rien d'autre ne change. Refusé (raison "droits") pour les autres.
-  function changerEtatAction(groupe, personne, evenementId, actionId) {
+  // ---------- Demande 018b : « Je m'en occupe », « Je ne peux plus m'en occuper » ----------
+
+  function actionVue(groupe, personne, evenementId, actionId) {
+    if (!groupe || !Gr.estAssociation(groupe)) { return { ok: false, raison: "sorte" }; }
+    var e = L.trouverEvenement(groupe, evenementId), a = e && trouverAction(e, actionId);
+    return a && L.voitAction(personne, a) ? { ok: true, action: a, evenement: e } : { ok: false, raison: "introuvable" };
+  }
+
+  // Le bureau et les membres, jamais un visiteur, tant que l'action est « À prendre » et à faire.
+  function peutPrendre(groupe, personne, action) {
+    return !!personne && personne.role !== "visiteur" && Gr.estAssociation(groupe) && L.voitAction(personne, action) && action.statut !== "fait" && L.estAPrendre(action);
+  }
+  // La personne devient le référent de l'action, comme si le bureau l'avait choisie ; rien n'est gardé de ce geste.
+  function prendreAction(groupe, personne, evenementId, actionId) {
+    var o = actionVue(groupe, personne, evenementId, actionId);
+    if (!o.ok) { return o; }
+    if (!peutPrendre(groupe, personne, o.action)) { return { ok: false, raison: "droits" }; }
+    poserReferents(o.action, { liste: [{ referentId: personne.id, referent: personne.prenom }] });
+    return o;
+  }
+
+  // Toute personne référente à son nom, pour elle-même, tant que l'action est à faire. Être référent par son équipe ou par « Tout le monde »
+  // ne suffit pas.
+  function peutSeDesister(groupe, personne, action) {
+    return !!personne && personne.role !== "visiteur" && Gr.estAssociation(groupe) && L.voitAction(personne, action) && action.statut !== "fait" &&
+      L.referentsDe(action).some(function (r) { return r.referentId === personne.id; });
+  }
+  function sansPersonne(action, personne) {
+    return { liste: L.referentsDe(action).filter(function (r) { return r.referentId !== personne.id; }), exterieur: action.exterieur };
+  }
+  // Après son désistement, la personne aurait-elle encore la case (par son équipe, ou parce qu'elle est du bureau) ?
+  function gardeLaCase(groupe, personne, action) {
+    var essai = JSON.parse(JSON.stringify(action));
+    poserReferents(essai, sansPersonne(action, personne));
+    return peutChangerEtat(groupe, personne, essai);
+  }
+  // Le commentaire et tout le reste de l'action ne bougent pas. Le bureau serait prévenu (menu Démo) : L.noterDesistement.
+  // noms(action) : les noms des référents qui restent, tels que l'écran les écrit (leurs mots sont dans mots.js).
+  function seDesister(groupe, personne, evenementId, actionId, noms, reference) {
+    var o = actionVue(groupe, personne, evenementId, actionId);
+    if (!o.ok) { return o; }
+    if (!peutSeDesister(groupe, personne, o.action)) { return { ok: false, raison: "droits" }; }
+    poserReferents(o.action, sansPersonne(o.action, personne));
+    o.aPrendre = L.estAPrendre(o.action);
+    L.noterDesistement(groupe, o.evenement, o.action, personne, o.aPrendre ? [] : noms(o.action).map(String), reference);
+    return o;
+  }
+
+  // L'action que cette personne peut cocher et commenter, événement à venir ou passé, ou la raison du refus.
+  function actionOuverte(groupe, personne, evenementId, actionId) {
     if (!groupe || !Gr.estAssociation(groupe)) { return { ok: false, raison: "sorte" }; }
     var e = L.trouverEvenement(groupe, evenementId);
     var a = e && trouverAction(e, actionId);
     if (!a) { return { ok: false, raison: "introuvable" }; }
     if (!peutChangerEtat(groupe, personne, a)) { return { ok: false, raison: "droits" }; }
-    a.statut = L.statutSuivant(a.statut);
     return { ok: true, action: a, evenement: e };
+  }
+
+  // Coche l'action (fait : vrai) ou la rouvre (fait : faux) ; sans « fait », passe à l'autre état. Refusé (raison "droits") pour les autres.
+  // Cocher note qui et quel jour ; rouvrir l'efface, rien n'en est gardé. Le commentaire ne bouge pas.
+  function changerEtatAction(groupe, personne, evenementId, actionId, fait, reference) {
+    var o = actionOuverte(groupe, personne, evenementId, actionId);
+    if (!o.ok) { return o; }
+    var a = o.action, voulu = fait === undefined ? L.statutSuivant(a.statut) : fait ? "fait" : "a-faire";
+    if (voulu === a.statut) { return o; }
+    a.statut = voulu;
+    if (voulu === "fait") {
+      a.faitPar = personne.id;
+      a.faitParNom = L.nomCourt(personne);
+      a.faitLe = jourNote(reference);
+    } else {
+      delete a.faitPar;
+      delete a.faitParNom;
+      delete a.faitLe;
+    }
+    return o;
+  }
+
+  // Le commentaire d'une action : un seul texte, que chacun de ceux qui ont la case peut modifier ou vider. L'état ne change pas.
+  // On garde le jour de la dernière modification, jamais l'auteur. Rend quoi : "enregistre", "efface", ou "" si rien n'a changé.
+  function commenterAction(groupe, personne, evenementId, actionId, texte, reference) {
+    var o = actionOuverte(groupe, personne, evenementId, actionId);
+    if (!o.ok) { return o; }
+    var a = o.action, t = String(texte == null ? "" : texte).replace(/\r\n?/g, "\n").trim();
+    if (t.length > LIMITE_COMMENTAIRE) { return { ok: false, raison: "saisie", erreur: "long" }; }
+    if (t === (a.commentaire || "")) { o.quoi = t ? "enregistre" : ""; return o; }
+    o.quoi = t ? "enregistre" : "efface";
+    if (t) { a.commentaire = t; a.commentaireLe = jourNote(reference); } else { delete a.commentaire; delete a.commentaireLe; }
+    return o;
+  }
+
+  // Qui a coché, en prénom et initiale : le nom d'aujourd'hui ; si la personne a quitté le groupe, le nom noté ce jour-là.
+  function quiAFait(groupe, action) {
+    var p = action.faitPar ? Gr.trouverPersonne(groupe, action.faitPar) : null;
+    return p ? L.nomCourt(p) : action.faitParNom || "";
   }
 
   // ---------- Créneaux ----------
@@ -584,7 +782,13 @@
 
   // Tous les événements de tous les groupes (au chargement, à l'ouverture d'un essai).
   function reprendreTout(etat) {
-    ((etat && etat.groupes) || []).forEach(function (g) { (g.evenements || []).forEach(reprendrePostes); });
+    ((etat && etat.groupes) || []).forEach(function (g) {
+      (g.evenements || []).forEach(function (e) {
+        reprendrePostes(e);
+        // Demande 018 : deux états. Une action « En cours » d'un essai enregistré avant est « À faire ».
+        (e.actions || []).forEach(function (a) { if (a.statut === "en-cours") { a.statut = "a-faire"; } });
+      });
+    });
     return etat;
   }
 
@@ -621,6 +825,13 @@
     return { noms: noms, places: places };
   }
   function nomsSansContact(groupe, creneau) { return sansContactDe(groupe, [creneau]).noms; }
+  // Retouche du 2026-12-03 (journal : « Yasmine K. et Hugo P. seront prévenus. Camille D. n'a pas laissé de contact. ») : sur une suite
+  // de créneaux, les inscrits qui ont laissé un contact, en prénom et initiale, dans l'ordre du tableau, un nom par place.
+  function nomsAvecContact(groupe, creneaux) {
+    return creneaux.reduce(function (l, c) {
+      return l.concat(c.inscrits.filter(function (v) { return L.aUnContact(v, groupe); }).map(function (v) { return L.nomPublic(v, groupe); }));
+    }, []);
+  }
   // Tout un événement (pour l'écran « Supprimer cet événement ») : { noms, places }.
   function inscritsSansContact(groupe, evenement) { return sansContactDe(groupe, evenement.creneaux); }
   // Ce que perdrait le poste s'il était supprimé : son nombre de créneaux, et les personnes inscrites, dans l'ordre du tableau ;
@@ -628,7 +839,7 @@
   function pertesPoste(groupe, evenement, poste) {
     var siens = creneauxTries(evenement, poste), noms = siens.reduce(function (l, c) { return l.concat(nomsInscrits(groupe, c)); }, []);
     var sans = sansContactDe(groupe, siens);
-    return { creneaux: siens.length, noms: noms, sansContact: sans.noms, prevenues: noms.length - sans.places };
+    return { creneaux: siens.length, noms: noms, sansContact: sans.noms, prevenues: noms.length - sans.places, avecContact: nomsAvecContact(groupe, siens) };
   }
 
   // Les inscriptions d'un créneau sont effacées (prénom, nom, initiale, téléphone, e-mail, rappel). De chaque personne venue par lien,
@@ -784,7 +995,10 @@
     if (aFermer.length && !(options && options.fermer)) {
       var perdus = aFermer.reduce(function (liste, l) { return liste.concat(nomsInscrits(groupe, l.c)); }, []);
       var sans = sansContactDe(groupe, aFermer.map(function (l) { return l.c; }));
-      return { ok: false, raison: "confirmer", creneaux: aFermer.map(function (l) { return l.c; }), noms: perdus, sansContact: sans.noms, prevenues: perdus.length - sans.places };
+      return {
+        ok: false, raison: "confirmer", creneaux: aFermer.map(function (l) { return l.c; }), noms: perdus, sansContact: sans.noms, prevenues: perdus.length - sans.places,
+        avecContact: nomsAvecContact(groupe, aFermer.map(function (l) { return l.c; }))
+      };
     }
     // Les fermetures d'abord, sous le nom et aux heures que les personnes connaissaient.
     var fermes = [];
@@ -868,33 +1082,31 @@
     return jours;
   }
 
-  // Dans un tableur, un texte qui commence par « = », « + », « - » ou « @ » serait lu comme une formule (« =1+1 » serait calculé) :
-  // une tabulation en tête le garde comme du texte. Le téléphone n'en porte pas (correction du 2026-12-03) : voir telephoneEcrit.
+  // Retouche du 2026-12-03 (journal, « Export, sécurité ») : dans un tableur, un texte qui commence par « = », « + », « - », « @ », une
+  // tabulation ou un retour à la ligne pourrait être exécuté comme une formule (« =1+1 » serait calculé). Une apostrophe en tête le
+  // garde comme du texte ; elle remplace la tabulation d'avant. Le début se regarde sur le champ tel qu'il est écrit dans les données,
+  // avant que les retours à la ligne deviennent des espaces.
   function champCsv(valeur) {
-    var t = String(valeur == null ? "" : valeur).replace(/[\r\n]+/g, " ");
-    if (t && /^[=+\-@\t]/.test(t)) { t = "\t" + t; }
+    var brut = String(valeur == null ? "" : valeur), t = brut.replace(/[\r\n]+/g, " ");
+    if (/^[=+\-@\t\r\n]/.test(brut)) { t = "'" + t; }
     return '"' + t.replace(/"/g, '""') + '"';
   }
 
-  // Correction du 2026-12-03 (verdict de Yoann) : dans le fichier, le téléphone s'écrit avec ses espaces, ce qui le garde en texte
-  // dans tous les tableurs, sans tabulation cachée. Un numéro saisi sans espaces, avec des points ou des tirets est regroupé de la même
-  // façon : un numéro français par deux chiffres (« 06 12 34 56 78 », « +33 6 12 34 56 78 ») ; un autre numéro en +, par trois chiffres
-  // après le + (« +352 621 123 456 »). Rend null si ce n'est pas un numéro de téléphone (le champ est alors écrit comme les autres).
-  function telephoneEcrit(valeur) {
-    var c = String(valeur == null ? "" : valeur).replace(/[\s.\-()\u00A0\u202F]/g, "");
-    var parDeux = function (t) { return t.replace(/(\d\d)(?=\d)/g, "$1 "); };
-    if (/^0\d{9}$/.test(c)) { return parDeux(c); }
-    if (/^\+33\d{9}$/.test(c)) { return "+33 " + c.charAt(3) + " " + parDeux(c.slice(4)); }
-    if (/^\+\d{8,15}$/.test(c)) { return "+" + c.slice(1).replace(/(\d{3})(?=\d)/g, "$1 "); }
-    return null;
+  // Le téléphone fait exception (même décision) : dans l'export seulement, le « + » du début devient « 00 » (« +32 470 12 34 56 »
+  // s'écrit « 0032 470 12 34 56 ») ; les espaces restent tels qu'ils ont été tapés (l'inscription et la fiche les gardent).
+  // Un numéro tapé sans aucun espace ni signe (« 0612345678 ») serait lu comme un nombre et perdrait ses zéros : il reçoit l'apostrophe
+  // des autres champs. Ce qui n'est pas un numéro de téléphone (L.analyserContact) suit la règle des autres champs.
+  function telephoneExport(valeur) {
+    var t = String(valeur == null ? "" : valeur).trim();
+    var c = L.analyserContact(t);
+    if (c && c.type === "tel") { t = t.replace(/^\+/, "00"); }
+    return /^\d+$/.test(t) ? "'" + t : t;
   }
 
   // Le fichier : UTF-8 avec BOM, séparateur point-virgule, une ligne de titres puis une ligne par inscription.
-  // La colonne 7 (téléphone) : le numéro avec ses espaces.
+  // La colonne 7 est le téléphone.
   function ecrireCsv(titres, lignes) {
-    var ligne = function (champs) {
-      return champs.map(function (x, i) { var tel = i === 6 ? telephoneEcrit(x) : null; return tel === null ? champCsv(x) : '"' + tel + '"'; }).join(";");
-    };
+    var ligne = function (champs) { return champs.map(function (x, i) { return champCsv(i === 6 ? telephoneExport(x) : x); }).join(";"); };
     return "\uFEFF" + titres.map(function (x) { return champCsv(x); }).join(";") + "\r\n" + lignes.map(ligne).join("\r\n") + (lignes.length ? "\r\n" : "");
   }
 
@@ -932,6 +1144,15 @@
 
   var Evenements = {
     LIMITES: LIMITES,
+    LIMITE_COMMENTAIRE: LIMITE_COMMENTAIRE,
+    LIMITE_EXTERIEUR: LIMITE_EXTERIEUR,
+    LIMITE_REMARQUE: LIMITE_REMARQUE,
+    remarques: remarques,
+    ajouterRemarque: ajouterRemarque,
+    supprimerRemarque: supprimerRemarque,
+    origine: origine,
+    noteDerniereFois: noteDerniereFois,
+    notesLuesAilleurs: notesLuesAilleurs,
     LIMITES_POSTE: LIMITES_POSTE,
     DUREES: DUREES,
     enMinutes: enMinutes,
@@ -948,6 +1169,7 @@
     creneauxTries: creneauxTries,
     nomsInscrits: nomsInscrits,
     nomsSansContact: nomsSansContact,
+    nomsAvecContact: nomsAvecContact,
     inscritsSansContact: inscritsSansContact,
     pertesPoste: pertesPoste,
     fermerCreneau: fermerCreneau,
@@ -960,7 +1182,7 @@
     dansLaGrille: dansLaGrille,
     joursDeLaGrille: joursDeLaGrille,
     champCsv: champCsv,
-    telephoneEcrit: telephoneEcrit,
+    telephoneExport: telephoneExport,
     ecrireCsv: ecrireCsv,
     exporterInscrits: exporterInscrits,
     lireDate: lireDate,
@@ -982,7 +1204,14 @@
     modifierAction: modifierAction,
     supprimerAction: supprimerAction,
     peutChangerEtat: peutChangerEtat,
+    peutPrendre: peutPrendre,
+    prendreAction: prendreAction,
+    peutSeDesister: peutSeDesister,
+    gardeLaCase: gardeLaCase,
+    seDesister: seDesister,
     changerEtatAction: changerEtatAction,
+    commenterAction: commenterAction,
+    quiAFait: quiAFait,
     validerCreneau: validerCreneau,
     ajouterCreneau: ajouterCreneau,
     modifierCreneau: modifierCreneau,
