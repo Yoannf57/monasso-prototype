@@ -533,8 +533,8 @@ a.jour { font-weight: 600; }
 .echelle li { padding: 8px 0; border-bottom: 1px solid var(--trait); }
 .echelle .discret { display: block; }
 .exemples > * + * { margin-top: 14px; }
-.regles { list-style: disc; padding-left: 1.2em; }
-.regles li { padding: 3px 0; }
+.regles, .texte-riche ul { list-style: disc; padding-left: 1.2em; }
+.regles li, .texte-riche li { padding: 3px 0; }
 
 /* ---------- Lien « Aide » en haut de chaque écran (demande 005) ---------- */
 
@@ -737,12 +737,12 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
 
 /* N7 · Zone de saisie sur plusieurs lignes : les règles de .champ input, mot pour mot. Trois lignes de haut pour le commentaire,
    pleine largeur, pas de poignée d'agrandissement. Le compteur est dessous, en .discret ; il ne change jamais de couleur. */
-.champ textarea {
+.champ textarea, .texte-riche {
   display: block; width: 100%; min-height: calc(4.5em + 24px); padding: 11px 15px; resize: none;
   font: inherit; font-size: 1.1875rem; color: var(--texte);
   background: var(--surface); border: 1px solid var(--contour); border-radius: var(--rayon-petit);
 }
-.champ textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-pale); }
+.champ textarea:focus, .texte-riche:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-pale); }
 .champ textarea[aria-invalid="true"] { border-color: var(--alerte); box-shadow: 0 0 0 1px var(--alerte); }
 .compte-commentaire { margin-top: 4px; }
 .form-commentaire { margin-top: 16px; }
@@ -816,7 +816,7 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
 .formulaire { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--trait); }
 .formulaire-titre { font-weight: 600; margin-bottom: 12px; }
 .champ { margin-bottom: 16px; }
-.champ label { display: block; font-weight: 600; margin-bottom: 4px; }
+.champ label, .champ-nom { display: block; font-weight: 600; margin-bottom: 4px; }
 .champ-aide { color: var(--texte-doux); margin-bottom: 6px; }
 /* Demande 017 : un contour gris fin (1 px) ; le texte ne bouge pas, la marge intérieure gagne le pixel. */
 .champ input {
@@ -1441,6 +1441,29 @@ a.nom-poste:hover { background: var(--surface-douce); }
 .feuille-exemple .f-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 4pt 12pt; padding: 3pt 0; border-top: 0.5pt solid #999; }
 .feuille-exemple .f-nom { font-weight: 600; }
 
+/* ---------- Demande 025 · Les comptes rendus ---------- */
+/* La zone de texte enrichi : le cadre et le texte de N7 ; elle grandit avec le texte. Gras en 600, puces de .regles. */
+.texte-riche { overflow-wrap: anywhere; white-space: pre-wrap; cursor: text; }
+.texte-riche b, .texte-riche strong, .chapitre-lu b { font-weight: 600; }
+.chapitre .choix-pastilles { margin: 4px 0 8px; }
+.chapitre .repli-titre, .chapitre-lu .section-titre { overflow-wrap: anywhere; min-width: 0; }
+.chapitre-lu .message-texte { margin-top: 0; white-space: pre-wrap; }
+.chapitre-lu .decisions { margin-top: 12px; }
+/* « Voir l'action » et « Retirer… » : côte à côte, ou l'un sous l'autre si la place manque. */
+.decisions .suite-action { display: flex; flex-wrap: wrap; gap: 0 24px; align-items: center; margin-top: 0; }
+.decisions .lien-suite { margin-top: 0; }
+.chapitres { margin-bottom: 14px; }
+.lien-bouton[hidden] { display: none; }
+#etat-enregistrement { min-height: 1.5em; }
+/* Le navigateur n'enregistre pas : la phrase reste en haut de l'écran pendant qu'on défile (réglage de .limite-personnes). */
+.pas-enregistre { position: sticky; top: 36px; z-index: 1; padding: 6px 0; background: var(--fond); }
+#fin-brouillon .bouton--principal { margin-top: 12px; }
+#fin-brouillon .erreur-generale:not(:empty) { margin-top: 12px; }
+#note-decision:focus { outline: none; }
+/* La feuille d'un compte rendu (N23) : en hauteur, avec l'interligne du texte courant. Le pixel de côté garde entier le cadre d'une action. */
+.feuille--texte { padding: 0 1px; line-height: 1.5; }
+.feuille--texte .etiquette { padding: 0; }
+
 /* ---------- Impression (demande 016) : la page de liste ou le détail affiché, sans menu, sans bandeau du testeur,
    sans boutons, en texte noir sur fond blanc. Les replis sont ouverts le temps de l'impression (js/app.js). ---------- */
 
@@ -1471,6 +1494,8 @@ a.nom-poste:hover { background: var(--surface-douce); }
   .carte { padding-right: 16px; }
   .carte::after, .repli > summary::after, .personne--lien::after, .action-texte--lien .fin-libelle::after, .bloc-reponse a.carte-titre::after, .bloc-appel a.carte-ligne .carte-titre::after { display: none; }
   .fenetre { display: none !important; }
+  /* Demande 025 : sur le papier, seul un brouillon dit son état. */
+  .etat-reunion--valide { display: none; }
   .carte, .bloc-reponse, .repli, .action, .creneau, .personnes li, .membres li { break-inside: avoid; }
   h1, h2, summary { break-after: avoid; }
 }

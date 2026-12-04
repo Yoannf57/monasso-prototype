@@ -394,6 +394,19 @@
       heureOuRien(a.ancienDebut) && heureOuRien(a.ancienFin);
   }
 
+  // Demande 025 : les réunions et leurs comptes rendus. Le texte d'un chapitre est gardé en lignes et en morceaux, jamais en HTML.
+  function morceauValide(m) { return estTexte(m.texte) && vraiOuRien(m.gras); }
+  function ligneValide(l) { return liste(l.morceaux, morceauValide) && vraiOuRien(l.puce); }
+  function decisionValide(d) {
+    return estId(d.id) && estId(d.actionId) && estId(d.evenementId) && estTexte(d.libelle) && estTexte(d.evenement) &&
+      Array.isArray(d.referents) && d.referents.every(estTexte) && (d.date === "" || dateOuRien(d.date));
+  }
+  function chapitreValide(c) { return estId(c.id) && estTexte(c.titre) && liste(c.lignes, ligneValide) && liste(c.decisions, decisionValide); }
+  function reunionValide(r) {
+    return estId(r.id) && (r.sorte === "bureau" || r.sorte === "ag") && estTexte(r.date) && dateOuRien(r.date) && heureOuRien(r.heure) && texteOuRien(r.lieu) &&
+      (r.etat === "brouillon" || r.etat === "valide") && liste(r.chapitres, chapitreValide) && r.chapitres.length >= 1;
+  }
+
   function reglagesValides(r) {
     return r === undefined || r === null || (typeof r === "object" && !Array.isArray(r) &&
       (r.membresToutLeGroupe === undefined || r.membresToutLeGroupe === null || typeof r.membresToutLeGroupe === "boolean"));
@@ -410,6 +423,7 @@
       (g.sorte === "simple" ? g.evenements === undefined || g.evenements === null || liste(g.evenements, evenementValide) : liste(g.evenements, evenementValide)) &&
       (g.messages === undefined || g.messages === null || liste(g.messages, messageValide)) && reglagesValides(g.reglages) &&
       (g.envois === undefined || g.envois === null || liste(g.envois, envoiValide)) &&
+      (g.reunions === undefined || g.reunions === null || liste(g.reunions, reunionValide)) &&
       (g.avisVolontaires === undefined || g.avisVolontaires === null || liste(g.avisVolontaires, avisValide)) &&
       // jetonsSupprimes : jetons des inscrits d'un événement supprimé (demande 006b), des identifiants et rien d'autre.
       (g.jetonsSupprimes === undefined || g.jetonsSupprimes === null || listeIds(g.jetonsSupprimes)) &&

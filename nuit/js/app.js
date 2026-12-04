@@ -17,12 +17,17 @@
   var Gr = window.Groupes;
   var Ev = window.Evenements;
   var Msg = window.Messages;
+  var Re = window.Reunions;
+  var Tx = window.TexteRiche;
   var CLE = "monasso-prototype-groupes"; // les essais des versions précédentes restent à part
   // Demande 010 : ce que le téléphone de l'invité garde, à part de l'état de l'application : pour chaque lien de question ouvert,
   // les jetons des réponses envoyées depuis ce téléphone. Ni prénom, ni initiale, ni réponse.
   var CLE_INVITE = "monasso-prototype-invite";
   var FOND = "#FFF7EC"; // même valeur que --fond dans style.css
   var etat = charger();
+  // Demande 025 : l'application sait si le navigateur enregistre, pour ne jamais l'écrire à tort.
+  var enregistre = true;      // le dernier enregistrement a réussi
+  var aEnregistrer = false;   // un compte rendu a changé depuis le dernier enregistrement réussi
   // Demande 021 : ce que l'appareil du parent retient pour la fois suivante (prénom, nom, téléphone, e-mail, liens personnels), à part
   // de l'état de l'application ; jamais montré en clair.
   var CLE_VOLONTAIRE = "monasso-prototype-volontaire";
@@ -72,7 +77,7 @@
         if (e && e.version === DONNEES.version && Array.isArray(e.groupes) && e.groupes.length) {
           // Demande 020 : un état gardé avant la 020 voit ses créneaux repris en postes, et il est gardé aussitôt ainsi.
           var aReprendre = e.groupes.some(function (g) { return (g.evenements || []).some(function (x) { return !Array.isArray(x.postes) || x.creneaux.some(function (c) { return !c.posteId; }); }); });
-          Ev.reprendreTout(Gr.rattacherActions(e));
+          Re.reprendre(Ev.reprendreTout(Gr.rattacherActions(e)));
           if (aReprendre) { window.localStorage.setItem(CLE, JSON.stringify(e)); }
           return e;
         }
@@ -81,8 +86,15 @@
     return etatInitial();
   }
 
+  // Rend vrai si le navigateur a enregistré. Sinon, la démo marche quand même ; le compte rendu affiché le dit.
   function sauver() {
-    try { window.localStorage.setItem(CLE, JSON.stringify(etat)); } catch (err) { /* la démo marche quand même */ }
+    try {
+      window.localStorage.setItem(CLE, JSON.stringify(etat));
+      enregistre = true;
+      aEnregistrer = false;
+    } catch (err) { enregistre = false; }
+    majEnregistrement();
+    return enregistre;
   }
 
   function reinitialiser() {
@@ -94,6 +106,7 @@
     try { window.localStorage.removeItem(CLE_VOLONTAIRE); } catch (err) { /* rien */ }
     volontaireGarde = null; noteVolontaire = null;
     etat = etatInitial();
+    aEnregistrer = false;
     annulationFaite = null;
     moisAffiche = null;
     message = null;
@@ -313,13 +326,17 @@
   // Demande 018b, x.rang : « Je m'en occupe », ou la phrase qui le suit, au second rang. Une ligne grise qui porte plusieurs noms, « À prendre »,
   // « Tout le monde », un nom libre ou « Réservée au bureau » (x.suivie) se coupe entre deux mentions, sans point médian en bout ni en début de ligne.
   function htmlLigneAction(x) {
-    var meta = !x.suivie ? x.meta.join(" · ") : '<span class="suite">' + x.meta.map(function (m, i) {
-      return '<span class="suite-part">' + (i ? '<span class="suite-point"> · </span>' : "") + m + "</span>";
-    }).join("") + "</span>";
+    var meta = !x.suivie ? x.meta.join(" · ") : metaSuivie(x.meta);
     var texte = '<p class="action-libelle">' + (x.href ? libelleAvecChevron(x.libelle) : esc(x.libelle)) + "</p>" + (x.meta.length ? '<p class="action-meta">' + meta + "</p>" : "");
     return '<li class="' + classesAction(x.fait, x.retard) + '"' + (x.attributs || "") + ">" +
       (x.href ? '<a class="action-texte action-texte--lien" href="' + x.href + '"' + (x.ici ? ' aria-current="true"' : "") + ">" + texte + "</a>" : '<div class="action-texte">' + texte + "</div>") +
       x.etat + (x.rang || "") + (x.suite || "") + "</li>";
+  }
+  // meta : des mentions déjà écrites (texte échappé).
+  function metaSuivie(meta) {
+    return '<span class="suite">' + meta.map(function (m, i) {
+      return '<span class="suite-part">' + (i ? '<span class="suite-point"> · </span>' : "") + m + "</span>";
+    }).join("") + "</span>";
   }
   function classesAction(fait, retard) { return "action action--ligne action--" + (fait ? "fait" : "a-faire") + (retard ? " action--retard" : ""); }
   function hrefAction(a, e) { return "#evenement/" + esc(e.id) + "/action/" + esc(a.id); }
@@ -1717,23 +1734,24 @@
     var feuille = document.getElementById("feuille");
     if (!feuille) { return; }
     var e = evenementId ? evenementAffiche(evenementId) : null;
-    var page = document.getElementById("page-feuille");
-    if (!e) {
-      feuille.innerHTML = "";
-      feuille.removeAttribute("data-evenement");
-      document.body.classList.remove("avec-feuille");
-      if (page) { page.remove(); }
-      return;
-    }
-    feuille.innerHTML = htmlFeuille(e, contexteVolontaires(e).groupe);
+    if (!e) { poserFeuille("", "", ""); return; }
+    poserFeuille(htmlFeuille(e, contexteVolontaires(e).groupe), "", "@page { size: A4 landscape; margin: 10mm; }");
     feuille.setAttribute("data-evenement", e.id);
-    document.body.classList.add("avec-feuille");
+  }
+  // Demande 025 : la même feuille sert au brouillon d'un compte rendu. html vide : pas de feuille, l'écran s'imprime.
+  function poserFeuille(html, classe, format) {
+    var feuille = document.getElementById("feuille"), page = document.getElementById("page-feuille");
+    feuille.innerHTML = html;
+    feuille.className = "feuille" + (classe ? " " + classe : "");
+    feuille.removeAttribute("data-evenement");
+    document.body.classList.toggle("avec-feuille", !!html);
+    if (!html) { if (page) { page.remove(); } return; }
     if (!page) {
       page = document.createElement("style");
       page.id = "page-feuille";
-      page.textContent = "@page { size: A4 landscape; margin: 10mm; }";
       document.head.appendChild(page);
     }
+    page.textContent = format;
   }
 
   // ---------- Demande 020b : exporter les inscrits ----------
@@ -2522,7 +2540,7 @@
 
   // Affiche les erreurs d'un formulaire (codes des règles → phrases de mots.js) ; rend vrai s'il y en a.
   function montrerErreurs(form, champs, erreurs, textes) {
-    var premier = null;
+    var premier = null, phrase = null;
     champs.forEach(function (n) {
       var code = erreurs && erreurs[n];
       var texte = code ? textes[n + ":" + code] || textes[n] : "";
@@ -2540,9 +2558,10 @@
         // Le contenu refusé est retenu (hors du HTML) : voir contenuRefuse.
         el.contenuRefuse = texte ? el.value : undefined;
       }
-      if (texte && !premier) { premier = saisie ? el : form.querySelector("#champ-" + n + " input"); }
+      if (texte && !premier) { premier = saisie ? el : form.querySelector("#champ-" + n + " input"); phrase = zone; }
     });
-    if (premier) { premier.focus(); }
+    // Le navigateur place le curseur sans tenir compte du bandeau du testeur ni du menu. Une fenêtre passe au-dessus d'eux : rien à y ajuster.
+    if (premier) { premier.focus(); if (!form.closest("dialog")) { amenerErreurALEcran(form, phrase); } }
     return !!premier;
   }
 
@@ -2929,6 +2948,12 @@
       (geste ? '<div class="fiche-geste">' + geste + "</div>" : "") + "</li>";
   }
 
+  // Demande 025 : pour le bureau seul, la réunion où l'action a été décidée.
+  function lienReunion(a) {
+    var r = Re.reunionDeLAction(G(), moi(), a.id);
+    return r ? '<p><a class="lien-suite" id="voir-reunion" href="' + hrefReunion(r) + '">' + esc(M("voirLaReunion", { date: jourEcrit(r.date, fmtJourMoisLong) })) + "</a></p>" : "";
+  }
+
   function ecranFicheAction(e, a) {
     var limite = L.dateLimite(a, e);
     // Une échéance à date précise a la date pour nom : elle ne s'écrit qu'une fois.
@@ -2949,6 +2974,7 @@
           '<button type="button" class="lien-bouton lien-bouton--ligne" data-evenement="' + esc(e.id) + '" data-modifier-commentaire="' + esc(a.id) + '">' + esc(M("modifierLeCommentaire")) + "</button>") +
       "</section>" +
       (Ev.lireDate(a.creeeLe) ? '<p class="discret creee-le">' + esc(M("actionCreeeLe", { jour: jourEcrit(a.creeeLe, fmtJourMoisAnnee) })) + "</p>" : "") +
+      lienReunion(a) +
       (peutModifier(e) ? '<p><a class="lien-suite" id="modifier-action" href="' + hrefAction(a, e) + '/modifier">' + esc(M("modifierLAction")) + "</a></p>" : "");
     return { titre: a.libelle, onglet: "evenements", html: html, liste: { sorte: "actions", evenement: e.id, ouvert: hrefAction(a, e) } };
   }
@@ -3472,13 +3498,12 @@
 
   // Envoi refusé (demande 007d) : le premier choix ou champ en erreur se place entre le bandeau du testeur et la bande
   // du bouton, avec sa phrase. Plus haut que la place libre (longue liste) : son début, ou sa phrase si elle est plus bas.
-  function amenerErreurALEcran(form) {
-    var phrase = Array.prototype.filter.call(form.querySelectorAll(".champ-erreur"), function (z) { return z.textContent && z.getClientRects().length; })[0];
+  // laquelle : la phrase du champ où est le curseur ; sans elle, la première du formulaire.
+  function amenerErreurALEcran(form, laquelle) {
+    var phrase = laquelle || Array.prototype.filter.call(form.querySelectorAll(".champ-erreur"), function (z) { return z.textContent && z.getClientRects().length; })[0];
     if (!phrase) { return; }
-    var bandeau = document.querySelector(".demo-bandeau"), bande = document.getElementById("bande-action");
-    var haut = (bandeau ? bandeau.getBoundingClientRect().bottom : 0) + 8;
-    var bas = (bande ? bande.getBoundingClientRect().top : window.innerHeight) - 8;
-    var bloc = (phrase.closest(".champ, .choix") || phrase).getBoundingClientRect(), p = phrase.getBoundingClientRect();
+    var place = placeLibre(), haut = place.haut, bas = place.bas;
+    var bloc = (phrase.closest(".champ, .choix, .champ-deux-jours, .ligne-creneau") || phrase).getBoundingClientRect(), p = phrase.getBoundingClientRect();
     var de = bloc.top, a = bloc.bottom;
     if (a - de > bas - haut) { if (p.bottom - de <= bas - haut) { a = de + (bas - haut); } else { de = p.top; a = p.bottom; } }
     if (de < haut) { window.scrollBy(0, de - haut); }
@@ -4009,12 +4034,18 @@
     else if (erreur.textContent === M("msgComErreurLong")) { erreur.textContent = ""; }
   }
 
-  // Un élément est amené entre le bandeau du testeur et la bande du bouton (ou le menu), s'il n'y est pas déjà.
+  // Entre le bandeau du testeur et la bande du bouton (ou le menu).
+  function placeLibre() {
+    var bandeau = document.querySelector(".demo-bandeau"), bande = document.getElementById("bande-action"), menu = document.getElementById("onglets");
+    return {
+      haut: (bandeau ? bandeau.getBoundingClientRect().bottom : 0) + 8,
+      bas: (bande ? bande.getBoundingClientRect().top : menu && !menu.hidden && !ORDI.matches ? menu.getBoundingClientRect().top : window.innerHeight) - 8
+    };
+  }
+  // Un élément est amené dans cette place libre, s'il n'y est pas déjà.
   function amenerALEcran(el) {
     if (!el || !el.getClientRects().length) { return; }
-    var bandeau = document.querySelector(".demo-bandeau"), bande = document.getElementById("bande-action"), menu = document.getElementById("onglets");
-    var haut = (bandeau ? bandeau.getBoundingClientRect().bottom : 0) + 8;
-    var bas = (bande ? bande.getBoundingClientRect().top : menu && !menu.hidden && !ORDI.matches ? menu.getBoundingClientRect().top : window.innerHeight) - 8;
+    var place = placeLibre(), haut = place.haut, bas = place.bas;
     var r = el.getBoundingClientRect();
     if (r.bottom > bas) { window.scrollBy(0, r.bottom - bas); }
     else if (r.top < haut) { window.scrollBy(0, r.top - haut); }
@@ -4170,7 +4201,7 @@
       '<span class="carte-etiquette">' + esc(M("equipes")) + "</span>" +
       '<span class="carte-titre">' + esc(Mn("nEquipes", equipes.length)) + "</span>" +
       (equipes.length ? '<span class="carte-quand">' + esc(equipes.map(nomEquipe).join(", ")) + "</span>" : "") + "</a>" +
-      sectionReglage() +
+      carteReunions() + sectionReglage() +
       '<section class="section"><h2 class="section-titre">' + esc(M("apparence")) + "</h2>" +
       '<p class="discret">' + esc(M("apparenceTexte")) + "</p>" +
       '<a class="lien-suite" href="#charte">' + esc(M("voirLaCharte")) + "</a></section>" +
@@ -4288,6 +4319,8 @@
     if (id === moi().id && Gr.gestionnaires(g).length > 1 && refuserPourCommentaire(form, function (a) {
       return !Ev.peutChangerEtat(g, { id: id, role: saisie.role }, a);
     })) { return; }
+    // Demande 025 : quitter soi-même le bureau ferait perdre l'action commencée dans un compte rendu.
+    if (id === moi().id && Gr.gestionnaires(g).length > 1 && saisie.role !== "bureau" && refuserPourActionCommencee(form)) { return; }
     var r = id ? Gr.modifierPersonne(g, id, saisie) : Gr.ajouterPersonne(g, saisie);
     if (montrerErreurs(form, ["prenom", "nom", "contact", "role"], r.erreurs || {}, TEXTES_PERSONNE())) { return; }
     if (r.raison === "dernier-gestionnaire") { erreurGenerale(form, M("dernierGestionnaire")); return; }
@@ -4313,6 +4346,7 @@
     erreurGenerale(form, "");
     // Demande 018, essai 3 : se retirer soi-même fait disparaître tous ses champs.
     if (x.id === moi().id && refuserPourCommentaire(form, function () { return true; })) { return; }
+    if (x.id === moi().id && refuserPourActionCommencee(form)) { return; }
     confirmer(M("confirmerRetrait", { nom: Gr.nomComplet(x) }), M("fenetreRetirerPersonne"), function () {
       var r = Gr.retirerPersonne(g, x.id);
       if (!r.ok) { erreurGenerale(form, M("dernierGestionnaire")); return; }
@@ -4413,6 +4447,480 @@
       aller("#equipes");
     });
   }
+
+  // ---------- Demande 025 : les réunions et leurs comptes rendus ----------
+  // Association seulement, et le bureau seul : pour les autres, ni carte, ni lien, ni écran. Chaque geste est contrôlé une seconde fois par les
+  // règles (js/reunions.js). Le texte d'un chapitre n'est jamais gardé ni relu comme du HTML (js/texte-riche.js).
+
+  var fmtJourMoisLong = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  var actionsCommencees = {};  // par réunion : l'action commencée (un texte tapé, pas encore ajouté), jusqu'à un rechargement de la page
+  var chapitresOuverts = {};   // les chapitres dépliés, retrouvés ainsi au retour sur l'écran
+  var chapitreVise = null;     // au prochain dessin d'un brouillon : { chapitre, note } ; note : la phrase d'après « Ajouter l'action »
+  var curseurTexte = null;     // le dernier curseur posé dans une zone de texte enrichi : { zone, choix }
+  var frappe = { minuteur: null, derniere: 0 };
+
+  function hrefReunion(r, suite) { return "#reunion/" + esc(r.id) + (suite ? "/" + suite : ""); }
+  function sorteReunion(r) { return M(r.sorte === "ag" ? "reunionAG" : "reunionBureau"); }
+  function titreReunion(r) { return M("reunionDu", { sorte: sorteReunion(r), date: jourEcrit(r.date, fmtJourMoisLong) }); }
+  function quandReunion(r) { return [r.heure ? heureLisible(r.heure) : "", r.lieu].filter(Boolean).join(" · "); }
+  function etatReunion(r) { return M(r.etat === "valide" ? "compteRenduValide" : "compteRenduBrouillon"); }
+  // La réunion de l'écran affiché, si cette personne peut la voir.
+  function reunionAffichee() {
+    var m = /^reunion\/([^/]+)/.exec(adresseActuelle());
+    return m ? Re.trouver(G(), moi(), decodeURIComponent(m[1])) : null;
+  }
+
+  function carteReunions() {
+    if (!Re.peutVoir(G(), moi())) { return ""; }
+    return '<a class="carte" id="carte-reunions" href="#reunions"><span class="carte-etiquette">' + esc(M("reunions")) + "</span>" +
+      '<span class="carte-titre">' + esc(Mn("nReunions", Re.reunions(G(), moi()).length)) + "</span></a>";
+  }
+
+  function ecranReunions() {
+    var liste = Re.reunions(G(), moi());
+    var html = retour(hrefGroupe(), M("ongletGroupe")) + entete(G().nom, M("reunions"), esc(Mn("nReunions", liste.length))) +
+      '<a class="bouton bouton--principal" id="creer-reunion" href="#reunion/nouvelle">' + esc(M("creerUneReunion")) + "</a>" +
+      '<div class="section">' + (liste.length ? liste.map(function (r) {
+        return '<a class="carte" href="' + hrefReunion(r) + '"><span class="carte-titre">' + esc(sorteReunion(r)) + "</span>" +
+          '<span class="carte-quand">' + esc([majuscule(fmtLongAnnee.format(Ev.lireDate(r.date))), quandReunion(r)].filter(Boolean).join(" · ")) + "</span>" +
+          '<span class="carte-infos">' + etiquette(etatReunion(r)) + "</span></a>";
+      }).join("") : etatVide("panneau", M("aucuneReunion"), esc(M("aucuneReunionAide")))) + "</div>";
+    return { titre: M("reunions"), onglet: "groupe", html: html };
+  }
+
+  // r : la réunion à modifier ; sans elle, une nouvelle. data-garde-saisie : un texte commencé ici est retrouvé au retour (voir garderBrouillon).
+  function ecranFormReunion(r) {
+    var valeur = function (v) { return v ? ' value="' + esc(v) + '"' : ""; }, titre = M(r ? "modifierLaReunion" : "creerUneReunion");
+    var html = (r ? retour(hrefReunion(r), titreReunion(r)) : retour("#reunions", M("reunions"))) + entete(G().nom, titre) +
+      '<form class="form-reunion" data-reunion="' + (r ? esc(r.id) : "") + '" data-garde-saisie novalidate>' +
+      choix("sorte-reunion", M("champSorteReunion"), [{ valeur: "bureau", titre: M("reunionBureau") }, { valeur: "ag", titre: M("reunionAG") }], r ? [r.sorte] : []) +
+      champ("date-reunion", M("champDateEvenement"), valeur(r ? r.date : Ev.ecrireDate(L.aujourdhui())), "", "date") +
+      champ("heure-reunion", M("champDebutEvenement"), valeur(r && r.heure), "", "time") +
+      champ("lieu-reunion", M("champLieuEvenement"), 'autocomplete="off" autocapitalize="sentences" maxlength="60"' + valeur(r && r.lieu), "") +
+      '<button type="submit" class="bouton bouton--principal">' + esc(M(r ? "enregistrerLaReunion" : "creerLaReunion")) + "</button></form>";
+    return { titre: titre, onglet: "groupe", html: html };
+  }
+
+  function envoyerReunion(form) {
+    if (form.hasAttribute("data-envoye")) { return; } // deux touchers de suite : une seule réunion
+    var id = form.getAttribute("data-reunion"), el = form.elements;
+    var saisie = { sorte: valeurRadio(form, "sorte-reunion"), date: el["date-reunion"].value, heure: el["heure-reunion"].value, lieu: el["lieu-reunion"].value };
+    var r = id ? Re.modifier(G(), moi(), id, saisie) : Re.creer(G(), moi(), saisie, { bureau: M("chapitresBureau"), ag: M("chapitresAG") });
+    var e = r.erreurs || {};
+    if (montrerErreurs(form, ["sorte-reunion", "date-reunion", "lieu-reunion"], { "sorte-reunion": e.sorte, "date-reunion": e.date, "lieu-reunion": e.lieu },
+      { "sorte-reunion": M("erreurSorteReunion"), "date-reunion": M("erreurDateVide"), "lieu-reunion": M("erreurNomGroupeLong") })) { return; }
+    if (!r.ok) { rendre({ focus: true }); return; }
+    form.setAttribute("data-envoye", "");
+    garderCompteRendu();
+    if (!id) { chapitreVise = { chapitre: r.reunion.chapitres[0].id }; }
+    aller("#reunion/" + r.reunion.id);
+  }
+
+  // ----- Enregistrer pendant la frappe -----
+  // Le texte est dans l'état de l'application à chaque lettre, et dans le navigateur une demi-seconde après au plus tard, même sans pause ;
+  // aussi dès qu'on quitte l'écran, l'appli ou la page. « Enregistré. » ne s'écrit que si le navigateur l'a vraiment fait.
+
+  function garderCompteRendu() { aEnregistrer = true; return sauver(); }
+  function ecritureEnCours() { return Date.now() - frappe.derniere < 400; }
+  function compteRenduTape() {
+    aEnregistrer = true;
+    frappe.derniere = Date.now();
+    majEnregistrement();
+    if (!frappe.minuteur) { frappe.minuteur = setTimeout(finFrappe, 500); }
+  }
+  function finFrappe() {
+    frappe.minuteur = null;
+    if (aEnregistrer) { sauver(); } else { majEnregistrement(); }
+    if (ecritureEnCours()) { frappe.minuteur = setTimeout(finFrappe, 500); }
+  }
+  function majEnregistrement() {
+    var z = document.getElementById("etat-enregistrement");
+    if (!z) { return; }
+    var t = M(!enregistre ? "compteRenduPasEnregistre" : aEnregistrer || ecritureEnCours() ? "compteRenduEnCours" : "compteRenduEnregistre");
+    z.className = enregistre ? "discret" : "texte-alerte pas-enregistre";
+    if (enregistre) { z.removeAttribute("role"); } else { z.setAttribute("role", "alert"); }
+    if (z.textContent !== t) { z.textContent = t; }
+  }
+  window.addEventListener("pagehide", function () { if (aEnregistrer) { sauver(); } });
+  document.addEventListener("visibilitychange", function () { if (document.hidden && aEnregistrer) { sauver(); } });
+  window.addEventListener("beforeunload", function (ev) {
+    if (aEnregistrer && !sauver()) { ev.preventDefault(); ev.returnValue = ""; }
+  });
+
+  // Le même prototype ouvert dans un autre onglet du navigateur (« Voir l'action », par exemple) : chacun reprend ce que l'autre enregistre, pour
+  // que le premier geste fait à côté n'efface pas le texte d'ici.
+  window.addEventListener("storage", function (ev) {
+    if (ev.key !== CLE || !ev.newValue || aEnregistrer) { return; }
+    var lu = charger();
+    lu.groupeActif = etat.groupeActif; // chaque onglet garde son groupe et sa personne
+    lu.personneActive = etat.personneActive;
+    etat = lu;
+  });
+
+  // ----- Lire un compte rendu : l'écran d'un compte rendu validé, et le papier -----
+
+  function titreChapitre(r, c) { return M("chapitreNumerote", { n: r.chapitres.indexOf(c) + 1, titre: c.titre.trim() || M("chapitreSansTitre") }); }
+  function enteteReunion(r) {
+    var quand = quandReunion(r);
+    return '<header class="entete"><p class="surtitre">' + esc(G().nom) + '</p><h1 tabindex="-1">' + esc(titreReunion(r)) + "</h1>" +
+      (quand ? '<p class="sous-titre">' + esc(quand) + "</p>" : "") + '<p class="sous-titre etat-reunion--' + esc(r.etat) + '">' + etiquette(etatReunion(r)) + "</p></header>";
+  }
+  function htmlCompteRendu(r, papier) {
+    return enteteReunion(r) + r.chapitres.map(function (c) {
+      return '<section class="section chapitre-lu"><h2 class="section-titre">' + esc(titreChapitre(r, c)) + "</h2>" +
+        (Tx.estVide(c.lignes) ? "" : '<div class="message-texte">' + Tx.html(c.lignes, true) + "</div>") + htmlDecisions(c, papier ? "papier" : "lecture") + "</section>";
+    }).join("");
+  }
+
+  // Ce qui a été décidé ce jour-là, tel quel ; « Voir l'action » tant qu'elle existe. ou : "papier", "lecture" ou "brouillon".
+  function htmlDecisions(c, ou) {
+    return !c.decisions.length ? "" : '<ul class="actions decisions">' + c.decisions.map(function (d) {
+      var e = L.trouverEvenement(G(), d.evenementId), a = e ? Ev.trouverAction(e, d.actionId) : null;
+      var meta = [d.evenement, nomsEnPhrase(d.referents) || M("actionAPrendre"), d.date ? M("actionDecideePourLe", { jour: jourEcrit(d.date, fmtJourMoisAnnee) }) : M("echeanceSansDate")];
+      var suite = (a && ou !== "papier" ? '<a class="lien-suite" href="' + hrefAction(a, e) + '">' + esc(M("voirLAction")) + "</a>" : "") +
+        (ou === "brouillon" ? '<button type="button" class="lien-bouton lien-bouton--ligne" data-retirer-decision="' + esc(d.id) + '">' + esc(M("retirerDuCompteRendu")) + "</button>" : "");
+      return '<li class="action action--ligne"><div class="action-texte"><p class="surtitre">' + esc(M("actionDecidee")) + '</p><p class="action-libelle">' + esc(d.libelle) + "</p>" +
+        '<p class="action-meta">' + metaSuivie(meta.map(esc)) + "</p></div>" + (suite ? '<div class="suite-action">' + suite + "</div>" : "") + "</li>";
+    }).join("") + "</ul>";
+  }
+
+  // ----- Le brouillon -----
+
+  function htmlChapitre(r, c) {
+    var id = esc(c.id), pastille = function (forme, cle) {
+      return '<button type="button" class="choix-pastille" data-forme="' + forme + '" aria-pressed="false">' + esc(M(cle)) + "</button>";
+    };
+    return '<details class="repli chapitre" id="chapitre-' + id + '" data-chapitre="' + id + '"' + (chapitresOuverts[c.id] ? " open" : "") + ">" +
+      '<summary><span class="repli-titres"><span class="repli-titre">' + esc(titreChapitre(r, c)) + "</span></span></summary>" +
+      '<div class="repli-corps repli-corps--formulaire">' +
+      champ("titre-" + id, M("champTitreChapitre"), 'data-titre-chapitre autocomplete="off" autocapitalize="sentences" value="' + esc(c.titre) + '"', "") +
+      '<div class="champ"><p class="champ-nom" id="nom-texte-' + id + '">' + esc(M("champTexteChapitre")) + "</p>" +
+      '<div class="choix-pastilles">' + pastille("bold", "mettreEnGras") + pastille("insertUnorderedList", "faireUneListe") + "</div>" +
+      '<div class="texte-riche" id="champ-texte-' + id + '" contenteditable="true" role="textbox" aria-multiline="true" autocapitalize="sentences" aria-labelledby="nom-texte-' + id + '">' +
+      Tx.html(c.lignes) + "</div></div>" + htmlDecisions(c, "brouillon") +
+      '<p><a class="lien-suite" href="' + hrefReunion(r, "action") + '" data-decider>' + esc(M("ajouterUneAction")) + "</a></p>" +
+      '<button type="button" class="lien-bouton lien-bouton--ligne" data-supprimer-chapitre' + (r.chapitres.length < 2 ? " hidden" : "") + ">" + esc(M("supprimerCeChapitre")) + "</button>" +
+      "</div></details>";
+  }
+
+  function ecranBrouillon(r) {
+    if (chapitreVise) { chapitresOuverts[chapitreVise.chapitre] = true; }
+    var html = retour("#reunions", M("reunions")) + enteteReunion(r) + '<p id="etat-enregistrement"></p>' +
+      '<p><a class="lien-suite" id="modifier-reunion" href="' + hrefReunion(r, "modifier") + '">' + esc(M("modifierLaReunion")) + "</a></p>" +
+      '<div class="chapitres" id="chapitres">' + r.chapitres.map(function (c) { return htmlChapitre(r, c); }).join("") + "</div>" +
+      '<div id="fin-brouillon"><button type="button" class="bouton bouton--secondaire" data-ajouter-chapitre>' + esc(M("ajouterUnChapitre")) + "</button>" +
+      '<p class="erreur-generale" role="alert"></p><button type="button" class="bouton bouton--principal" data-valider-reunion>' + esc(M("validerLeCompteRendu")) + "</button></div>";
+    return { titre: titreReunion(r), onglet: "groupe", html: html, apres: function () { majEnregistrement(); remplirFeuilleReunion(); viserChapitre(); } };
+  }
+
+  // Après « Créer la réunion » : le curseur dans le texte du premier chapitre. Après « Ajouter l'action » : sa phrase, sous l'action.
+  function viserChapitre() {
+    var v = chapitreVise, d = v && document.getElementById("chapitre-" + v.chapitre);
+    chapitreVise = null;
+    if (!d) { return; }
+    if (!v.note) { d.querySelector(".texte-riche").focus({ preventScroll: true }); d.scrollIntoView({ block: "nearest" }); return; }
+    d.querySelector(".decisions").insertAdjacentHTML("afterend", '<p class="message-ok" id="note-decision" role="status" tabindex="-1">' + esc(v.note) + "</p>");
+    var note = document.getElementById("note-decision");
+    note.focus({ preventScroll: true });
+    note.scrollIntoView({ block: "center" });
+  }
+
+  function ecranReunion(id, sous, reste) {
+    if (!Re.peutVoir(G(), moi()) || reste) { return introuvable(); }
+    if (id === "nouvelle" && !sous) { return ecranFormReunion(null); }
+    var r = Re.trouver(G(), moi(), id);
+    if (!r || (sous && sous !== "modifier" && sous !== "action")) { return introuvable(); }
+    if (sous && r.etat === "valide") { location.replace("#reunion/" + r.id); return null; }
+    if (sous) { return sous === "modifier" ? ecranFormReunion(r) : ecranDecision(r); }
+    if (r.etat !== "valide") { return ecranBrouillon(r); }
+    return { titre: titreReunion(r), onglet: "groupe", html: retour("#reunions", M("reunions")) + htmlCompteRendu(r) +
+      '<div class="section"><button type="button" class="bouton bouton--principal" data-imprimer-reunion>' + esc(M("imprimerLeCompteRendu")) + "</button>" +
+      '<button type="button" class="bouton bouton--secondaire" data-rouvrir-reunion>' + esc(M("rouvrirLeCompteRendu")) + "</button></div>", apres: remplirFeuilleReunion };
+  }
+
+  // Le papier d'un compte rendu, brouillon ou validé ; refait au moment d'imprimer, avec la dernière lettre tapée.
+  function remplirFeuilleReunion() {
+    var r = /^reunion\/[^/]+$/.test(adresseActuelle()) ? reunionAffichee() : null;
+    if (r) { poserFeuille(htmlCompteRendu(r, true), "feuille--texte", "@page { size: A4 portrait; margin: 15mm; }"); }
+  }
+  window.addEventListener("beforeprint", remplirFeuilleReunion);
+
+  // Aucun geste ne redessine un autre chapitre : le texte, le curseur et « annuler la frappe » y restent.
+  function majChapitres(r) {
+    r.chapitres.forEach(function (c) {
+      var d = document.getElementById("chapitre-" + c.id);
+      if (!d) { return; }
+      d.querySelector(".repli-titre").textContent = titreChapitre(r, c);
+      d.querySelector("[data-supprimer-chapitre]").hidden = r.chapitres.length < 2;
+    });
+  }
+  // Le chapitre où se trouve cet élément : { reunion, chapitre, bloc }.
+  function chapitreDe(el) {
+    var bloc = el.closest("[data-chapitre]"), r = bloc ? reunionAffichee() : null, c = r && Re.trouverChapitre(r, bloc.getAttribute("data-chapitre"));
+    return c ? { reunion: r, chapitre: c, bloc: bloc } : null;
+  }
+
+  function suivreChapitre(zone) {
+    var x = chapitreDe(zone);
+    if (!x) { return; }
+    var titre = zone.hasAttribute("data-titre-chapitre");
+    if (!Re.ecrire(G(), moi(), x.reunion.id, x.chapitre.id, titre ? { titre: zone.value } : { lignes: Tx.lire(zone) }).ok) { return; }
+    if (titre) { majChapitres(x.reunion); }
+    compteRenduTape();
+    montrerLigneEcrite(zone);
+  }
+  // Le navigateur n'enregistre pas : la phrase qui reste en haut de l'écran ne cache pas ce qu'on écrit.
+  function montrerLigneEcrite(champ) {
+    var phrase = document.querySelector(".pas-enregistre"), s = window.getSelection(), n = s.anchorNode, i = s.anchorOffset, r = champ.getClientRects();
+    if (!phrase) { return; }
+    if (champ.classList.contains("texte-riche")) {
+      if (!n || n.nodeType !== 3 || !i) { return; } // une ligne encore vide : la lettre suivante la montrera
+      var lettre = document.createRange();
+      lettre.setStart(n, i - 1);
+      lettre.setEnd(n, i);
+      r = lettre.getClientRects();
+    }
+    var cache = r.length ? phrase.getBoundingClientRect().bottom + 8 - r[r.length - 1].top : 0;
+    if (cache > 0) { window.scrollBy(0, -cache); }
+  }
+
+  function ajouterUnChapitre() {
+    var r = reunionAffichee(), o = r ? Re.ajouterChapitre(G(), moi(), r.id) : { ok: false };
+    if (!o.ok) { rendre({ focus: true }); return; }
+    garderCompteRendu();
+    chapitresOuverts[o.chapitre.id] = true;
+    document.getElementById("chapitres").insertAdjacentHTML("beforeend", htmlChapitre(r, o.chapitre));
+    majChapitres(r);
+    habillerLiens();
+    var d = document.getElementById("chapitre-" + o.chapitre.id);
+    d.querySelector("[data-titre-chapitre]").focus({ preventScroll: true });
+    d.scrollIntoView({ block: "center" });
+  }
+
+  // Un chapitre où la personne a écrit quelque chose (un texte, un titre à elle, une action) demande une confirmation.
+  function supprimerUnChapitre(bouton) {
+    var x = chapitreDe(bouton);
+    if (!x) { return; }
+    var c = x.chapitre, titre = c.titre.trim(), pose = M("chapitresBureau").concat(M("chapitresAG")).indexOf(titre) >= 0;
+    var faire = function () {
+      var voisin = x.bloc.nextElementSibling || x.bloc.previousElementSibling, dedans = x.bloc.contains(document.activeElement);
+      if (!Re.supprimerChapitre(G(), moi(), x.reunion.id, c.id).ok) { rendre({ focus: true }); return; }
+      garderCompteRendu();
+      x.bloc.remove();
+      majChapitres(x.reunion);
+      if (dedans && voisin) { voisin.querySelector("summary").focus(); }
+    };
+    if (Tx.estVide(c.lignes) && !c.decisions.length && (!titre || pose)) { faire(); return; }
+    confirmer(M(c.decisions.length ? "confirmerSuppressionChapitreActions" : "confirmerSuppressionChapitre", { titre: titre || M("chapitreSansTitre") }), M("fenetreSupprimerChapitre"), faire);
+  }
+
+  function retirerUneDecision(bouton) {
+    var x = chapitreDe(bouton), id = bouton.getAttribute("data-retirer-decision");
+    var d = x ? x.chapitre.decisions.filter(function (y) { return y.id === id; })[0] : null;
+    if (!d) { return; }
+    confirmer(M("confirmerRetraitCompteRendu", { libelle: d.libelle }), M("fenetreRetirerAction"), function () {
+      if (!Re.retirerDecision(G(), moi(), x.reunion.id, x.chapitre.id, id).ok) { rendre({ focus: true }); return; }
+      garderCompteRendu();
+      var liste = x.bloc.querySelector(".decisions"), dedans = x.bloc.contains(document.activeElement), note = document.getElementById("note-decision");
+      if (note) { note.remove(); }
+      bouton.closest("li").remove();
+      if (!liste.children.length) { liste.remove(); }
+      if (dedans) { x.bloc.querySelector("[data-decider]").focus({ preventScroll: true }); }
+    });
+  }
+
+  function validerReunion() {
+    var r = reunionAffichee();
+    if (!r || refuserPourActionCommencee(document.getElementById("fin-brouillon"), r)) { return; }
+    if (!Re.valider(G(), moi(), r.id).ok) { rendre({ focus: true }); return; }
+    // Le navigateur n'enregistre pas : rien n'est figé, et la phrase le dit en haut de l'écran.
+    if (!garderCompteRendu()) { Re.rouvrir(G(), moi(), r.id); return; }
+    rendre({ focus: true, neuf: true });
+  }
+  function rouvrirReunion() {
+    var r = reunionAffichee();
+    if (r && Re.rouvrir(G(), moi(), r.id).ok) { garderCompteRendu(); }
+    rendre({ focus: true, neuf: true });
+  }
+
+  // ----- Le texte enrichi : le gras et la liste à puces, rien d'autre -----
+
+  function zoneTexte(el) { return el && el.closest ? el.closest(".texte-riche") : null; }
+  function majFormes() {
+    Array.prototype.forEach.call(document.querySelectorAll("#vue [data-forme]"), function (b) {
+      var zone = b.closest(".champ").querySelector(".texte-riche");
+      b.setAttribute("aria-pressed", String(!!curseurTexte && curseurTexte.zone === zone && document.queryCommandState(b.getAttribute("data-forme"))));
+    });
+  }
+  document.addEventListener("selectionchange", function () {
+    var s = window.getSelection(), n = s.rangeCount ? s.anchorNode : null, zone = n && zoneTexte(n.nodeType === 1 ? n : n.parentElement);
+    if (!zone || !zone.contains(s.focusNode)) { return; }
+    curseurTexte = { zone: zone, choix: s.getRangeAt(0).cloneRange() };
+    majFormes();
+  });
+
+  // Agit sur le texte choisi, ou sur ce qu'on va taper. Le curseur ne bouge pas : le navigateur le perd quand il fait une liste, on le remet.
+  function mettreEnForme(bouton) {
+    var zone = bouton.closest(".champ").querySelector(".texte-riche"), s = window.getSelection(), forme = bouton.getAttribute("data-forme"), gras = null;
+    if (document.activeElement !== zone) {
+      // Le navigateur garde en général le texte choisi quand le curseur passe sur un bouton ; sinon, le dernier noté.
+      var avant = s.rangeCount && zone.contains(s.anchorNode) && zone.contains(s.focusNode) ? s.getRangeAt(0).cloneRange() : curseurTexte && curseurTexte.zone === zone ? curseurTexte.choix : null;
+      zone.focus({ preventScroll: true });
+      // Reposer le curseur fait oublier au navigateur un gras allumé ou éteint sans rien taper : le bouton le dit encore.
+      if (avant) { gras = bouton.closest(".champ").querySelector('[data-forme="bold"]').getAttribute("aria-pressed") === "true"; s.removeAllRanges(); s.addRange(avant); } else { s.selectAllChildren(zone); s.collapseToEnd(); }
+    }
+    document.execCommand("styleWithCSS", false, false);
+    if (forme === "insertUnorderedList") { faireListe(zone, s, gras === null ? document.queryCommandState("bold") : gras); } else { document.execCommand(forme); }
+    majFormes();
+  }
+
+  // Toutes les lignes choisies deviennent des puces ; si elles le sont déjà toutes, elles redeviennent des lignes. Une ligne à la fois : sur un choix
+  // mêlé, le navigateur échange les deux.
+  // gras : le gras d'avant. Faire une liste déplace le curseur, et le navigateur reprend alors le gras de la lettre d'avant : il est remis.
+  function faireListe(zone, s, gras) {
+    var remettre = function () {
+      if (s.isCollapsed && document.queryCommandState("bold") !== gras) { document.execCommand("bold"); }
+    };
+    var de = Tx.position(zone, s.anchorNode, s.anchorOffset), a = Tx.position(zone, s.focusNode, s.focusOffset);
+    if (!de || !a) { return; }
+    var poser = function (x, y) { x = Tx.lieu(zone, x); y = Tx.lieu(zone, y); s.setBaseAndExtent(x[0], x[1], y[0], y[1]); };
+    var premiere = Math.min(de.ligne, a.ligne), choisies = Tx.lire(zone).slice(premiere, Math.max(de.ligne, a.ligne) + 1);
+    var toutes = choisies.every(function (l) { return l.puce; });
+    if (!choisies.length) { document.execCommand("insertUnorderedList"); remettre(); return; }
+    choisies.forEach(function (l, i) {
+      if (!!l.puce !== toutes) { return; }
+      poser({ ligne: premiere + i, lettre: 0 }, { ligne: premiere + i, lettre: 0 });
+      document.execCommand("insertUnorderedList");
+    });
+    poser(de, a);
+    remettre();
+  }
+
+  // Ce qui entre dans la zone : des lettres et des retours à la ligne. Un texte collé perd tout le reste ; un texte déposé à la souris et les
+  // autres mises en forme du navigateur (italique, souligné, lien…) sont refusés.
+  function collerTexte(ev) {
+    var zone = zoneTexte(ev.target);
+    if (!zone) { return; }
+    ev.preventDefault();
+    var d = ev.clipboardData, t = d ? d.getData("text/plain") : "";
+    // Un logiciel qui ne donne que du HTML : ses mots sont lus dans un document à part, où rien ne s'exécute ni ne se charge.
+    if (!t && d && d.getData("text/html")) { t = Tx.brut(Tx.lire(new DOMParser().parseFromString(d.getData("text/html"), "text/html").body)); }
+    if (t) { document.execCommand("insertText", false, t.replace(/\r\n?/g, "\n")); }
+  }
+  document.addEventListener("paste", collerTexte);
+  ["drop", "dragstart"].forEach(function (nom) {
+    document.addEventListener(nom, function (ev) { if (zoneTexte(ev.target.nodeType === 1 ? ev.target : ev.target.parentElement)) { ev.preventDefault(); } });
+  });
+  document.addEventListener("beforeinput", function (ev) {
+    if (zoneTexte(ev.target) && /^(format(?!Bold)|insertFrom(Paste|Drop)|insertLink|insertHorizontalRule|insertOrderedList)/.test(ev.inputType)) { ev.preventDefault(); }
+  });
+  // Si le navigateur ajoute de lui-même autre chose que du gras et des puces (une couleur, une taille), la zone est réécrite, curseur compris.
+  function suivreTexte(zone, ev) {
+    suivreChapitre(zone);
+    if (ev.isComposing || !zone.querySelector("[style], [class]:not(.regles), :not(div):not(p):not(br):not(b):not(strong):not(ul):not(li)")) { return; }
+    var s = window.getSelection(), p = s.rangeCount ? Tx.position(zone, s.focusNode, s.focusOffset) : null;
+    zone.innerHTML = Tx.html(Tx.lire(zone));
+    if (p) { var x = Tx.lieu(zone, p); s.collapse(x[0], x[1]); }
+  }
+
+  // ----- Ajouter une action -----
+
+  // Un texte tapé, pas encore ajouté. Des espaces seuls ne comptent pas.
+  function actionCommencee(r) {
+    var x = actionsCommencees[r.id];
+    return !!x && !!((x.libelle || "").trim() || (x.referents.indexOf("tous") < 0 && (x.exterieur || "").trim()));
+  }
+  // « Ajoutez ou effacez d'abord l'action commencée. » et le lien pour la reprendre, au-dessus du bouton du bloc. r : cette réunion seulement ;
+  // sans elle, toutes celles du groupe (quitter soi-même le bureau ou l'association).
+  function refuserPourActionCommencee(bloc, r) {
+    var trouvee = Re.reunions(G(), moi()).filter(function (x) { return (!r || x === r) && x.etat !== "valide" && actionCommencee(x); })[0];
+    if (!trouvee) { return false; }
+    var zone = bloc.querySelector(".erreur-generale");
+    zone.innerHTML = esc(M("actionCommenceeDAbord")) + '<br><a class="lien-suite" href="' + hrefReunion(trouvee, "action") + '">' + esc(M("reprendreLAction")) + "</a>";
+    habillerLiens();
+    amenerALEcran(zone);
+    return true;
+  }
+
+  function ecranDecision(r) {
+    var x = actionsCommencees[r.id] || { referents: [] }, evenements = L.evenementsAVenir(G()), aucun = !evenements.length;
+    var html = retour(hrefReunion(r), titreReunion(r)) + entete(G().nom, M("ajouterUneAction"));
+    if (aucun && !actionCommencee(r)) {
+      return { titre: M("ajouterUneAction"), onglet: "groupe", html: html + etatVide("calme", M("aucunEvenementPourAction"), "") };
+    }
+    var valeur = function (v) { return v ? ' value="' + esc(v) + '"' : ""; }, tous = x.referents.indexOf("tous") >= 0;
+    html += '<form class="form-decision" data-reunion="' + esc(r.id) + '" novalidate>' +
+      champ("libelle-action", M("champLibelleAction"), 'autocomplete="off" autocapitalize="sentences" maxlength="80"' + valeur(x.libelle), M("champLibelleActionAide")) +
+      choix("evenement-action", M("msgChampEvenement"), evenements.map(function (e) { return { valeur: e.id, titre: e.titre, detail: dateEvenementLongue(e) }; }), [x.evenement], "radio", "choix--liste") +
+      choixPlusieurs("referent", M("champReferent"), M("champReferentAide"), sectionsReferent(null).sections, x.referents, false, {
+        texte: tous ? "" : x.exterieur,
+        html: '<div class="zone-exterieur" id="zone-exterieur"' + (tous ? " hidden" : "") + ">" + champ("referent-exterieur", M("champReferentExterieur"),
+          'autocomplete="off" autocapitalize="none" maxlength="' + Ev.LIMITE_EXTERIEUR + '"' + valeur(x.exterieur), M("champReferentExterieurAide")) + "</div>"
+      }) +
+      champ("date-limite", M("champDateLimiteFacultatif"), valeur(x.date), "", "date") +
+      '<button type="submit" class="bouton bouton--principal">' + esc(M("ajouterLAction")) + "</button></form>";
+    return { titre: M("ajouterUneAction"), onglet: "groupe", html: html, champ: "libelle-action", apres: function () {
+      if (aucun) { document.getElementById("erreur-evenement-action").textContent = M("aucunEvenementPourAction"); }
+    } };
+  }
+
+  // À chaque lettre et à chaque choix : l'action commencée est retenue, pour le chapitre d'où on vient.
+  function retenirAction(form) {
+    var el = form.elements, x = actionsCommencees[form.getAttribute("data-reunion")] || {};
+    x.libelle = el["libelle-action"].value;
+    x.evenement = valeurRadio(form, "evenement-action");
+    x.referents = Array.prototype.map.call(form.querySelectorAll('input[name="referent"]:checked'), function (c) { return c.value; });
+    x.exterieur = el["referent-exterieur"].value;
+    x.date = el["date-limite"].value;
+    actionsCommencees[form.getAttribute("data-reunion")] = x;
+    return x;
+  }
+
+  function envoyerDecision(form) {
+    if (form.hasAttribute("data-envoye")) { return; } // deux touchers de suite : une seule action
+    var id = form.getAttribute("data-reunion"), x = retenirAction(form), date = form.elements["date-limite"];
+    var r = Re.decider(G(), moi(), id, x.chapitre, {
+      libelle: x.libelle, evenement: x.evenement, referents: x.referents, exterieur: x.referents.indexOf("tous") >= 0 ? "" : x.exterieur,
+      date: date.validity.badInput ? "?" : x.date // une date à moitié tapée n'est pas « pas de date »
+    }, nomsReferents);
+    var e = r.erreurs || {};
+    if (e.exterieur) { form.querySelector("#champ-referent details").open = true; }
+    if (montrerErreurs(form, ["libelle-action", "evenement-action", "referent-exterieur", "referent", "date-limite"],
+      { "libelle-action": e.libelle, "evenement-action": e.evenement, "referent-exterieur": e.exterieur, referent: e.referent, "date-limite": e.date }, {
+        "libelle-action:vide": M("erreurLibelleVide"), "libelle-action:long": M("erreurLibelleLong"),
+        "evenement-action": M(L.evenementsAVenir(G()).length ? "erreurEvenementAction" : "aucunEvenementPourAction"),
+        "referent-exterieur": M("erreurTropLong"), referent: M("champReferent"),
+        "date-limite:vide": M("erreurDateEcheanceVide"), "date-limite:apres": M("erreurDateEcheanceApres")
+      })) { return; }
+    if (!r.ok) { rendre({ focus: true }); return; }
+    form.setAttribute("data-envoye", "");
+    delete actionsCommencees[id];
+    garderCompteRendu();
+    chapitreVise = { chapitre: r.chapitre.id, note: M("actionAjouteeReunion", { libelle: r.action.libelle, evenement: r.evenement.titre }) };
+    aller("#reunion/" + id);
+  }
+
+  // Les gestes des écrans de réunion ; rend vrai si le bouton était l'un d'eux.
+  function gesteReunion(cible) {
+    var gestes = { "data-forme": mettreEnForme, "data-ajouter-chapitre": ajouterUnChapitre, "data-supprimer-chapitre": supprimerUnChapitre, "data-retirer-decision": retirerUneDecision,
+      "data-valider-reunion": validerReunion, "data-rouvrir-reunion": rouvrirReunion, "data-imprimer-reunion": function () { window.print(); } };
+    if (cible.hasAttribute("data-decider")) {
+      var x = chapitreDe(cible);
+      if (x) { (actionsCommencees[x.reunion.id] = actionsCommencees[x.reunion.id] || { referents: [] }).chapitre = x.chapitre.id; }
+      return false; // le lien ouvre son écran
+    }
+    return Object.keys(gestes).some(function (k) { if (cible.hasAttribute(k)) { gestes[k](cible); return true; } return false; });
+  }
+  document.addEventListener("toggle", function (ev) {
+    var d = ev.target;
+    if (d.hasAttribute && d.hasAttribute("data-chapitre") && document.body.contains(d)) { chapitresOuverts[d.getAttribute("data-chapitre")] = d.open; }
+  }, true);
+  // Entrée, dans le titre d'un chapitre, passe à son texte.
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Enter" || ev.isComposing || !ev.target.hasAttribute || !ev.target.hasAttribute("data-titre-chapitre")) { return; }
+    ev.preventDefault();
+    ev.target.closest("[data-chapitre]").querySelector(".texte-riche").focus();
+  });
 
   // ---------- Charte (page interne) ----------
 
@@ -5063,7 +5571,7 @@
       if (!r.ok) { zone.textContent = M(r.raison === "ancien" ? "essaiAncien" : "essaiIllisible"); return; }
       // Demande 017 : ouvrir un essai efface ce qui est sur le téléphone ; bouton rouge, curseur sur « Annuler » (ergonomie, ligne 8).
       confirmer(M("confirmerOuvrir", { nom: fichier.name }), M("fenetreOuvrirEssai"), function () {
-        etat = Ev.reprendreTout(Gr.rattacherActions(r.etat)); // essais enregistrés avant la demande 005b ; postes repris (demande 020)
+        etat = Re.reprendre(Ev.reprendreTout(Gr.rattacherActions(r.etat))); // essais enregistrés avant la demande 005b ; postes repris (demande 020)
         sauver();
         annulationFaite = null; moisAffiche = null; noteVolontaire = null;
         appliquerCouleur();
@@ -6060,7 +6568,7 @@
     var f = document.getElementById("fenetre");
     if (!f || fenetreEnCours) { return; }
     // Le nom de la fenêtre est la question, sa description la suite de la phrase (s'il y en a une).
-    var fin = phrase.indexOf("» ? ") >= 0 ? phrase.indexOf("» ? ") + 3 : phrase.indexOf("? ") >= 0 ? phrase.indexOf("? ") + 1 : phrase.length;
+    var m = /»[ \u00A0]\? /.exec(phrase), fin = m ? m.index + 3 : phrase.indexOf("? ") >= 0 ? phrase.indexOf("? ") + 1 : phrase.length;
     var detail = phrase.slice(fin).trim();
     document.getElementById("fenetre-nom").textContent = phrase.slice(0, fin);
     document.getElementById("fenetre-detail").textContent = detail;
@@ -6179,7 +6687,8 @@
   function adresseActuelle() {
     var h = location.hash.replace(/^#/, "");
     var m;
-    if (!h || h === "aujourdhui" || h === "reunions") { return "accueil"; }
+    // Demande 025 : #reunions ouvre la liste des réunions pour le bureau ; pour les autres, l'accueil, comme depuis le 2026-11-15.
+    if (!h || h === "aujourdhui" || (h === "reunions" && !Re.peutVoir(G(), moi()))) { return "accueil"; }
     if (h === "aujourdhui/toutes") { return "mes-actions/toutes"; }
     if (h === "asso") { return "association"; }
     if (h === "bilan/fete-juin") { return "evenement/fete-ecole/bilan"; }
@@ -6197,7 +6706,7 @@
   }
 
   // Écrans propres aux associations : un groupe simple n'en a pas.
-  var ECRANS_ASSOCIATION = ["mes-actions", "rappels", "creneaux-manquants", "appels", "evenements", "evenement"];
+  var ECRANS_ASSOCIATION = ["mes-actions", "rappels", "creneaux-manquants", "appels", "evenements", "evenement", "reunions", "reunion"];
 
   function rendre(options) {
     var remplacee = adresseRemplacee();
@@ -6238,6 +6747,9 @@
       case "association": case "groupe": r = ecranGroupe(); break;
       case "personnes": r = ecranPersonnes(); break;
       case "personne": r = ecranPersonne(morceaux[1]); break;
+      // Demande 025 : les réunions, pour le bureau seul ; un compte rendu validé remplace l'adresse de ses formulaires par la sienne.
+      case "reunions": r = morceaux[1] ? introuvable() : ecranReunions(); break;
+      case "reunion": r = ecranReunion(morceaux[1], morceaux[2], morceaux[3]); if (!r) { return; } break;
       case "equipes": r = ecranEquipes(); break;
       case "equipe": r = ecranEquipe(morceaux[1]); break;
       case "charte": r = ecranCharte(); break;
@@ -6339,6 +6851,7 @@
       else if (h1 && options && options.focus) { h1.focus({ preventScroll: true }); }
     }
     aReprendre = null;
+    if (r.apres) { r.apres(); }
   }
 
   // Demande 021b : à l'ordinateur, quand l'appel porte sur un autre événement que le prochain, « Prochain événement » vient 12 px
@@ -6408,7 +6921,8 @@
     var adresse = adresseAffichee;
     if (adresse === null || adresse === location.hash) { return; }
     if (quitteParEnvoi) { quitteParEnvoi = false; delete brouillons[adresse]; return; }
-    if (!ORDI.matches || !colonnes || colonnes.ici) { return; }
+    // Demande 025 : un formulaire qui garde sa saisie (data-garde-saisie) la garde au téléphone aussi.
+    if ((!ORDI.matches || !colonnes || colonnes.ici) && !document.querySelector("#vue form[data-garde-saisie]")) { return; }
     var textes = {}, n = 0;
     Array.prototype.forEach.call(document.querySelectorAll("#vue textarea[id], #vue input[id]"), function (c) {
       if (!estChampDeTexte(c) || c.hasAttribute("data-commentaire-action")) { return; } // demande 018 : il est déjà retenu (ecrits)
@@ -6615,9 +7129,10 @@
   // ouvrir une liste, changer de mois, changer un état…) agit sans prendre le curseur : le champ reste actif, le curseur à sa place.
   // Pas les liens (ils ouvrent un autre écran), ni le bouton qui envoie le formulaire.
   document.addEventListener("mousedown", function (ev) {
-    var champ = champDeTexteActif();
+    var champ = champDeTexteActif(), zone = zoneTexte(document.activeElement);
     // Seulement quand la personne a écrit dans le champ : un champ vide ou inchangé laisse partir le curseur, comme avant.
-    if (!champ || champ.value === champ.defaultValue || !ev.target.closest) { return; }
+    // Demande 025 : le texte d'un compte rendu est enregistré à mesure ; son curseur reste toujours.
+    if ((!zone && (!champ || champ.value === champ.defaultValue)) || !ev.target.closest) { return; }
     var cible = ev.target.closest("button, summary, input.case-action");
     if (cible && cible.type !== "submit" && cible.closest("#vue, #liste")) { ev.preventDefault(); }
   });
@@ -6684,6 +7199,7 @@
     // Le groupe ou la démo change (autre groupe, essai ouvert, démo réinitialisée) : les textes commencés ailleurs sont oubliés.
     brouillons = {};
     ecrits = {};
+    actionsCommencees = {};
     noteAction = null;
     adresseAffichee = null;
     var entrees = [["accueil", "#accueil", M("ongletAccueil")], ["messages", "#messages", M("ongletMessages")]];
@@ -6786,6 +7302,7 @@
     var cible = ev.target.closest("button, a");
     if (noteAction && (cible || titreRepli)) { oublierNoteAction(); }
     if (!cible) { return; }
+    if (gesteReunion(cible)) { return; }
     if (cible.hasAttribute("data-reglage")) { changerReglage(); return; }
     // Demande 010 : la réponse par lien.
     if (cible.hasAttribute("data-voir-invite")) { ev.preventDefault(); basculerMenu(false); voirEnInvite(); return; }
@@ -6906,6 +7423,7 @@
       if (c.name === "a-qui") { c.form.querySelector("#zone-personnes").hidden = valeurRadio(c.form, "a-qui") !== "personnes"; }
       if (c.name === "personnes") { compterPersonnes(c.form); }
     }
+    if (c.form && c.form.classList.contains("form-decision")) { retenirAction(c.form); } // demande 025
   });
 
   document.addEventListener("input", function (ev) {
@@ -6922,6 +7440,10 @@
     if ((ev.target.name === "autre-date" || ev.target.name === "autre-heure") && ev.target.form && ev.target.form.classList.contains("form-question")) {
       effacerErreursRendezVous(ev.target.form, ev.target.name);
     }
+    // Demande 025 : le titre et le texte d'un chapitre ; l'action commencée.
+    if (ev.target.hasAttribute("data-titre-chapitre")) { suivreChapitre(ev.target); }
+    if (ev.target.classList.contains("texte-riche")) { suivreTexte(ev.target, ev); }
+    if (ev.target.form && ev.target.form.classList.contains("form-decision")) { retenirAction(ev.target.form); }
   });
 
   document.addEventListener("submit", function (ev) {
@@ -6930,7 +7452,8 @@
       "form-inscription": envoyerInscription, "form-personne": envoyerPersonne, "form-equipe": envoyerEquipe, "form-groupe": envoyerGroupe,
       "form-evenement": envoyerEvenement, "form-action": envoyerAction, "form-poste": envoyerPoste, "form-le-poste": envoyerLePoste,
       "form-question": envoyerQuestion, "form-commentaire": publierCommentaire, "form-ecrire": envoyerEcrit,
-      "form-invite": envoyerInvite, "form-commentaire-action": enregistrerCommentaireAction
+      "form-invite": envoyerInvite, "form-commentaire-action": enregistrerCommentaireAction,
+      "form-reunion": envoyerReunion, "form-decision": envoyerDecision
     };
     Object.keys(envois).forEach(function (classe) {
       if (f.classList.contains(classe)) { ev.preventDefault(); envois[classe](f); }
@@ -6944,6 +7467,7 @@
     fermerFenetre(false, true);
     // Demande 021 : la fenêtre d'inscription, de retrait ou la fiche se ferme aussi ; le message d'après-inscription ne suit pas.
     fermerFenetreVolontaire(false);
+    if (aEnregistrer) { sauver(); } // demande 025
     noteVolontaire = null;
     noteAction = null;
     fermerChampsIntacts(Object.keys(ecrits));
@@ -6962,6 +7486,7 @@
     rendre({ focus: true });
   });
 
+  document.execCommand("defaultParagraphSeparator", false, "div"); // demande 025 : une ligne du texte enrichi est un bloc, dans tous les navigateurs
   appliquerCouleur();
   remplirOnglets();
   remplirDemo();
