@@ -43,6 +43,10 @@
   Demande 006b : le bureau seul modifie, supprime et refait un événement, à venir ou passé.
   Après une suppression, rien n'est gardé des inscrits (ni prénom, ni initiale, ni contact) : seuls leurs
   jetons le sont, dans groupe.jetonsSupprimes, pour dire « Cet événement n'existe plus. » sur leur lien personnel.
+
+  Demande 024b : les retours d'un événement (retours : [{ id, texte }], ni auteur ni date), pour le bureau seul, à venir ou passé.
+  Une copie garde l'identifiant de l'événement dont elle vient (origineId), et chacune de ses actions celui de l'ancienne action : les remarques
+  et les notes « de la dernière fois » se lisent là où elles sont, elles ne sont jamais recopiées. Événement ou action supprimés : rien à lire.
 */
 (function (racine) {
   "use strict";
@@ -58,6 +62,8 @@
   var LIMITE_COMMENTAIRE = 300;
   // Demande 018b : le nom libre d'un référent extérieur.
   var LIMITE_EXTERIEUR = 40;
+  // Demande 024b : une remarque des retours.
+  var LIMITE_REMARQUE = 140;
   // Demande 020 : le nom d'un poste, la durée d'un créneau (en minutes) et le nombre de créneaux d'un poste.
   var LIMITES_POSTE = { nom: 40, dureeMin: 15, dureeMax: 480, creneauxMax: 48 };
   // Demande 020 : les durées proposées d'un toucher, en minutes ; « autre » ouvre le champ « Durée, en minutes ».
@@ -250,7 +256,7 @@
     var nouveauxPostes = {};
     var postesCopies = e.postes.map(function (p) { var q = { id: nouvelId("poste"), nom: p.nom }; nouveauxPostes[p.id] = q.id; return q; });
     var copie = {
-      id: nouvelId("ev"), titre: e.titre, date: v.valeurs.date,
+      id: nouvelId("ev"), origineId: e.id, titre: e.titre, date: v.valeurs.date,
       debut: e.debut || "", fin: e.fin || "", lieu: e.lieu || "",
       // Demande 020b : la copie d'un événement de deux jours dure deux jours.
       deuxJours: e.deuxJours === true || undefined,
@@ -261,6 +267,9 @@
         CHAMPS_RECOPIES.forEach(function (k) { if (a[k] !== undefined) { b[k] = JSON.parse(JSON.stringify(a[k])); } });
         if (a.echeance) { b.echeance = a.echeance; }
         if (a.dateLimite) { b.dateLimite = ecrireDate(L.ajouterJours(jour, -a.joursAvant)); }
+        // Demande 024b : où lire la note de la dernière fois. Réservée au bureau ce jour-là, elle le reste.
+        b.origineId = a.id;
+        if (a.reservee) { b.origineReservee = true; }
         return b;
       }),
       postes: postesCopies,
@@ -274,6 +283,48 @@
     if (!copie.deuxJours) { delete copie.deuxJours; }
     groupe.evenements.push(copie);
     return { ok: true, evenement: copie, original: o.evenement };
+  }
+
+  // ---------- Demande 024b : les retours, et ce qui se lit de la dernière fois ----------
+
+  // Les remarques d'un événement, la dernière ajoutée en premier ; aucune pour qui n'est pas du bureau.
+  function remarques(groupe, personne, evenement) {
+    if (!evenement || refus(groupe, personne)) { return []; }
+    return (Array.isArray(evenement.retours) ? evenement.retours : []).filter(function (x) { return !!x && typeof x.texte === "string"; }).reverse();
+  }
+  function ajouterRemarque(groupe, personne, evenementId, texte) {
+    var o = evenementDuBureau(groupe, personne, evenementId), t = nettoyer(texte);
+    if (!o.ok) { return o; }
+    if (!t || t.length > LIMITE_REMARQUE) { return { ok: false, raison: "saisie", erreur: t ? "long" : "vide" }; }
+    o.remarque = { id: nouvelId("rq"), texte: t };
+    o.evenement.retours = (Array.isArray(o.evenement.retours) ? o.evenement.retours : []).concat([o.remarque]);
+    return o;
+  }
+  function supprimerRemarque(groupe, personne, evenementId, remarqueId) {
+    var o = evenementDuBureau(groupe, personne, evenementId);
+    if (!o.ok) { return o; }
+    o.remarque = remarques(groupe, personne, o.evenement).filter(function (x) { return x.id === remarqueId; })[0];
+    if (!o.remarque) { return { ok: false, raison: "introuvable" }; }
+    o.evenement.retours.splice(o.evenement.retours.indexOf(o.remarque), 1);
+    return o;
+  }
+
+  // L'événement dont celui-ci est la copie, tant qu'il existe. Jamais plus loin : une copie de copie ne montre que l'événement dont elle vient.
+  function origine(groupe, evenement) { return evenement.origineId ? L.trouverEvenement(groupe, evenement.origineId) : null; }
+  function ancienneAction(groupe, evenement, action) {
+    var e = action.origineId ? origine(groupe, evenement) : null;
+    return e ? trouverAction(e, action.origineId) : null;
+  }
+  // Le commentaire de l'ancienne action, pour qui ouvre la fiche de la nouvelle ; réservée au bureau, pour le bureau seul.
+  function noteDerniereFois(groupe, personne, evenement, action) {
+    var a = peutChangerEtat(groupe, personne, action) ? ancienneAction(groupe, evenement, action) : null;
+    return !a || ((a.reservee || action.origineReservee) && !Gr.peutGerer(groupe, personne)) ? "" : a.commentaire || "";
+  }
+  // Une copie de cet événement montre-t-elle une de ses notes ? Elles partiraient avec lui.
+  function notesLuesAilleurs(groupe, evenement) {
+    return groupe.evenements.some(function (e) {
+      return e.origineId === evenement.id && e.actions.some(function (a) { return !!(ancienneAction(groupe, e, a) || {}).commentaire; });
+    });
   }
 
   // ---------- Actions ----------
@@ -1095,6 +1146,13 @@
     LIMITES: LIMITES,
     LIMITE_COMMENTAIRE: LIMITE_COMMENTAIRE,
     LIMITE_EXTERIEUR: LIMITE_EXTERIEUR,
+    LIMITE_REMARQUE: LIMITE_REMARQUE,
+    remarques: remarques,
+    ajouterRemarque: ajouterRemarque,
+    supprimerRemarque: supprimerRemarque,
+    origine: origine,
+    noteDerniereFois: noteDerniereFois,
+    notesLuesAilleurs: notesLuesAilleurs,
     LIMITES_POSTE: LIMITES_POSTE,
     DUREES: DUREES,
     enMinutes: enMinutes,

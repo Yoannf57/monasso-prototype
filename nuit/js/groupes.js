@@ -289,7 +289,8 @@
       (a.autresReferents === undefined || a.autresReferents === null || liste(a.autresReferents, referentValide)) &&
       vraiOuRien(a.toutLeMonde) && texteOuRien(a.exterieur) && vraiOuRien(a.reservee) && vraiOuRien(a.sansDate) &&
       texteOuRien(a.echeance) && estNombre(a.joursAvant) && dateOuRien(a.dateLimite) && STATUTS_ACTION.indexOf(a.statut) >= 0 &&
-      dateOuRien(a.creeeLe) && idOuRien(a.faitPar) && texteOuRien(a.faitParNom) && dateOuRien(a.faitLe) && texteOuRien(a.commentaire) && dateOuRien(a.commentaireLe);
+      dateOuRien(a.creeeLe) && idOuRien(a.faitPar) && texteOuRien(a.faitParNom) && dateOuRien(a.faitLe) && texteOuRien(a.commentaire) && dateOuRien(a.commentaireLe) &&
+      idOuRien(a.origineId) && vraiOuRien(a.origineReservee); // demande 024b : l'ancienne action, dans une copie
   }
 
   // posteId : le poste du créneau (demande 020) ; absent d'un essai enregistré avant, il est repris au chargement.
@@ -329,6 +330,8 @@
       (e.bilan === undefined || e.bilan === null || bilanValide(e.bilan)) &&
       // deuxJours (demande 020b) : vrai pour un événement de deux jours, sinon absent.
       (e.deuxJours === undefined || e.deuxJours === null || typeof e.deuxJours === "boolean") &&
+      // Demande 024b, absents d'un essai enregistré avant : l'événement dont celui-ci est la copie ; les remarques des retours.
+      idOuRien(e.origineId) && (e.retours === undefined || e.retours === null || liste(e.retours, function (x) { return estId(x.id) && estTexte(x.texte); })) &&
       // retires (demande 021) : jetons des inscriptions retirées par le bureau, des identifiants et rien d'autre.
       (e.retires === undefined || e.retires === null || (Array.isArray(e.retires) && e.retires.every(estId)));
   }
@@ -407,6 +410,14 @@
       (r.etat === "brouillon" || r.etat === "valide") && liste(r.chapitres, chapitreValide) && r.chapitres.length >= 1;
   }
 
+  // Demande 028 : la fiche de l'association (js/passation.js) ; des textes et des dates, affichés comme du texte. Absente d'un essai d'avant.
+  function dateOuVide(v) { return v === "" || dateOuRien(v); }
+  function cadreValide(c) {
+    return c === undefined || c === null || (typeof c === "object" && !Array.isArray(c) && [c.regime, c.inscription, c.siret].every(texteOuRien) && dateOuVide(c.creation) && dateOuVide(c.derniereAG));
+  }
+  function contactUtileValide(x) { return estId(x.id) && estTexte(x.qui) && texteOuRien(x.pourquoi) && texteOuRien(x.joindre) && dateOuVide(x.fin); }
+  function accesValide(x) { return estId(x.id) && estTexte(x.quoi) && texteOuRien(x.ou) && texteOuRien(x.detenteur); }
+
   function reglagesValides(r) {
     return r === undefined || r === null || (typeof r === "object" && !Array.isArray(r) &&
       (r.membresToutLeGroupe === undefined || r.membresToutLeGroupe === null || typeof r.membresToutLeGroupe === "boolean"));
@@ -424,6 +435,8 @@
       (g.messages === undefined || g.messages === null || liste(g.messages, messageValide)) && reglagesValides(g.reglages) &&
       (g.envois === undefined || g.envois === null || liste(g.envois, envoiValide)) &&
       (g.reunions === undefined || g.reunions === null || liste(g.reunions, reunionValide)) &&
+      cadreValide(g.cadre) && (g.contacts === undefined || g.contacts === null || liste(g.contacts, contactUtileValide)) &&
+      (g.acces === undefined || g.acces === null || liste(g.acces, accesValide)) &&
       (g.avisVolontaires === undefined || g.avisVolontaires === null || liste(g.avisVolontaires, avisValide)) &&
       // jetonsSupprimes : jetons des inscrits d'un événement supprimé (demande 006b), des identifiants et rien d'autre.
       (g.jetonsSupprimes === undefined || g.jetonsSupprimes === null || listeIds(g.jetonsSupprimes)) &&
@@ -492,6 +505,7 @@
     personneActive: personneActive,
     nomComplet: nomComplet,
     personnesTriees: personnesTriees,
+    contactValide: contactValide,
     validerPersonne: validerPersonne,
     ajouterPersonne: ajouterPersonne,
     modifierPersonne: modifierPersonne,

@@ -134,6 +134,8 @@ h2 { font-size: 1.25rem; line-height: 1.25; font-weight: 600; }
   display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: -6px 0 6px;
   text-decoration: none;
 }
+/* Demande 024b : un nom d'événement d'un seul mot très long passe à la ligne. */
+.retour, #accueil-retours { overflow-wrap: anywhere; }
 /* Demande 017 : un seul chevron, 8 × 8 px, trait de 2 px ; vers la gauche pour revenir. */
 .retour::before { content: ""; flex-shrink: 0; width: 8px; height: 8px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); border-radius: 1px; }
 
@@ -759,6 +761,7 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
 /* Un commentaire plus ancien, replié : .personne est un bloc, il faut le dire caché. */
 .personne[hidden] { display: none; }
 .commentaire-texte { overflow-wrap: anywhere; }
+#remarques:empty { display: none; } /* demande 024b */
 .commentaire .personne-detail { margin-top: 2px; }
 
 /* N8 · Le lien sous un commentaire : la largeur de ses mots, aligné à gauche sous la signature, 48 px de haut. Gris souligné, pas rouge. */
@@ -1057,6 +1060,7 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
   .ecran-accueil .vue > .lien-aide { grid-column: 2; grid-row: 1; justify-self: end; position: relative; z-index: 1; }
   .ecran-accueil .vue > #bloc-repondre { grid-row: 3; }
   .ecran-accueil .vue > #bloc-actions { grid-row: 4; }
+  .ecran-accueil .vue > #accueil-retours { grid-row: 5; } /* demande 024b : sous les blocs de la colonne de gauche */
   .ecran-accueil .vue > #bloc-prochain, .ecran-accueil .vue > #bloc-rendez-vous { grid-column: 2; grid-row: 3 / -1; }
   /* Demande 021b : le bloc d'appel prend le haut de la colonne de droite, sur la ligne de départ d'« À répondre ». Sans fusion,
      « Prochain événement » vient 12 px dessous, dans la même case de la grille : l'écart ne dépend pas de la colonne de gauche
@@ -1464,6 +1468,12 @@ a.nom-poste:hover { background: var(--surface-douce); }
 .feuille--texte { padding: 0 1px; line-height: 1.5; }
 .feuille--texte .etiquette { padding: 0; }
 
+/* ---------- Demande 028 · La fiche de l'association et le dossier de passation ---------- */
+.fiche--cadre, .lignes-fiche, .dossier { overflow-wrap: anywhere; }
+#preparer-passation { margin-top: 14px; }
+.dossier-evenement + .dossier-evenement { margin-top: 20px; }
+.dossier-evenement > ul { margin-top: 8px; }
+
 /* ---------- Impression (demande 016) : la page de liste ou le détail affiché, sans menu, sans bandeau du testeur,
    sans boutons, en texte noir sur fond blanc. Les replis sont ouverts le temps de l'impression (js/app.js). ---------- */
 
@@ -1498,6 +1508,11 @@ a.nom-poste:hover { background: var(--surface-douce); }
   .etat-reunion--valide { display: none; }
   .carte, .bloc-reponse, .repli, .action, .creneau, .personnes li, .membres li { break-inside: avoid; }
   h1, h2, summary { break-after: avoid; }
+  /* Demande 028 : sur la page du dossier, le pixel de côté garde entiers les cadres, et leurs traits sont gris. Le nom d'un événement et sa
+     date restent avec ce qui suit. */
+  .dossier { padding: 0 1px; }
+  .dossier li { border-color: #999 !important; }
+  .dossier-evenement > h3, .dossier-evenement > .discret:not(:last-child) { break-after: avoid; }
 }
 
 /* ---------- Mouvements (demande 017) : seulement l'opacité et la position, jamais la hauteur ; de 150 à 200 ms.

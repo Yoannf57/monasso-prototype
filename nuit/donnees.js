@@ -100,6 +100,17 @@ var DONNEES = {
         { id: "e-communication", nom: "Communication", personnes: ["p-sophie", "p-julien", "p-elodie"] }
       ],
 
+      // Demande 028 : la fiche de l'association, pour le bureau seul. Tout est inventé, numéros compris.
+      cadre: { regime: "loi1901", inscription: "W000000000", siret: "00000000000000", creation: "2009-09-12", derniereAG: "2026-10-02" },
+      contacts: [
+        { id: "li-mairie", qui: "La mairie", pourquoi: "Prêt de la salle et des tables", joindre: "mairie.demo@exemple.fr", fin: "" },
+        { id: "li-assureur", qui: "L'assureur", pourquoi: "", joindre: "01 99 00 00 90", fin: "2027-08-31" }
+      ],
+      acces: [
+        { id: "li-statuts", quoi: "Les statuts signés", ou: "Classeur bleu, au local", detenteur: "Claire Morel" },
+        { id: "li-boite", quoi: "La boîte e-mail de l'association", ou: "Carnet du secrétariat", detenteur: "Sophie Lambert" }
+      ],
+
       // Réglage « Les membres peuvent écrire à tout le groupe » : éteint par défaut.
       reglages: { membresToutLeGroupe: false },
 

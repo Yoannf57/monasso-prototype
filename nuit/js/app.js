@@ -18,6 +18,7 @@
   var Ev = window.Evenements;
   var Msg = window.Messages;
   var Re = window.Reunions;
+  var Pa = window.Passation;
   var Tx = window.TexteRiche;
   var CLE = "monasso-prototype-groupes"; // les essais des versions précédentes restent à part
   // Demande 010 : ce que le téléphone de l'invité garde, à part de l'état de l'application : pour chaque lien de question ouvert,
@@ -55,6 +56,9 @@
   // Demande 018 : par action, le texte de son champ de commentaire ouvert (sous sa ligne ou sur sa fiche), tel qu'il est tapé. Un texte
   // commencé survit à tout : il ne part qu'enregistré, ou effacé par la personne. Rien n'est écrit dans le stockage du navigateur.
   var ecrits = {};
+  // Demande 024b : par événement, la remarque commencée : { texte, debut, fin } (le texte tapé, et où est le curseur). Comme un commentaire
+  // d'action, elle ne part qu'ajoutée, ou effacée par la personne ; elle dure jusqu'à un rechargement de la page.
+  var remarquesCommencees = {};
   var noteAction = null;      // « Commentaire enregistré. », jusqu'au geste suivant : { id, texte }
 
   // ---------- Mémoire du navigateur ----------
@@ -77,7 +81,7 @@
         if (e && e.version === DONNEES.version && Array.isArray(e.groupes) && e.groupes.length) {
           // Demande 020 : un état gardé avant la 020 voit ses créneaux repris en postes, et il est gardé aussitôt ainsi.
           var aReprendre = e.groupes.some(function (g) { return (g.evenements || []).some(function (x) { return !Array.isArray(x.postes) || x.creneaux.some(function (c) { return !c.posteId; }); }); });
-          Re.reprendre(Ev.reprendreTout(Gr.rattacherActions(e)));
+          Pa.reprendre(Re.reprendre(Ev.reprendreTout(Gr.rattacherActions(e))));
           if (aReprendre) { window.localStorage.setItem(CLE, JSON.stringify(e)); }
           return e;
         }
@@ -572,13 +576,16 @@
       e.actions.forEach(function (a) { if (!trouve && ecritCommence(a) && perdue(a, e)) { trouve = { a: a, e: e }; } });
     });
     if (!trouve) { return false; }
+    direRefus(bloc, M("actionCommentaireDAbordDe", { libelle: trouve.a.libelle }), hrefAction(trouve.a, trouve.e), M("modifierLeCommentaire"));
+    return true;
+  }
+  // La phrase d'un refus, et le lien qui mène au texte commencé, au-dessus du bouton du bloc.
+  function direRefus(bloc, phrase, href, lien) {
     if (!bloc.querySelector(".erreur-generale")) { bloc.querySelector(".bouton").insertAdjacentHTML("beforebegin", '<p class="erreur-generale" role="alert"></p>'); }
     var zone = bloc.querySelector(".erreur-generale");
-    zone.innerHTML = esc(M("actionCommentaireDAbordDe", { libelle: trouve.a.libelle })) + '<br><a class="lien-suite" href="' + hrefAction(trouve.a, trouve.e) + '">' +
-      esc(M("modifierLeCommentaire")) + "</a>";
+    zone.innerHTML = esc(phrase) + '<br><a class="lien-suite" href="' + href + '">' + esc(lien) + "</a>";
     habillerLiens();
     amenerALEcran(zone);
-    return true;
   }
 
   // La phrase d'après un enregistrement ne reste que jusqu'au geste suivant.
@@ -719,6 +726,11 @@
         (m.total ? (m.enRetard.length ? '<span class="texte-alerte">' + esc(M("accueilDontEnRetard", { n: m.enRetard.length })) + "</span>" : esc(M("accueilRienEnRetard"))) : esc(M("accueilToutEstFait"))) +
         "</span></span>" +
         (premiere ? '<span class="carte-infos">' + esc(premiere.action.libelle) + "</span>" : "") + "</a>";
+    }
+    // Demande 024b : pour le bureau, un lien vers les retours du dernier événement passé, tant qu'il n'a aucune remarque.
+    var dernier = gere() ? L.evenementsPasses(G())[0] : null;
+    if (dernier && !Ev.remarques(G(), p, dernier).length) {
+      html += '<p id="accueil-retours"><a class="lien-suite" id="noter-retours" href="' + hrefEvenement(dernier, "retours") + '">' + esc(M("noterLesRetoursDe", { nom: dernier.titre })) + "</a></p>";
     }
 
     return { titre: M("ongletAccueil"), onglet: "accueil", html: html, accueil: true };
@@ -1055,6 +1067,8 @@
       onglet = "actions";
     }
     var passe = L.estPasse(e);
+    // Demande 024b : les retours, pour le bureau seul ; les autres retrouvent l'événement, sans phrase.
+    if (onglet === "retours" && !sous && gere()) { return ecranRetours(e); }
     // Ajouter ou modifier une action : le bureau seul, événement à venir. Sa fiche (demande 018) : le bureau et ses référents, événement
     // à venir ou passé. Les autres retrouvent l'événement, sans phrase.
     if (onglet === "action") {
@@ -1096,6 +1110,7 @@
       entete("", e.titre, etiquettePreparation(e), [esc(dateEvenementLongue(e) + (passe ? " " + date.getFullYear() : "")),
         horaires(e.debut, e.fin) ? '<span class="insecable">' + esc(horaires(e.debut, e.fin)) + "</span>" : "", esc(e.lieu || "")].filter(Boolean).join(" · ")) +
       (idee ? '<p><a class="lien-suite" id="vient-idee" href="#message/' + esc(idee.id) + '">' + esc(M("msgEvenementVientIdee", { titre: idee.texte })) + "</a></p>" : "") +
+      lienRetours(e) +
       bandeauMessage() +
       // Rubrique Actions, bureau seulement : « Modifier l'événement », entre l'en-tête et les rubriques.
       (onglet === "actions" && gere() ? '<p><a class="lien-suite" id="modifier-evenement" href="' + hrefEvenement(e, "modifier") + '">' + esc(M("modifierLEvenement")) + "</a></p>" : "") +
@@ -1740,12 +1755,17 @@
   }
   // Demande 025 : la même feuille sert au brouillon d'un compte rendu. html vide : pas de feuille, l'écran s'imprime.
   function poserFeuille(html, classe, format) {
-    var feuille = document.getElementById("feuille"), page = document.getElementById("page-feuille");
+    var feuille = document.getElementById("feuille");
     feuille.innerHTML = html;
     feuille.className = "feuille" + (classe ? " " + classe : "");
     feuille.removeAttribute("data-evenement");
     document.body.classList.toggle("avec-feuille", !!html);
-    if (!html) { if (page) { page.remove(); } return; }
+    poserFormat(html ? format : "");
+  }
+  // Le format du papier, pour l'écran affiché seulement ; vide : celui du navigateur.
+  function poserFormat(format) {
+    var page = document.getElementById("page-feuille");
+    if (!format) { if (page) { page.remove(); } return; }
     if (!page) {
       page = document.createElement("style");
       page.id = "page-feuille";
@@ -2776,7 +2796,7 @@
   // Écran 10 : un écran entier, écrit en toutes lettres, sans rien à taper. Le bouton rouge est le seul bouton.
   function ecranSupprimerEvenement(e) {
     var p = Ev.compterPertes(e);
-    var liste = listeDeComptes([["nActions", p.actions], ["nCreneaux", p.creneaux], ["nInscrits", p.inscrits]]);
+    var liste = listeDeComptes([["nActions", p.actions], ["nCreneaux", p.creneaux], ["nInscrits", p.inscrits], ["nRemarques", Ev.remarques(G(), moi(), e).length]]);
     var sans = Ev.inscritsSansContact(G(), e);
     var html = '<section class="confirmation">' +
       '<h1 tabindex="-1">' + esc(M("supprimerEvenementTitre")) + "</h1>" +
@@ -2784,6 +2804,7 @@
       (liste ? "<p>" + esc(M("supprimerEvenementPerte", { liste: liste })) + "</p>" : "") +
       // Correction du 2026-12-03 : « seront prévenues » seulement pour les personnes qui ont laissé un contact ; les autres sont nommées.
       (p.inscrits ? '<p id="supprimer-prevenir">' + esc(sans.noms.length ? suitePrevenir(p.inscrits - sans.places, sans.noms) : M("supprimerEvenementInscrits")) + "</p>" : "") +
+      (Ev.notesLuesAilleurs(G(), e) ? "<p>" + esc(M("supprimerEvenementNotes")) + "</p>" : "") +
       '<p class="texte-alerte">' + esc(M("supprimerEvenementDefinitif")) + "</p>" +
       '<button type="button" class="bouton bouton--alerte" data-supprimer-evenement="' + esc(e.id) + '">' + esc(M("supprimerLEvenement")) + "</button>" +
       '<a class="lien-suite" href="' + hrefEvenement(e, "modifier") + '">' + esc(M("garderLEvenement")) + "</a>" +
@@ -2797,6 +2818,7 @@
     var eid = bouton.getAttribute("data-supprimer-evenement");
     // Demande 018, essai 3 : refusé tant qu'un commentaire est en cours de frappe sur l'une de ses actions.
     if (gere() && refuserPourCommentaire(bouton.parentNode, function (a, e) { return e.id === eid; })) { return; }
+    if (gere() && refuserPourRemarque(bouton.parentNode, eid)) { return; }
     var r = Ev.supprimerEvenement(G(), moi(), eid);
     if (!r.ok) { rendre({ focus: true }); return; }
     sauver();
@@ -2826,7 +2848,117 @@
     sauver();
     montrerMoisDe(r.evenement);
     message = M("evenementRefait", { nom: r.evenement.titre, date: dateEnPhrase(r.evenement) });
-    aller("#evenement/" + r.evenement.id + "/actions");
+    // Demande 024b : les remarques de la dernière fois s'affichent juste après la copie, cette fois-là seulement.
+    aller("#evenement/" + r.evenement.id + (Ev.remarques(G(), moi(), r.original).length ? "/retours" : "/actions"));
+  }
+
+  // ---------- Demande 024b : les retours d'un événement (#evenement/<id>/retours) ----------
+  // Association seulement, bureau seul : ni lien, ni écran pour les autres ; chaque geste est contrôlé une seconde fois par les règles.
+
+  function remarqueCommencee(id) { return !!remarquesCommencees[id] && !!remarquesCommencees[id].texte.trim(); }
+
+  // Les remarques à lire dans « La dernière fois » : celles de l'événement dont celui-ci est la copie.
+  function remarquesOrigine(e) { return Ev.remarques(G(), moi(), Ev.origine(G(), e)); }
+
+  // Sous le titre de l'événement : dès son jour, ou avant s'il y a une remarque à lire ou une remarque commencée.
+  function lienRetours(e) {
+    if (!gere()) { return ""; }
+    var aLire = Ev.remarques(G(), moi(), e).length + remarquesOrigine(e).length;
+    if (!aLire && !remarqueCommencee(e.id) && L.joursJusqua(L.dateEvenement(e)) > 0) { return ""; }
+    return '<p><a class="lien-suite" id="retours-evenement" href="' + hrefEvenement(e, "retours") + '">' + esc(M(aLire ? "lireLesRetours" : "noterLesRetours")) + "</a></p>";
+  }
+
+  function ligneRemarque(x, supprimable) {
+    return '<li class="personne commentaire"><p class="commentaire-texte" id="remarque-' + esc(x.id) + '">' + esc(x.texte) + "</p>" +
+      (supprimable ? '<button type="button" class="lien-bouton lien-bouton--ligne" data-supprimer-remarque="' + esc(x.id) + '" aria-describedby="remarque-' + esc(x.id) + '">' +
+        esc(M("supprimerCetteRemarque")) + "</button>" : "") + "</li>";
+  }
+  function listeRemarques(e) { return Ev.remarques(G(), moi(), e).map(function (x) { return ligneRemarque(x, true); }).join(""); }
+
+  // Événement à venir : « La dernière fois » d'abord, à lire sans défiler ; événement passé : « Cette fois » d'abord.
+  function ecranRetours(e) {
+    var origine = Ev.origine(G(), e), anciennes = remarquesOrigine(e), passe = L.estPasse(e), commencee = remarqueCommencee(e.id);
+    var cetteFois = '<section class="section" id="retours-cette-fois"><h2 class="section-titre">' + esc(M("retoursCetteFois")) + "</h2>" +
+      '<form class="form-remarque" data-evenement="' + esc(e.id) + '" novalidate>' +
+      champ("remarque", M("champRemarque"), 'autocomplete="off" autocapitalize="sentences"', M("champRemarqueAide")) +
+      '<button type="submit" class="bouton bouton--principal">' + esc(M("ajouterLaRemarque")) + "</button>" +
+      '<p class="message-ok" id="statut-remarque" tabindex="-1" hidden></p></form>' +
+      '<ul class="personnes" id="remarques">' + listeRemarques(e) + "</ul></section>";
+    var derniereFois = !anciennes.length ? "" : '<section class="section" id="retours-derniere-fois"><h2 class="section-titre">' + esc(M("retoursDerniereFois")) + "</h2>" +
+      '<p class="discret">' + esc(M("retoursOrigine", { nom: origine.titre, date: dateEnPhrase(origine) })) + "</p>" +
+      '<ul class="personnes">' + anciennes.map(function (x) { return ligneRemarque(x); }).join("") + "</ul></section>";
+    var html = retour("#evenement/" + esc(e.id), e.titre) + entete(G().nom, M("retoursTitre")) + bandeauMessage() +
+      (passe ? cetteFois + derniereFois : derniereFois + cetteFois) +
+      '<p><a class="lien-suite" href="#evenement/' + esc(e.id) + '">' + esc(M("revenirALEvenement")) + "</a></p>";
+    return {
+      titre: M("retoursTitre") + " — " + e.titre, onglet: "evenements", html: html, liste: { sorte: "evenements", ouvert: "#evenement/" + e.id },
+      // Le curseur va dans le champ quand on vient noter, ou reprendre une remarque commencée ; pas quand on vient lire.
+      champ: commencee || (!Ev.remarques(G(), moi(), e).length && (passe || !anciennes.length)) ? "remarque" : null,
+      apres: function () {
+        var c = document.getElementById("champ-remarque"), x = remarquesCommencees[e.id];
+        if (!commencee) { return; }
+        c.value = x.texte;
+        c.setSelectionRange(x.debut, x.fin);
+        amenerALEcran(c.form);
+      }
+    };
+  }
+
+  // Avant de dessiner un écran : la remarque commencée sur celui qu'on quitte est retenue, avec la place du curseur.
+  function retenirRemarque() {
+    var c = document.getElementById("champ-remarque");
+    if (!c || adresseAffichee === null) { return; }
+    remarquesCommencees[c.form.getAttribute("data-evenement")] = { texte: c.value, debut: c.selectionStart, fin: c.selectionEnd };
+  }
+
+  // « Ajoutez ou effacez d'abord votre remarque… » et le lien pour la reprendre. id : cet événement seulement (le supprimer) ; sans lui, tous
+  // ceux du groupe (quitter soi-même le bureau ou l'association).
+  function refuserPourRemarque(bloc, id) {
+    var e = (G().evenements || []).filter(function (x) { return (!id || x.id === id) && remarqueCommencee(x.id); })[0];
+    if (!e) { return false; }
+    direRefus(bloc, M("remarqueDAbord", { nom: e.titre }), hrefEvenement(e, "retours"), M("reprendreLaRemarque"));
+    return true;
+  }
+
+  // Après un ajout ou une suppression : la liste et la phrase changent, le champ et son curseur ne sont pas touchés.
+  function majRemarques(e, phrase) {
+    var statut = document.getElementById("statut-remarque");
+    document.getElementById("remarques").innerHTML = listeRemarques(e);
+    statut.textContent = phrase;
+    statut.hidden = !phrase;
+  }
+  var remarqueAjouteeA = 0; // deux touchers de suite sur « Ajouter la remarque » : le second ne dit pas « Écrivez votre remarque. »
+  function ajouterRemarque(form) {
+    var c = form.elements.remarque;
+    if (!c.value && Date.now() - remarqueAjouteeA < 600) { return; }
+    var r = Ev.ajouterRemarque(G(), moi(), form.getAttribute("data-evenement"), c.value);
+    if (r.raison === "saisie") {
+      document.getElementById("statut-remarque").hidden = true;
+      montrerErreurs(form, ["remarque"], { remarque: r.erreur }, { "remarque:vide": M("erreurRemarqueVide"), "remarque:long": M("erreurRemarqueLongue") });
+      return;
+    }
+    // Événement supprimé entre-temps, ou droits perdus : l'écran se redessine et le dit.
+    if (!r.ok) { rendre({ focus: true }); return; }
+    sauver();
+    remarqueAjouteeA = Date.now();
+    c.value = "";
+    c.focus({ preventScroll: true });
+    majRemarques(r.evenement, M("remarqueAjoutee"));
+    annoncer(M("remarqueAjoutee"));
+    amenerALEcran(form);
+  }
+  function supprimerRemarque(bouton) {
+    var form = document.querySelector("#vue .form-remarque"), id = bouton.getAttribute("data-supprimer-remarque");
+    if (!form || !gere()) { return; }
+    confirmer(M("confirmerSuppressionRemarque"), M("fenetreSupprimerRemarque"), function () {
+      var r = Ev.supprimerRemarque(G(), moi(), form.getAttribute("data-evenement"), id), e = L.trouverEvenement(G(), form.getAttribute("data-evenement"));
+      if (!e) { rendre({ focus: true }); return; }
+      if (r.ok) { sauver(); }
+      majRemarques(e, M("remarqueSupprimee"));
+      // Le curseur reste dans le champ où l'on écrivait ; sinon, il va sur la phrase.
+      if (champDeTexteActif()) { annoncer(M("remarqueSupprimee")); } else { document.getElementById("statut-remarque").focus({ preventScroll: true }); }
+      amenerALEcran(form);
+    });
   }
 
   // Écrans 4 et 5 : ajouter ou modifier une action.
@@ -2960,10 +3092,12 @@
     var pourQuand = a.sansDate ? M("echeanceSansDate") : a.dateLimite ? dateLongue(limite) : titreEcheance(a, e) + " · " + fmtLong.format(limite);
     var ligne = function (cle, valeur) { return valeur ? '<li><span class="fiche-cle">' + esc(M(cle)) + "</span><span>" + esc(valeur) + "</span></li>" : ""; };
     var champ = !a.commentaire || aUnEcrit(a);
+    var note = Ev.noteDerniereFois(G(), moi(), e, a); // demande 024b
     var html = retour(hrefEvenement(e, "actions"), e.titre) +
       '<header class="entete" id="fiche-action" data-action="' + esc(a.id) + '"><div class="titre-action"><h1 tabindex="-1">' + esc(a.libelle) + "</h1>" + caseAction(a, e) + "</div>" +
       sousTitreFiche(a, e) + (a.reservee ? '<p class="sous-titre">' + reserveeEcrite() + "</p>" : "") + "</header>" +
       '<ul class="fiche">' + ligne("actionFicheEvenement", e.titre) + ligneReferentsFiche(a, e) + ligne("champEcheance", pourQuand) + "</ul>" +
+      (note ? '<section class="section" id="note-derniere-fois"><h2 class="section-titre">' + esc(M("noteDerniereFois")) + '</h2><p class="message-texte">' + esc(note) + "</p></section>" : "") +
       '<section class="section" id="commentaire-action"><h2 class="section-titre" id="titre-commentaire-action">' + esc(M("actionCommentaire")) + "</h2>" + phraseAction(a, "note-fiche") +
       (champ
         ? '<form class="form-commentaire-action" data-evenement="' + esc(e.id) + '" data-action="' + esc(a.id) + '" novalidate>' +
@@ -4192,7 +4326,7 @@
     var g = G();
     var equipes = Gr.equipes(g);
     var sous = [g.ecole, g.ville].filter(Boolean).map(esc).join(" · ");
-    var html = entete(M("surtitreGroupe"), g.nom, sous) + bandeauMessage() +
+    var html = entete(M("surtitreGroupe"), g.nom, sous) + bandeauMessage() + carteFiche("cadre", "#association/cadre", "cadreTitre", "cadreCarte") +
       '<a class="carte" id="carte-personnes" href="#personnes">' +
       '<span class="carte-etiquette">' + esc(M("personnes")) + "</span>" +
       '<span class="carte-titre">' + esc(Mn("nPersonnes", g.personnes.length)) + "</span>" +
@@ -4201,7 +4335,9 @@
       '<span class="carte-etiquette">' + esc(M("equipes")) + "</span>" +
       '<span class="carte-titre">' + esc(Mn("nEquipes", equipes.length)) + "</span>" +
       (equipes.length ? '<span class="carte-quand">' + esc(equipes.map(nomEquipe).join(", ")) + "</span>" : "") + "</a>" +
-      carteReunions() + sectionReglage() +
+      carteReunions() + carteFiche("contacts", "#association/contacts", "contactsTitre", "contactsCarte") + carteFiche("acces", "#association/acces", "accesTitre", "accesCarte") +
+      (Pa.peutVoir(g, moi()) ? '<a class="bouton bouton--principal" id="preparer-passation" href="#association/passation">' + esc(M("preparerLaPassation")) + "</a>" : "") +
+      sectionReglage() +
       '<section class="section"><h2 class="section-titre">' + esc(M("apparence")) + "</h2>" +
       '<p class="discret">' + esc(M("apparenceTexte")) + "</p>" +
       '<a class="lien-suite" href="#charte">' + esc(M("voirLaCharte")) + "</a></section>" +
@@ -4320,7 +4456,7 @@
       return !Ev.peutChangerEtat(g, { id: id, role: saisie.role }, a);
     })) { return; }
     // Demande 025 : quitter soi-même le bureau ferait perdre l'action commencée dans un compte rendu.
-    if (id === moi().id && Gr.gestionnaires(g).length > 1 && saisie.role !== "bureau" && refuserPourActionCommencee(form)) { return; }
+    if (id === moi().id && Gr.gestionnaires(g).length > 1 && saisie.role !== "bureau" && (refuserPourActionCommencee(form) || refuserPourRemarque(form))) { return; }
     var r = id ? Gr.modifierPersonne(g, id, saisie) : Gr.ajouterPersonne(g, saisie);
     if (montrerErreurs(form, ["prenom", "nom", "contact", "role"], r.erreurs || {}, TEXTES_PERSONNE())) { return; }
     if (r.raison === "dernier-gestionnaire") { erreurGenerale(form, M("dernierGestionnaire")); return; }
@@ -4346,7 +4482,7 @@
     erreurGenerale(form, "");
     // Demande 018, essai 3 : se retirer soi-même fait disparaître tous ses champs.
     if (x.id === moi().id && refuserPourCommentaire(form, function () { return true; })) { return; }
-    if (x.id === moi().id && refuserPourActionCommencee(form)) { return; }
+    if (x.id === moi().id && (refuserPourActionCommencee(form) || refuserPourRemarque(form))) { return; }
     confirmer(M("confirmerRetrait", { nom: Gr.nomComplet(x) }), M("fenetreRetirerPersonne"), function () {
       var r = Gr.retirerPersonne(g, x.id);
       if (!r.ok) { erreurGenerale(form, M("dernierGestionnaire")); return; }
@@ -4446,6 +4582,197 @@
       message = M("equipeSupprimee", { nom: e.nom });
       aller("#equipes");
     });
+  }
+
+  // ---------- Demande 028 : la fiche de l'association et le dossier de passation (#association/…) ----------
+  // Association seulement, et le bureau seul : pour les autres, ni carte, ni écran ; l'adresse tapée ouvre la page de l'association.
+  // Chaque geste est contrôlé une seconde fois par les règles (js/passation.js).
+
+  function carteFiche(id, href, titre, phrase) {
+    return !Pa.peutVoir(G(), moi()) ? "" : '<a class="carte" id="carte-' + id + '" href="' + href + '"><span class="carte-etiquette">' + esc(M(titre)) + "</span>" +
+      '<span class="carte-titre">' + esc(M(phrase)) + "</span></a>";
+  }
+
+  function ecranAssociation(sous, reste, plus) {
+    if (Pa.peutVoir(G(), moi()) && !plus) {
+      if (sous === "cadre" && !reste) { return ecranCadre(); }
+      if (sous === "cadre" && reste === "modifier") { return ecranModifierCadre(); }
+      if (sous === "passation" && !reste) { return ecranPassation(); }
+      if (sous === "contacts" || sous === "acces") { return reste ? ecranLigne(sous, reste) : ecranLignes(sous); }
+    }
+    return ecranGroupe();
+  }
+
+  // ----- Le cadre administratif -----
+
+  // « 000 000 000 00000 » ; ce qui n'est pas un SIRET s'écrit tel quel.
+  function siretEcrit(siret) { return siret.replace(/^(\d{3})(\d{3})(\d{3})(\d{5})$/, "$1 $2 $3 $4"); }
+  function regimes() { return [{ valeur: "loi1901", titre: M("regimeLoi1901") }, { valeur: "droitlocal", titre: M("regimeDroitLocal") }]; }
+
+  // Les lignes remplies, pour l'écran et pour le dossier ; rien si tout est vide.
+  function htmlCadre(c) {
+    var regime = regimes().filter(function (r) { return r.valeur === c.regime; })[0];
+    var date = function (le) { return le ? jourEcrit(le, fmtJourMoisLong) : ""; };
+    var lignes = [["champRegime", regime ? regime.titre : ""], ["champNumeroInscription", c.inscription], ["champSiret", siretEcrit(c.siret)],
+      ["champCreation", date(c.creation)], ["champDerniereAG", date(c.derniereAG)]].filter(function (x) { return x[1]; });
+    return !lignes.length ? "" : '<ul class="fiche fiche--cadre">' + lignes.map(function (x) {
+      return '<li><span class="fiche-cle">' + esc(M(x[0])) + "</span><span" + (x[0] === "champSiret" && /^\d{14}$/.test(c.siret) ? ' class="insecable"' : "") + ">" + esc(x[1]) + "</span></li>";
+    }).join("") + "</ul>";
+  }
+
+  function ecranCadre() {
+    var html = retour(hrefGroupe(), M("ongletGroupe")) + entete(G().nom, M("cadreTitre")) + bandeauMessage() +
+      (htmlCadre(Pa.cadre(G(), moi())) || etatVide("panneau", M("cadreVide"), "")) +
+      '<div class="section"><a class="bouton bouton--principal" id="modifier-cadre" href="#association/cadre/modifier">' + esc(M("modifierLeCadre")) + "</a></div>";
+    return { titre: M("cadreTitre"), onglet: "groupe", html: html };
+  }
+
+  function valeurChamp(v) { return v ? ' value="' + esc(v) + '"' : ""; }
+
+  function ecranModifierCadre() {
+    var c = Pa.cadre(G(), moi()), max = 'max="' + esc(Ev.ecrireDate(L.aujourdhui())) + '"';
+    var html = retour("#association/cadre", M("cadreTitre")) + entete(G().nom, M("modifierLeCadre")) +
+      '<form class="form-cadre" novalidate>' +
+      choix("regime", M("champRegime"), regimes(), [c.regime]) +
+      champ("inscription", M("champNumeroInscription"), 'autocomplete="off" autocapitalize="characters" spellcheck="false"' + valeurChamp(c.inscription), "") +
+      champ("siret", M("champSiret"), 'autocomplete="off" inputmode="numeric"' + valeurChamp(siretEcrit(c.siret)), "") +
+      champ("creation", M("champCreation"), max + valeurChamp(c.creation), "", "date") +
+      champ("derniere-ag", M("champDerniereAG"), max + valeurChamp(c.derniereAG), "", "date") +
+      '<button type="submit" class="bouton bouton--principal">' + esc(M("enregistrerLeCadre")) + "</button></form>";
+    return { titre: M("modifierLeCadre"), onglet: "groupe", html: html };
+  }
+
+  // Une date à moitié tapée n'est pas une date vide : elle est refusée, rien n'est effacé.
+  function dateTapee(c) { return c.validity.badInput ? "?" : c.value; }
+
+  function envoyerCadre(form) {
+    var el = form.elements;
+    var r = Pa.enregistrerCadre(G(), moi(), { regime: valeurRadio(form, "regime"), inscription: el.inscription.value, siret: el.siret.value,
+      creation: dateTapee(el.creation), derniereAG: dateTapee(el["derniere-ag"]) });
+    var e = r.erreurs || {};
+    if (montrerErreurs(form, ["inscription", "siret", "creation", "derniere-ag"], { inscription: e.inscription, siret: e.siret, creation: e.creation, "derniere-ag": e.derniereAG }, {
+      inscription: M("erreurLibelleLong"), siret: M("erreurSiret"), "creation:vide": M("erreurDateVide"), "derniere-ag:vide": M("erreurDateVide"),
+      creation: M("erreurDateAVenir"), "derniere-ag": M("erreurDateAVenir")
+    })) { return; }
+    if (!r.ok) { rendre({ focus: true }); return; } // droits perdus entre-temps
+    sauver();
+    message = M("cadreEnregistre");
+    aller("#association/cadre");
+  }
+
+  // ----- Les deux listes : contacts et contrats, accès et documents -----
+
+  // Pour chaque liste : ses mots, et ses champs dans l'ordre (la clé de la règle, le mot, l'aide, les attributs, la sorte de champ).
+  var LISTES_FICHE = {
+    contacts: { titre: "contactsTitre", vide: "contactsVide", ajouter: "ajouterUnContact", creer: "ajouterLeContact", enregistrer: "enregistrerLeContact", erreur: "erreurContactQui", champs: [
+      ["qui", "champContactQui", "champContactQuiAide"], ["pourquoi", "champContactPourquoi"],
+      ["joindre", "champContact", "", 'inputmode="email" autocapitalize="off" spellcheck="false"'], ["fin", "champContactEcheance", "", "", "date"]] },
+    acces: { titre: "accesTitre", vide: "accesVide", ajouter: "ajouterUnAcces", creer: "ajouterCetteLigne", enregistrer: "enregistrerCetteLigne", erreur: "erreurAccesQuoi", champs: [
+      ["quoi", "champAccesQuoi", "champAccesQuoiAide"], ["ou", "champAccesOu"], ["detenteur", "champAccesQui"]] }
+  };
+  function astuceAcces(liste) { return liste === "acces" ? '<p class="astuce">' + esc(M("accesAide")) + "</p>" : ""; }
+
+  // Tout ce qui est rempli dans une ligne, pour la liste et pour le dossier.
+  function htmlLigneFiche(liste, x) {
+    var details = liste === "contacts"
+      ? [x.pourquoi, x.joindre, x.fin ? M("contactEcheance", { date: jourEcrit(x.fin, fmtJourMoisLong) }) : ""]
+      : [x.ou, x.detenteur ? M("accesDetenuPar", { nom: x.detenteur }) : ""];
+    return '<span class="personne-nom">' + esc(Pa.nom(liste, x)) + "</span>" + details.filter(Boolean).map(function (d) {
+      return '<span class="personne-detail' + (liste === "contacts" && d === x.joindre ? " personne-contact" : "") + '">' + esc(d) + "</span>";
+    }).join("");
+  }
+
+  // Aucun champ sur cet écran : supprimer une ligne n'y fait perdre aucun texte.
+  function ecranLignes(liste) {
+    var m = LISTES_FICHE[liste], lignes = Pa.lignes(G(), moi(), liste), ici = "#association/" + liste;
+    var html = retour(hrefGroupe(), M("ongletGroupe")) + entete(G().nom, M(m.titre)) + astuceAcces(liste) + bandeauMessage() +
+      '<a class="bouton bouton--principal" id="ajouter-ligne" href="' + ici + '/nouveau">' + esc(M(m.ajouter)) + "</a>" +
+      (lignes.length ? '<ul class="personnes lignes-fiche">' + lignes.map(function (x) {
+        return '<li><a class="personne personne--lien" id="ligne-' + esc(x.id) + '" href="' + ici + "/" + esc(x.id) + '">' + htmlLigneFiche(liste, x) + "</a>" +
+          '<button type="button" class="lien-bouton lien-bouton--ligne" data-supprimer-ligne="' + esc(x.id) + '" data-liste="' + liste + '" aria-describedby="ligne-' + esc(x.id) + '">' + esc(M("supprimerCetteLigne")) + "</button></li>";
+      }).join("") + "</ul>" : etatVide("panneau", M(m.vide), ""));
+    return { titre: M(m.titre), onglet: "groupe", html: html };
+  }
+
+  function ecranLigne(liste, id) {
+    var m = LISTES_FICHE[liste], nouvelle = id === "nouveau", x = nouvelle ? {} : Pa.trouver(G(), moi(), liste, id);
+    if (!x) { message = M("ligneIntrouvable"); return ecranLignes(liste); }
+    var titre = nouvelle ? M(m.ajouter) : Pa.nom(liste, x);
+    var html = retour("#association/" + liste, M(m.titre)) + entete(G().nom, titre) + astuceAcces(liste) + bandeauMessage() +
+      '<form class="form-ligne-fiche" data-liste="' + liste + '" data-ligne="' + (nouvelle ? "" : esc(x.id)) + '" novalidate>' +
+      m.champs.map(function (c) {
+        return champ("fiche-" + c[0], M(c[1]), (c[4] ? "" : 'autocomplete="off" ' + (c[3] || 'autocapitalize="sentences"')) + valeurChamp(x[c[0]]), c[2] ? M(c[2]) : "", c[4]);
+      }).join("") +
+      '<button type="submit" class="bouton bouton--principal">' + esc(M(nouvelle ? m.creer : m.enregistrer)) + "</button>" +
+      (nouvelle ? '<a class="lien-suite" href="#association/' + liste + '">' + esc(M("voirLaListe")) + "</a>" : "") + "</form>";
+    return { titre: titre, onglet: "groupe", html: html, champ: nouvelle ? "fiche-" + m.champs[0][0] : null };
+  }
+
+  var ligneAjouteeA = 0; // deux touchers de suite sur « Ajouter… » : le second, sur le formulaire vidé, ne dit pas qu'il est vide
+  function envoyerLigneFiche(form) {
+    var liste = form.getAttribute("data-liste"), id = form.getAttribute("data-ligne"), m = LISTES_FICHE[liste], saisie = {}, erreurs = {};
+    m.champs.forEach(function (c) { var el = form.elements["fiche-" + c[0]]; saisie[c[0]] = c[4] ? dateTapee(el) : el.value; });
+    if (!id && Date.now() - ligneAjouteeA < 600 && m.champs.every(function (c) { return !saisie[c[0]]; })) { return; }
+    var r = Pa.enregistrerLigne(G(), moi(), liste, id, saisie);
+    Object.keys(r.erreurs || {}).forEach(function (k) { erreurs["fiche-" + k] = r.erreurs[k]; });
+    var textes = { "fiche-joindre:invalide": M("erreurContact"), "fiche-fin": M("erreurDateVide") };
+    m.champs.forEach(function (c) { textes["fiche-" + c[0] + ":long"] = M("erreurLibelleLong"); });
+    textes["fiche-" + m.champs[0][0] + ":vide"] = M(m.erreur);
+    if (montrerErreurs(form, m.champs.map(function (c) { return "fiche-" + c[0]; }), erreurs, textes)) { return; }
+    if (r.raison === "introuvable") { message = M("ligneIntrouvable"); aller("#association/" + liste); return; }
+    if (!r.ok) { rendre({ focus: true }); return; } // droits perdus entre-temps
+    sauver();
+    message = M(id ? "ligneEnregistree" : "ligneAjoutee", { nom: r.nom });
+    if (!id) { ligneAjouteeA = Date.now(); }
+    // Après un ajout, le formulaire se vide pour la ligne suivante.
+    aller("#association/" + liste + (id ? "" : "/nouveau"));
+  }
+
+  function supprimerLigneFiche(bouton) {
+    var liste = bouton.getAttribute("data-liste"), x = Pa.trouver(G(), moi(), liste, bouton.getAttribute("data-supprimer-ligne"));
+    var dire = function (phrase) { message = phrase; aller("#association/" + liste); };
+    if (!Pa.peutVoir(G(), moi())) { return; }
+    if (!x) { dire(M("ligneIntrouvable")); return; }
+    confirmer(M("confirmerSuppressionLigne", { nom: Pa.nom(liste, x) }), M("fenetreSupprimerLigne"), function () {
+      var r = Pa.supprimerLigne(G(), moi(), liste, x.id);
+      if (r.ok) { sauver(); }
+      dire(r.ok ? M("ligneSupprimee", { nom: r.nom }) : M("ligneIntrouvable"));
+    });
+  }
+
+  // ----- Le dossier -----
+  // Une seule page, sans repli : le papier est l'écran, en A4 portrait. Une partie vide n'y figure pas.
+
+  function ecranPassation() {
+    var g = G(), d = Pa.dossier(g, moi());
+    var partie = function (titre, html) { return html ? '<section class="section"><h2 class="section-titre">' + esc(M(titre)) + "</h2>" + html + "</section>" : ""; };
+    var lignes = function (liste) {
+      return !d[liste].length ? "" : '<ul class="personnes">' + d[liste].map(function (x) { return '<li><div class="personne">' + htmlLigneFiche(liste, x) + "</div></li>"; }).join("") + "</ul>";
+    };
+    var evenement = function (e, html) {
+      return '<div class="dossier-evenement"><h3 class="carte-titre">' + esc(e.titre) + '</h3><p class="discret">' + esc(dateEvenementLongue(e) + " " + L.dateEvenement(e).getFullYear()) + "</p>" + html + "</div>";
+    };
+    var html = retour(hrefGroupe(), M("ongletGroupe")) +
+      entete(g.nom, M("passationTitre"), [g.ecole, g.ville, fmtJourMoisLong.format(L.aujourdhui())].filter(Boolean).map(esc).join(" · ")) +
+      '<p class="avertissement">' + esc(M("passationAvertissement")) + "</p>" +
+      '<button type="button" class="bouton bouton--principal" data-imprimer-dossier>' + esc(M("imprimerLeDossier")) + "</button>" +
+      '<div class="dossier">' + partie("cadreTitre", htmlCadre(d.cadre)) +
+      partie("equipeBureau", '<ul class="membres">' + d.bureau.map(function (p) {
+        return '<li><span class="membre-nom">' + esc(Gr.nomComplet(p)) + '</span><span class="membre-role">' + esc(p.fonction || nomRole(p.role)) + "</span></li>";
+      }).join("") + "</ul>") +
+      partie("contactsTitre", lignes("contacts")) + partie("accesTitre", lignes("acces")) +
+      partie("passationEvenements", d.evenements.map(function (e) {
+        var remarques = Ev.remarques(g, moi(), e);
+        return evenement(e, !remarques.length ? "" : '<ul class="regles">' + remarques.map(function (x) { return "<li>" + esc(x.texte) + "</li>"; }).join("") + "</ul>");
+      }).join("")) +
+      partie("passationActions", d.actions.map(function (x) {
+        return evenement(x.evenement, '<ul class="actions">' + x.actions.map(function (a) {
+          var quand = a.sansDate ? M("echeanceSansDate") : M("actionDecideePourLe", { jour: fmtJourMoisAnnee.format(L.dateLimite(a, x.evenement)).replace(/ /g, " ") });
+          return '<li class="action action--ligne"><div class="action-texte"><p class="action-libelle">' + esc(a.libelle) + '</p><p class="action-meta">' +
+            metaSuivie([L.estAPrendre(a) ? aPrendreEcrit() : nomsEcrits(a, 0), esc(quand)].filter(Boolean)) + "</p></div></li>";
+        }).join("") + "</ul>");
+      }).join("")) + "</div>";
+    return { titre: M("passationTitre"), onglet: "groupe", html: html, apres: function () { poserFormat("@page { size: A4 portrait; margin: 15mm; }"); } };
   }
 
   // ---------- Demande 025 : les réunions et leurs comptes rendus ----------
@@ -4835,10 +5162,7 @@
   function refuserPourActionCommencee(bloc, r) {
     var trouvee = Re.reunions(G(), moi()).filter(function (x) { return (!r || x === r) && x.etat !== "valide" && actionCommencee(x); })[0];
     if (!trouvee) { return false; }
-    var zone = bloc.querySelector(".erreur-generale");
-    zone.innerHTML = esc(M("actionCommenceeDAbord")) + '<br><a class="lien-suite" href="' + hrefReunion(trouvee, "action") + '">' + esc(M("reprendreLAction")) + "</a>";
-    habillerLiens();
-    amenerALEcran(zone);
+    direRefus(bloc, M("actionCommenceeDAbord"), hrefReunion(trouvee, "action"), M("reprendreLAction"));
     return true;
   }
 
@@ -5571,7 +5895,7 @@
       if (!r.ok) { zone.textContent = M(r.raison === "ancien" ? "essaiAncien" : "essaiIllisible"); return; }
       // Demande 017 : ouvrir un essai efface ce qui est sur le téléphone ; bouton rouge, curseur sur « Annuler » (ergonomie, ligne 8).
       confirmer(M("confirmerOuvrir", { nom: fichier.name }), M("fenetreOuvrirEssai"), function () {
-        etat = Re.reprendre(Ev.reprendreTout(Gr.rattacherActions(r.etat))); // essais enregistrés avant la demande 005b ; postes repris (demande 020)
+        etat = Pa.reprendre(Re.reprendre(Ev.reprendreTout(Gr.rattacherActions(r.etat)))); // essais enregistrés avant la demande 005b ; postes repris (demande 020)
         sauver();
         annulationFaite = null; moisAffiche = null; noteVolontaire = null;
         appliquerCouleur();
@@ -6711,6 +7035,7 @@
   function rendre(options) {
     var remplacee = adresseRemplacee();
     if (remplacee) { location.replace("#" + remplacee); return; }
+    retenirRemarque();
     garderBrouillon();
     var saisie = options && options.neuf ? [] : garderSaisie();
     var morceaux = adresseActuelle().split("/").map(decodeURIComponent);
@@ -6744,7 +7069,9 @@
         r = morceaux.length > 4 && !(morceaux.length === 5 && morceaux[2] === "action" && morceaux[4] === "modifier")
           ? introuvable() : ecranEvenement(morceaux[1], morceaux[2], morceaux[3], morceaux[4]);
         break;
-      case "association": case "groupe": r = ecranGroupe(); break;
+      // Demande 028 : la fiche de l'association, pour le bureau seul ; pour les autres, ces adresses ouvrent la même page qu'avant.
+      case "association": r = ecranAssociation(morceaux[1], morceaux[2], morceaux[3]); break;
+      case "groupe": r = ecranGroupe(); break;
       case "personnes": r = ecranPersonnes(); break;
       case "personne": r = ecranPersonne(morceaux[1]); break;
       // Demande 025 : les réunions, pour le bureau seul ; un compte rendu validé remplace l'adresse de ses formulaires par la sienne.
@@ -6925,7 +7252,7 @@
     if ((!ORDI.matches || !colonnes || colonnes.ici) && !document.querySelector("#vue form[data-garde-saisie]")) { return; }
     var textes = {}, n = 0;
     Array.prototype.forEach.call(document.querySelectorAll("#vue textarea[id], #vue input[id]"), function (c) {
-      if (!estChampDeTexte(c) || c.hasAttribute("data-commentaire-action")) { return; } // demande 018 : il est déjà retenu (ecrits)
+      if (!estChampDeTexte(c) || c.hasAttribute("data-commentaire-action") || c.id === "champ-remarque") { return; } // déjà retenus (demandes 018 et 024b)
       if (c.value !== c.defaultValue) { textes[c.id] = c.value; n++; }
     });
     if (n) { brouillons[adresse] = textes; } else { delete brouillons[adresse]; }
@@ -7200,6 +7527,7 @@
     brouillons = {};
     ecrits = {};
     actionsCommencees = {};
+    remarquesCommencees = {};
     noteAction = null;
     adresseAffichee = null;
     var entrees = [["accueil", "#accueil", M("ongletAccueil")], ["messages", "#messages", M("ongletMessages")]];
@@ -7347,6 +7675,9 @@
     if (cible.hasAttribute("data-retirer")) { retirerPersonne(cible); return; }
     if (cible.hasAttribute("data-supprimer-equipe")) { supprimerEquipe(cible); return; }
     if (cible.hasAttribute("data-supprimer-action")) { supprimerAction(cible); return; }
+    if (cible.hasAttribute("data-supprimer-remarque")) { supprimerRemarque(cible); return; }
+    if (cible.hasAttribute("data-supprimer-ligne")) { supprimerLigneFiche(cible); return; }
+    if (cible.hasAttribute("data-imprimer-dossier")) { window.print(); return; }
     if (cible.hasAttribute("data-supprimer-evenement")) { supprimerEvenement(cible); return; }
     if (cible.hasAttribute("data-enregistrer-essai")) { enregistrerEssai(); return; }
     if (cible.hasAttribute("data-envoyer-essai")) { envoyerEssai(); return; }
@@ -7453,7 +7784,8 @@
       "form-evenement": envoyerEvenement, "form-action": envoyerAction, "form-poste": envoyerPoste, "form-le-poste": envoyerLePoste,
       "form-question": envoyerQuestion, "form-commentaire": publierCommentaire, "form-ecrire": envoyerEcrit,
       "form-invite": envoyerInvite, "form-commentaire-action": enregistrerCommentaireAction,
-      "form-reunion": envoyerReunion, "form-decision": envoyerDecision
+      "form-reunion": envoyerReunion, "form-decision": envoyerDecision, "form-remarque": ajouterRemarque,
+      "form-cadre": envoyerCadre, "form-ligne-fiche": envoyerLigneFiche
     };
     Object.keys(envois).forEach(function (classe) {
       if (f.classList.contains(classe)) { ev.preventDefault(); envois[classe](f); }
