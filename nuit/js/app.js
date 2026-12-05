@@ -192,6 +192,95 @@
     CSS.highlights.set("craie", marques);
   }
 
+  // ---------- Demande « Habillage Grand vert » : pictos, étiquettes de remplissage, jauge, aplat de l'en-tête ----------
+
+  // Le picto d'un poste (table de js/pictos.js), ou son initiale : des attributs que la feuille de style dessine, sans texte lu.
+  function attributsPicto(nom) {
+    var picto = window.Pictos ? Pictos.pictoDuPoste(nom) : null;
+    if (picto) { return ' data-picto="' + picto + '"'; }
+    var i = window.Pictos ? Pictos.initiale(nom) : "";
+    return i ? ' data-initiale="' + esc(i) + '"' : "";
+  }
+  // L'action de l'accueil : mégaphone si elle a été décidée en réunion (compte rendu que la personne peut lire), ballon sinon.
+  function pictoAction(a) { return Re.reunionDeLAction(G(), moi(), a.id) ? "megaphone" : "ballon"; }
+  // Réponse 2 du 5 déc. : 0 place à prendre, complet ; 1 ou 2, ambre ; 3 et plus, rouge.
+  function remplissage(n) { return n <= 0 ? "complet" : n <= 2 ? "manque" : "manque-fort"; }
+  // La jauge des places prises : sa part, pour la feuille de style.
+  function stylePris(prises, total) {
+    return ' style="--pris:' + (total > 0 ? Math.round(1000 * Math.max(0, prises) / total) / 10 : 0) + '%"';
+  }
+
+  // L'aplat vert de l'en-tête. Les éléments qu'il couvre, selon l'écran (les mêmes que dans la feuille de style), et la carte récap
+  // qui se pose à cheval sur son bas.
+  var ZONES_VERT = {
+    accueil: { zone: "#vue > .lien-aide, #vue > .entete", carte: "#vue > .entete + :is(#bloc-appel, #bloc-prochain)" },
+    // Essai 2 : la barre d'onglets est le haut de la carte récap, à cheval ; elle n'est plus sur le vert.
+    fiche: { zone: "#vue > .lien-aide, #vue > .retour, #vue > .entete, #vue > .entete ~ :has(~ .sous-onglets)", carte: "#vue > .sous-onglets" },
+    lien: { zone: "#vue > .affiche", carte: "#vue > .affiche + #compteur-volontaires" },
+    // Essai 2 : retour, titre et une ligne de détail ; si l'en-tête a d'autres lignes, elles restent sur le papier (un message).
+    simple: { zone: "#vue > .lien-aide, #vue > .retour, #vue > .entete:not(:has(> h1 + * + *)), #vue > .entete:has(> h1 + * + *) > :is(h1, h1 + *)", carte: null }
+  };
+  var SORTES_VERT = ["accueil", "fiche", "lien", "simple"];
+  // Le titre d'un poste, au téléphone : le picto n'y reste que s'il ne fait pas passer le nom du poste à la ligne (le nom et ses places
+  // libres gardent leur ligne de 44 px). Sinon le poste garde son picto dans sa pastille, au-dessus. Essai 2 (direction artistique,
+  // remarque 10) : si un titre perd son picto, tous les titres de poste de l'écran le perdent, pour un seul bord gauche.
+  function ajusterPictosPostes() {
+    var titres = Array.prototype.filter.call(document.querySelectorAll("#vue .section-poste .section-titre:is([data-picto], [data-initiale])"), function (h) {
+      return h.firstElementChild && h.getClientRects().length;
+    });
+    var retirer = titres.some(function (h) {
+      var nom = h.firstElementChild;
+      var lignes = function () { var r = document.createRange(); r.selectNodeContents(nom); return Math.round(r.getBoundingClientRect().height); };
+      h.setAttribute("data-picto-cache", "");
+      var sans = lignes();
+      h.removeAttribute("data-picto-cache");
+      return lignes() > sans;
+    });
+    titres.forEach(function (h) { h.toggleAttribute("data-picto-cache", retirer); });
+  }
+  // Au téléphone, toute la largeur de l'écran, du haut de la page à 16 px sous l'en-tête (ou jusqu'au milieu de la carte récap, 64 px
+  // au plus), coins bas arrondis de 28 px. À l'ordinateur, la colonne du contenu seulement, à 24 px autour, coins de 20 px ; l'en-tête
+  // simple n'y est pas. Rien ne bouge dans la page : l'aplat est dessiné derrière.
+  function poserAplat() {
+    var aplat = document.getElementById("aplat"), vue = document.getElementById("vue");
+    if (!aplat || !vue) { return; }
+    var sorte = SORTES_VERT.filter(function (x) { return document.body.classList.contains("vert-" + x); })[0];
+    var ordi = ORDI.matches, vus = function (e) { return e.getClientRects().length > 0; };
+    var zone = sorte && !(sorte === "simple" && ordi) ? Array.prototype.filter.call(document.querySelectorAll(ZONES_VERT[sorte].zone), vus) : [];
+    if (!zone.length) { aplat.hidden = true; return; }
+    var cadres = zone.map(function (e) { return e.getBoundingClientRect(); });
+    var haut = Math.min.apply(null, cadres.map(function (r) { return r.top; }));
+    var bas = Math.max.apply(null, cadres.map(function (r) { return r.bottom; }));
+    var carte = ZONES_VERT[sorte].carte ? document.querySelector(ZONES_VERT[sorte].carte) : null;
+    var v = vue.getBoundingClientRect(), s = getComputedStyle(vue), sx = window.scrollX, sy = window.scrollY;
+    var marge = ordi ? 24 : 16;
+    if (carte && vus(carte)) {
+      var c = carte.getBoundingClientRect();
+      bas = c.top + Math.min(c.height / 2, 64);
+    } else {
+      // En-tête simple coupé après sa ligne de détail (un message) : 12 px de vert, puis 12 px de papier avant la ligne suivante.
+      bas += sorte === "simple" && vue.querySelector(":scope > .entete:has(> h1 + * + *)") ? 12 : marge;
+    }
+    // Toujours par ses deux bords (left et right), jamais par une largeur : si la fenêtre rétrécit, l'aplat rétrécit avec elle et ne la
+    // fait jamais défiler de côté.
+    // Essai 3 (direction artistique, remarque 3 de l'essai 2) : à l'ordinateur, l'aplat suit la colonne du contenu des deux côtés,
+    // à 24 px, avec ou sans menu ; il ne couvre jamais plus que sa colonne (« Aide » est alors à 24 px de son bord, comme sur la fiche).
+    var largeur = document.documentElement.clientWidth;
+    var gauche = ordi ? Math.max(0, v.left + parseFloat(s.paddingLeft) - marge + sx) : 0;
+    var droite = ordi ? Math.max(0, largeur - (v.right - parseFloat(s.paddingRight) + marge + sx)) : 0;
+    var dessus = ordi ? haut - marge : v.top;
+    aplat.style.left = gauche + "px";
+    aplat.style.right = droite + "px";
+    aplat.style.top = (dessus + sy) + "px";
+    aplat.style.height = Math.max(0, bas - dessus) + "px";
+    aplat.style.borderRadius = ordi ? "var(--rayon-carte)" : "";
+    aplat.hidden = false;
+    // Essai 2 (direction artistique, remarque 6) : à l'ordinateur, le ballon de la fiche est calé au bord droit de l'aplat, à 24 px.
+    var tete = sorte === "fiche" && ordi ? vue.querySelector(":scope > .entete") : null;
+    var ballon = tete ? Math.max(0, largeur - droite - marge - tete.getBoundingClientRect().right) : 0;
+    document.documentElement.style.setProperty("--ballon-x", ballon + "px");
+  }
+
   // ---------- Outils de texte ----------
 
   function esc(s) {
@@ -743,7 +832,7 @@
         // Demande 017 (journal du 2026-11-26) : les quatre textes de ce bloc viennent de mots.js, sans changer de mots.
         (m.total ? (m.enRetard.length ? '<span class="texte-alerte">' + esc(M("accueilDontEnRetard", { n: m.enRetard.length })) + "</span>" : esc(M("accueilRienEnRetard"))) : esc(M("accueilToutEstFait"))) +
         "</span></span>" +
-        (premiere ? '<span class="carte-infos">' + esc(premiere.action.libelle) + "</span>" : "") + "</a>";
+        (premiere ? '<span class="carte-infos" data-picto="' + pictoAction(premiere.action) + '">' + esc(premiere.action.libelle) + "</span>" : "") + "</a>";
     }
     // Demande 024b : pour le bureau, un lien vers les retours du dernier événement passé, tant qu'il n'a aucune remarque.
     var dernier = gere() ? L.evenementsPasses(G())[0] : null;
@@ -751,7 +840,7 @@
       html += '<p id="accueil-retours"><a class="lien-suite" id="noter-retours" href="' + hrefEvenement(dernier, "retours") + '">' + esc(M("noterLesRetoursDe", { nom: dernier.titre })) + "</a></p>";
     }
 
-    return { titre: M("ongletAccueil"), onglet: "accueil", html: html, accueil: true };
+    return { titre: M("ongletAccueil"), onglet: "accueil", html: html, accueil: true, vert: "accueil" };
   }
 
   function quandLieu(e) { return [quandEvenement(e), e.lieu].filter(Boolean).join(" · "); }
@@ -776,7 +865,7 @@
       '<span><span class="carte-titre">' + esc(x.titre) + "</span>" +
       '<span class="carte-quand">' + esc(x.quand) + "</span></span></a>" +
       (x.retards ? '<p class="carte-infos">' + x.retards + "</p>" : "") +
-      '<p class="compteur-volontaires"' + (x.exemple ? "" : ' id="appel-places"') + ">" + esc(Mn("compteurPlacesLibres", x.libres, { total: x.places })) + "</p>" +
+      '<p class="compteur-volontaires"' + (x.exemple ? "" : ' id="appel-places"') + stylePris(x.places - x.libres, x.places) + ">" + esc(Mn("compteurPlacesLibres", x.libres, { total: x.places })) + "</p>" +
       '<a class="bouton bouton--' + (x.secondaire ? "secondaire" : "principal") + '"' + (x.exemple ? " data-exemple" : ' id="appel-inscrire"') +
       ' href="' + x.tableau + '" aria-label="' + esc(M("appelJeMInscrisLu", { evenement: x.titre })) + '">' + esc(M("jeMInscris")) + "</a>" +
       (x.manque ? lien("ligne-rappels", x.exemple ? "#charte" : "#creneaux-manquants", Mn("accueilRappelsCreneaux", x.manque)) : "") +
@@ -820,7 +909,7 @@
   function ecranAccueilGroupe() {
     var g = G(), p = moi();
     var html = entete(g.nom, M("bonjour", { prenom: p.prenom }), esc(dateLongue(L.aujourdhui()))) + bandeauMessage() + blocARepondre() + blocRendezVous();
-    return { titre: M("ongletAccueil"), onglet: "accueil", html: html, accueil: true };
+    return { titre: M("ongletAccueil"), onglet: "accueil", html: html, accueil: true, vert: "accueil" };
   }
 
   // N10 : une ligne de rendez-vous dans un bloc. La ligne entière ouvre le message.
@@ -889,11 +978,11 @@
   // Une ligne : le créneau, « événement · horaire », puis combien il manque. Un toucher ouvre les coups de main de l'événement.
   function carteCreneauManquant(m) {
     return '<a class="carte" href="#evenement/' + esc(m.evenement.id) + '/volontaires">' +
-      '<span class="carte-titre">' + esc(m.creneau.titre) + "</span>" +
+      '<span class="carte-titre"' + attributsPicto(nomDuPoste(m.evenement, m.creneau)) + ">" + esc(m.creneau.titre) + "</span>" +
       // Le point médian tient à l'horaire : si l'horaire passe à la ligne, le point est masqué (jamais seul en bout de ligne).
       '<span class="carte-quand suite"><span class="suite-part">' + esc(m.evenement.titre) + "</span>" +
       (m.creneau.horaire ? '<span class="suite-part insecable"><span class="suite-point"> · </span>' + esc(m.creneau.horaire) + "</span>" : "") + "</span>" +
-      '<span class="carte-infos"><span class="etiquette etiquette--alerte">' + esc(Mn("creneauManque", m.manque)) + "</span></span></a>";
+      '<span class="carte-infos"><span class="etiquette etiquette--alerte" data-remplissage="' + remplissage(m.manque) + '">' + esc(Mn("creneauManque", m.manque)) + "</span></span></a>";
   }
 
   // Rien entre le titre et le premier créneau, sauf la ligne d'aide : le premier créneau se voit sans défiler.
@@ -1142,8 +1231,8 @@
     else if (onglet === "bilan") { r = ongletBilan(e); }
     else { r = ongletActions(e); }
     var noms = { actions: "Actions", "volontaires": M("ongletVolontaires"), bilan: "Bilan" };
-    if (tableau) { return { titre: noms[onglet] + " — " + e.titre, onglet: "evenements", html: html + r, large: true, feuille: e.id }; }
-    return { titre: noms[onglet] + " — " + e.titre, onglet: "evenements", html: html + r, liste: { sorte: "evenements", ouvert: "#evenement/" + e.id } };
+    if (tableau) { return { titre: noms[onglet] + " — " + e.titre, onglet: "evenements", html: html + r, large: true, feuille: e.id, vert: "fiche" }; }
+    return { titre: noms[onglet] + " — " + e.titre, onglet: "evenements", html: html + r, liste: { sorte: "evenements", ouvert: "#evenement/" + e.id }, vert: "fiche" };
   }
 
   function sousOnglet(e, cle, libelle, actif) {
@@ -1291,7 +1380,7 @@
       : '<p class="creneau-titre">' + esc(c.horaire) + "</p>";
     return '<li class="creneau' + (ferme ? " creneau--ferme" : "") + '" data-creneau="' + esc(c.id) + '">' +
       (avecPoste
-        ? '<p class="creneau-titre">' + (Ev.trouverPoste(e, c.posteId) ? nomPosteTableau(e, Ev.trouverPoste(e, c.posteId)) : esc(c.titre)) + '</p><p class="creneau-horaire">' + esc(c.horaire) + "</p>"
+        ? '<p class="creneau-titre"' + attributsPicto(nomDuPoste(e, c)) + ">" + (Ev.trouverPoste(e, c.posteId) ? nomPosteTableau(e, Ev.trouverPoste(e, c.posteId)) : esc(c.titre)) + '</p><p class="creneau-horaire">' + esc(c.horaire) + "</p>"
         : titre) +
       (ferme ? etiquetteFerme(e, c) : casesCreneau(e, c, actif)) + "</li>";
   }
@@ -1333,7 +1422,8 @@
   // Le compteur et le tableau, les mêmes dans l'appli et sur le tableau ouvert par lien (demande 021).
   function compteurVolontaires(e) {
     var libres = L.compterPlacesLibres(e);
-    return '<h2 class="compteur-volontaires" id="compteur-volontaires">' +
+    // Habillage Grand vert : la jauge des places prises, dessinée sous le compteur (feuille de style, --pris).
+    return '<h2 class="compteur-volontaires" id="compteur-volontaires"' + stylePris(L.compterPlaces(e) - libres, L.compterPlaces(e)) + ">" +
       esc(libres ? Mn("compteurPlacesLibres", libres, { total: L.compterPlaces(e) }) : M("compteurComplet")) + "</h2>";
   }
   function tableauVolontaires(e) {
@@ -1368,7 +1458,7 @@
       '<div class="choix-pastilles" role="group" aria-labelledby="titre-pastilles"><p class="visuellement-cache" id="titre-pastilles">' + esc(M("pastillesTitre")) + "</p>" +
       '<button type="button" class="choix-pastille" data-pastille="tous" aria-pressed="' + (f.poste === "tous") + '">' + esc(M("pastilleTous")) + "</button>" +
       postesDe(e).map(function (p) {
-        return '<button type="button" class="choix-pastille" data-pastille="' + esc(p.id) + '" aria-pressed="' + (f.poste === p.id) + '">' + esc(p.nom) + "</button>";
+        return '<button type="button" class="choix-pastille" data-pastille="' + esc(p.id) + '" aria-pressed="' + (f.poste === p.id) + '"' + attributsPicto(p.nom) + ">" + esc(p.nom) + "</button>";
       }).join("") + "</div>";
     var vus = 0;
     postesDe(e).forEach(function (p) {
@@ -1386,8 +1476,8 @@
       var libres = liste.reduce(function (n, c) { return n + L.placesRestantes(c); }, 0);
       // Demande 020c (N24) : pour le bureau, événement à venir, le nom du poste ouvre l'écran du poste.
       var ouvre = actif && !parLien && peutModifier(e);
-      html += '<section class="section section-poste"><h2 class="section-titre' + (ouvre ? " section-titre--ouvre" : "") + '">' + (ouvre ? nomPosteQuiSOuvre(e, p) : "<span>" + esc(p.nom) + "</span>") +
-        '<span class="discret">' + esc(Mn("posteNPlacesLibres", libres)) + "</span></h2>" +
+      html += '<section class="section section-poste"><h2 class="section-titre' + (ouvre ? " section-titre--ouvre" : "") + '"' + attributsPicto(p.nom) + ">" + (ouvre ? nomPosteQuiSOuvre(e, p) : "<span>" + esc(p.nom) + "</span>") +
+        '<span class="discret" data-remplissage="' + remplissage(libres) + '">' + esc(Mn("posteNPlacesLibres", libres)) + "</span></h2>" +
         '<ul class="creneaux">' + montres.map(function (c) { return ligneCreneau(e, c, actif, false); }).join("") + "</ul></section>";
     });
     var autres = e.creneaux.filter(function (c) { return !dansListe(c) && garder(c) && (f.poste === "tous" || c.posteId === f.poste); });
@@ -6028,7 +6118,7 @@
     else { html += compteurVolontaires(e) + tableauVolontaires(e); }
     // Demande 020b : à l'ordinateur, le même tableau en lignes, sur toute la largeur ; la même feuille sur le papier.
     var tableau = !passe && !vide;
-    return { titre: MA("tableauVolontairesTitre", { nom: e.titre }), parent: true, groupe: asso, tableauLien: true, html: html, large: tableau, feuille: tableau ? e.id : "" };
+    return { titre: MA("tableauVolontairesTitre", { nom: e.titre }), parent: true, groupe: asso, tableauLien: true, html: html, large: tableau, feuille: tableau ? e.id : "", vert: "lien" };
   }
   function lienTableauInconnu() {
     return {
@@ -7140,6 +7230,9 @@
     document.body.classList.toggle("deux-colonnes", !!colonnes);
     document.body.classList.toggle("liste-ici", !!colonnes && !!colonnes.ici);
     document.body.classList.toggle("ecran-accueil", !parent && !!r.accueil);
+    // Habillage Grand vert : l'en-tête riche (accueil, fiche d'un événement, page ouverte par lien) ; l'en-tête simple se décide plus
+    // bas, une fois l'écran écrit.
+    SORTES_VERT.forEach(function (x) { document.body.classList.toggle("vert-" + x, r.vert === x); });
     var nomMenu = document.querySelector("#menu-groupe .menu-nom");
     if (nomMenu) { nomMenu.textContent = G().nom; }
     document.getElementById("onglets").hidden = parent;
@@ -7189,6 +7282,12 @@
     habillerLiens();
     poserCraie();
     mesurerAppel();
+    // L'en-tête simple : un écran qui s'ouvre par un retour, suivi de son en-tête (sauf la fiche d'une action, dont la case est dans
+    // l'en-tête : aucun bouton ni case sur le vert). Au téléphone seulement (feuille de style et poserAplat).
+    var tete = !r.vert && !aGauche ? vue.querySelector(":scope > .retour + header.entete:not(#fiche-action)") : null;
+    document.body.classList.toggle("vert-simple", !!tete);
+    ajusterPictosPostes();
+    poserAplat();
     var formPoste = document.querySelector("#vue .form-poste");
     if (formPoste) { apercuPoste(formPoste); }
     document.title = r.titre + " — " + (parent ? "" : G().nom + " — ") + "prototype";
@@ -7526,6 +7625,14 @@
   window.addEventListener("resize", poserBande);
   // Demande 020 : le tableau des volontaires suit la largeur (nombre de colonnes, cases ou résumé).
   window.addEventListener("resize", ajusterTableau);
+  // Habillage Grand vert : l'aplat de l'en-tête suit la page (largeur de la fenêtre, police chargée, un repli ouvert, la fin d'un mouvement).
+  window.addEventListener("resize", ajusterPictosPostes);
+  window.addEventListener("resize", poserAplat);
+  if (window.ResizeObserver) { new ResizeObserver(function () { poserAplat(); }).observe(document.getElementById("vue")); }
+  document.getElementById("vue").addEventListener("animationend", poserAplat);
+  if (document.fonts && document.fonts.ready) { document.fonts.ready.then(function () { ajusterPictosPostes(); poserAplat(); }); }
+  // La police peut arriver après « fonts.ready » (elle n'est chargée qu'au premier texte qui la demande) : les mesures sont refaites.
+  if (document.fonts && document.fonts.addEventListener) { document.fonts.addEventListener("loadingdone", function () { ajusterPictosPostes(); poserAplat(); }); }
 
   function copier(idSource) {
     var texte = document.getElementById(idSource).textContent;

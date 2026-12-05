@@ -89,6 +89,13 @@
   --duree-courte: 150ms;
   --courbe: cubic-bezier(.2, 0, 0, 1); /* départ vif, arrivée douce */
 
+  /* Demande « Habillage Grand vert » : l'en-tête vert sapin. Le texte crème et la ligne de détail sur l'aplat (8,5:1 et 5,7:1 sur
+     --fond-action), le bandeau d'information. */
+  --texte-sur-vert: #F6F3EC;
+  --texte-sur-vert-detail: #B7CEC6;
+  --fond-bandeau-info: #E4EAED;
+  --rayon-aplat: 28px;            /* les coins bas de l'aplat, au téléphone */
+
   /* Anciens noms, gardés le temps de la demande « Habillage v2 » : des contrôles les lisent. Aucun autre emploi. */
   --fond: var(--fond-page);
   --trait: var(--trait-filet);
@@ -1533,6 +1540,197 @@ a.nom-poste:hover { background: var(--fond-creux); }
 .dossier-evenement + .dossier-evenement { margin-top: 20px; }
 .dossier-evenement > ul { margin-top: 8px; }
 
+/* ---------- Demande « Habillage Grand vert » : l'en-tête vert sapin (EnTeteVert) et les pictos de catégorie ----------
+   L'aplat est un seul dessin, #aplat, posé par js/app.js derrière les éléments de l'en-tête (poserAplat) : il ne change ni leur
+   place ni leur taille. Chaque élément de l'en-tête porte aussi le vert en fond, pour que chaque texte se lise sur son vrai fond.
+   Deux tailles : « riche » (accueil, fiche d'un événement, page ouverte par lien) : surtitre, titre, détail, puis la carte récap
+   à cheval sur le bas de l'aplat ; « simple » (les écrans qui ont un retour, au téléphone seulement) : retour, titre, détail.
+   Aucun bouton sur le vert : seulement le retour et des liens, en crème. Le jaune reste le trait de craie, jamais un texte. */
+
+.aplat {
+  position: absolute; z-index: -1; pointer-events: none;
+  background: var(--fond-action); border-radius: 0 0 var(--rayon-aplat) var(--rayon-aplat);
+}
+.aplat[hidden] { display: none; }
+
+/* Ce qui est sur l'aplat. */
+.vert-accueil #vue > :is(.lien-aide, .entete),
+.vert-fiche #vue > :is(.lien-aide, .retour, .entete),
+.vert-fiche #vue > .entete ~ :not(.message-ok):has(~ .sous-onglets),
+.vert-lien #vue > .affiche {
+  background-color: var(--fond-action); color: var(--texte-sur-vert);
+}
+@media (max-width: 1023.98px) {
+  .vert-simple #vue > :is(.lien-aide, .retour, .entete) { background-color: var(--fond-action); color: var(--texte-sur-vert); }
+  .vert-simple #vue > .entete :is(.surtitre, .sous-titre, .discret) { color: var(--texte-sur-vert-detail); }
+  .vert-simple #vue > .entete :is(h1, .message-texte) { color: var(--texte-sur-vert); }
+  .vert-simple #vue > .entete a:not(.bouton) { color: var(--texte-sur-vert); }
+  .vert-simple #vue > :is(.lien-aide, .retour, .entete) :focus-visible,
+  .vert-simple #vue > :is(.lien-aide, .retour):focus-visible { outline-color: var(--texte-sur-vert); }
+  /* Sous l'aplat : 16 px de vert sous la dernière ligne, puis 16 px de papier. */
+  .vert-simple #vue > .entete { margin-bottom: 32px; }
+  /* Essai 2 (direction artistique, remarque 5) : l'en-tête simple, c'est le retour, le titre et une ligne de détail. Si l'en-tête en a
+     d'autres (un message : destinataires, rendez-vous, date limite…), l'aplat s'arrête 12 px sous la première ; les suivantes restent
+     sur le papier, en texte secondaire, leurs liens en couleur d'action. */
+  .vert-simple #vue > .entete:has(> h1 + * + *) { margin-bottom: 16px; background-color: transparent; }
+  .vert-simple #vue > .entete:has(> h1 + * + *) > :is(:has(~ h1), h1, h1 + *) { background-color: var(--fond-action); }
+  .vert-simple #vue > .entete.entete > h1 + * + * { margin-top: 24px; }
+  .vert-simple #vue > .entete.entete > h1 + * ~ *, .vert-simple #vue > .entete.entete > h1 + * ~ * :is(.surtitre, .sous-titre, .discret) { color: var(--texte-secondaire); }
+  .vert-simple #vue > .entete.entete > h1 + * ~ * a:not(.bouton) { color: var(--texte-action); }
+  .vert-simple #vue > .entete.entete > h1 + * ~ * :focus-visible { outline-color: var(--trait-focus); }
+}
+.vert-accueil #vue > .entete :is(.surtitre, .sous-titre),
+.vert-fiche #vue > .entete :is(.surtitre, .sous-titre),
+.vert-lien #vue > .affiche :is(.surtitre, .affiche-date) { color: var(--texte-sur-vert-detail); }
+/* Essai 2 (direction artistique, remarque 8) : la ligne de détail (date, lieu) a le même style sur les trois en-têtes verts :
+   Figtree 16/22, graisse normale. */
+.vert-accueil #vue > .entete > .sous-titre, .vert-fiche #vue > .entete > .surtitre, .vert-lien #vue > .affiche > .affiche-date {
+  font-size: var(--taille-petit); line-height: 1.375; font-weight: 400;
+}
+.vert-accueil #vue > .entete h1, .vert-fiche #vue > .entete h1, .vert-lien #vue > .affiche h1 { color: var(--texte-sur-vert); }
+.vert-accueil #vue > .lien-aide, .vert-fiche #vue > :is(.lien-aide, .retour),
+.vert-fiche #vue > .entete a, .vert-fiche #vue > .entete ~ :not(.message-ok):has(~ .sous-onglets) a:not(.bouton) { color: var(--texte-sur-vert); }
+.vert-accueil #vue > :is(.lien-aide, .entete) :focus-visible, .vert-accueil #vue > .lien-aide:focus-visible,
+.vert-fiche #vue > :is(.lien-aide, .retour, .entete) :focus-visible, .vert-fiche #vue > :is(.lien-aide, .retour):focus-visible,
+.vert-fiche #vue > .entete ~ :has(~ .sous-onglets) :focus-visible { outline-color: var(--texte-sur-vert); }
+/* « Aide » sur l'aplat : le lien garde la couleur des liens de l'appli (des contrôles la comparent à celle des autres liens), posé sur
+   une pastille crème ; toujours souligné. */
+.vert-accueil #vue > .lien-aide, .vert-fiche #vue > .lien-aide {
+  color: var(--texte-action); padding: 0 8px; margin-right: 0;
+  background: linear-gradient(var(--texte-sur-vert), var(--texte-sur-vert)) center / 100% 30px no-repeat; border-radius: var(--rayon-case);
+}
+.vert-accueil #vue > .lien-aide:focus-visible, .vert-fiche #vue > .lien-aide:focus-visible { outline-color: var(--texte-sur-vert); }
+@media (max-width: 1023.98px) {
+  .vert-simple #vue > .lien-aide {
+    color: var(--texte-action); padding: 0 8px; margin-right: 0;
+    background: linear-gradient(var(--texte-sur-vert), var(--texte-sur-vert)) center / 100% 30px no-repeat; border-radius: var(--rayon-case);
+  }
+  .vert-simple #vue > .lien-aide:focus-visible { outline-color: var(--texte-sur-vert); }
+}
+/* Sous l'aplat, sans carte à cheval : 16 px de vert, puis 16 px de papier. */
+.vert-accueil #vue > .entete:not(:has(+ :is(#bloc-appel, #bloc-prochain))) { margin-bottom: 32px; }
+.vert-lien #vue > .affiche:not(:has(+ #compteur-volontaires)) { margin-bottom: 32px; }
+
+/* Essai 2 (direction artistique, remarque 1) : les onglets de la fiche ne sont plus sur le vert. Leur barre est le haut de la carte
+   récap, à cheval sur le bas de l'aplat (fond --fond-surface, coins hauts --rayon-carte, filet) ; l'onglet ouvert est celui de la v2.
+   Onglet Volontaires : le compteur et sa jauge dessous, dans la même carte, après un filet. Actions et Bilan : la barre seule. */
+.vert-fiche #vue > .sous-onglets {
+  padding: 4px 8px; background: var(--fond-surface); border: 1px solid var(--trait-filet); border-radius: var(--rayon-carte); box-shadow: none;
+}
+.vert-fiche #vue > .sous-onglets:has(+ #compteur-volontaires) { margin-bottom: 0; border-radius: var(--rayon-carte) var(--rayon-carte) 0 0; }
+/* Essai 3 (direction artistique, remarque 2 de l'essai 2) : entre l'en-tête (« En retard ») et les liens posés sur le vert avant les
+   onglets (« Modifier l'événement »…), 12 px au lieu de 24 : 4 px sous l'en-tête, plus les 8 px du haut du lien. */
+.vert-fiche #vue > .entete:has(+ :not(.message-ok):not(.sous-onglets) ~ .sous-onglets) { margin-bottom: 4px; }
+/* À l'ordinateur, l'aplat déborde de 24 px : 16 px de papier dessous. */
+@media screen and (min-width: 1024px) {
+  .vert-accueil #vue > .entete:not(:has(+ :is(#bloc-appel, #bloc-prochain))),
+  .vert-lien #vue > .affiche:not(:has(+ #compteur-volontaires)) { margin-bottom: 40px; }
+}
+
+/* La page ouverte par lien : l'en-tête n'est plus une carte blanche ; son texte s'aligne sur celui de la page. */
+.vert-lien #vue > .affiche { padding: 0; border: 0; border-radius: 0; }
+
+/* La fiche d'un événement : la grande illustration, le ballon de 64 px, à gauche du titre au téléphone ; à l'ordinateur, à droite de
+   l'en-tête, pour que le titre reste au bord gauche du tableau. */
+.vert-fiche #vue > .entete { display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: 14px; align-items: center; }
+.vert-fiche #vue > .entete > * { grid-column: 2; }
+.vert-fiche #vue > .entete > .surtitre { grid-column: 1 / -1; grid-row: 1; }
+.vert-fiche #vue > .entete::before {
+  content: ""; grid-column: 1; grid-row: 2 / span 2; align-self: center; width: 64px; height: 64px;
+  background: var(--picto-ballon-creme) center / contain no-repeat;
+}
+@media screen and (min-width: 1024px) {
+  .vert-fiche #vue > .entete { grid-template-columns: minmax(0, 1fr) 64px; }
+  .vert-fiche #vue > .entete > *, .vert-fiche #vue > .entete > .surtitre { grid-column: 1; }
+  .vert-fiche #vue > .entete::before { grid-column: 2; grid-row: 1 / span 3; transform: translateX(var(--ballon-x, 0px)); }
+}
+
+/* N° · La carte récap, à cheval sur le bas de l'aplat (fiche et page ouverte par lien) : le compteur des places libres, seul chiffre,
+   et la jauge des places prises dessous. Sur l'accueil, la carte récap est le bloc d'appel (ou « Prochain événement »). */
+.vert-fiche #vue > .sous-onglets + #compteur-volontaires,
+.vert-lien #vue > .affiche + #compteur-volontaires {
+  margin-bottom: 16px; padding: 16px 16px 18px;
+  background: var(--fond-surface); border: 1px solid var(--trait-filet); border-radius: var(--rayon-carte);
+}
+@media screen and (min-width: 1024px) {
+  .vert-fiche #vue > .sous-onglets + #compteur-volontaires,
+  .vert-lien #vue > .affiche + #compteur-volontaires { margin-bottom: 12px; padding: 12px 16px 14px; }
+}
+/* Sur la fiche, le compteur est le bas de la carte dont la barre d'onglets est le haut : le filet du bas de la barre les sépare. */
+.vert-fiche #vue > .sous-onglets + #compteur-volontaires { border-top: 0; border-radius: 0 0 var(--rayon-carte) var(--rayon-carte); }
+/* La jauge : les places prises en vert sapin sur un rail de filet. Un dessin seulement : le nombre est écrit juste au-dessus. */
+.compteur-volontaires[style*="--pris"]::after {
+  content: ""; display: block; height: 8px; margin-top: 10px; border-radius: 4px;
+  background: linear-gradient(to right, var(--fond-action) var(--pris), var(--trait-filet) var(--pris));
+}
+
+/* N° · Le bandeau d'information : fond gris-bleu pâle, picto de 24 px. Seulement là où le message existe déjà (« Pas besoin de compte »). */
+.vert-lien #vue > .affiche .affiche-texte {
+  display: flex; align-items: flex-start; gap: 12px; margin-top: 14px; padding: 12px 14px;
+  background: var(--fond-bandeau-info); color: var(--texte-principal); border-radius: var(--rayon-moyen);
+}
+.vert-lien #vue > .affiche .affiche-texte::before {
+  content: ""; flex: none; width: 24px; height: 24px; margin-top: 1px; background: var(--picto-megaphone) center / contain no-repeat;
+}
+
+/* N° · Les pictos de catégorie, à gauche d'un nom : 32 px, deux tons ; sans picto, l'initiale du nom sur un carré vert pâle.
+   Toujours à côté de leur nom, ils ne sont pas lus (fond d'un pseudo-élément, sans texte ; l'initiale a un texte de remplacement vide). */
+[data-picto]::before, [data-initiale]::before {
+  content: ""; display: inline-block; flex: none; width: 32px; height: 32px; margin-right: 10px; vertical-align: middle;
+  background: center / contain no-repeat;
+}
+[data-initiale]::before {
+  content: attr(data-initiale) / ""; border-radius: var(--rayon-case); background: var(--fond-action-pale); color: var(--texte-action);
+  font-family: var(--police-titre); font-size: 1.125rem; font-weight: 600; line-height: 32px; text-align: center;
+}
+[data-picto="crepe"] { --picto: var(--picto-crepe); --picto-sur-vert: var(--picto-crepe-creme); }
+[data-picto="ballon"] { --picto: var(--picto-ballon); --picto-sur-vert: var(--picto-ballon-creme); }
+[data-picto="frites"] { --picto: var(--picto-frites); --picto-sur-vert: var(--picto-frites-creme); }
+[data-picto="sandwich"] { --picto: var(--picto-sandwich); --picto-sur-vert: var(--picto-sandwich-creme); }
+[data-picto="gobelet"] { --picto: var(--picto-gobelet); --picto-sur-vert: var(--picto-gobelet-creme); }
+[data-picto="ticket"] { --picto: var(--picto-ticket); --picto-sur-vert: var(--picto-ticket-creme); }
+[data-picto="chamboule"] { --picto: var(--picto-chamboule); --picto-sur-vert: var(--picto-chamboule-creme); }
+[data-picto="gateau"] { --picto: var(--picto-gateau); --picto-sur-vert: var(--picto-gateau-creme); }
+[data-picto="tirelire"] { --picto: var(--picto-tirelire); --picto-sur-vert: var(--picto-tirelire-creme); }
+[data-picto="megaphone"] { --picto: var(--picto-megaphone); --picto-sur-vert: var(--picto-megaphone-creme); }
+[data-picto]::before { background-image: var(--picto); }
+/* Les pastilles de choix du poste, au téléphone : le picto de 24 px devant le nom ; sur la pastille choisie (verte), le picto crème. */
+.choix-pastille:is([data-picto], [data-initiale])::before { width: 24px; height: 24px; margin: 0 8px 0 -4px; }
+.choix-pastille[data-initiale]::before { line-height: 24px; font-size: 1rem; }
+.choix-pastille[aria-pressed="true"][data-picto]::before { background-image: var(--picto-sur-vert); }
+/* Le titre d'un poste : si le picto ferait passer le nom à la ligne, js/app.js le retire de ce titre (le poste garde son picto dans sa pastille). */
+.section-titre[data-picto-cache]::before { display: none; }
+/* Le titre d'un poste, au téléphone : le picto, le nom, puis au bout de la ligne ses places libres en étiquette de remplissage. */
+/* Le picto ne change ni la hauteur du titre ni la ligne de base du nom : centré, 4 px pris dans les marges haute et basse (le titre
+   d'un membre, un texte, tombe ainsi à la même place que le lien du bureau). L'écart du titre (12 px) le sépare du nom. */
+.section-titre:is([data-picto], [data-initiale]) { justify-content: flex-start; }
+.section-titre:is([data-picto], [data-initiale])::before { align-self: center; margin: -4px -2px -4px 0; }
+.section-titre:is([data-picto], [data-initiale]) > .discret { margin-left: auto; }
+/* Les étiquettes de remplissage (réponse 2 du 5 déc.) : complet en gris de « Fait » avec la coche ; 1 ou 2 places à prendre en ambre ;
+   3 et plus en rouge. Jamais de vert : le vert reste ce qui se touche. Toujours avec le mot. */
+[data-remplissage] {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 2px 10px; border-radius: var(--rayon-case);
+  font-size: 1rem; line-height: 1.375; font-weight: 600; white-space: nowrap;
+}
+[data-remplissage="complet"] { background: var(--etat-fait-fond); color: var(--etat-fait); }
+[data-remplissage="complet"]::before {
+  content: ""; flex-shrink: 0; width: 10px; height: 5px; margin: -3px 1px 0; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg);
+}
+.etiquette[data-remplissage="manque"] { background: var(--etat-bientot-fond); color: var(--etat-bientot); }
+.etiquette[data-remplissage="manque-fort"] { background: var(--etat-retard-fond); color: var(--etat-retard); }
+/* Au bout du titre d'un poste, la place manque pour une étiquette entière (« 020c · C24 » : le nom tient sur une ligne de 44 px) :
+   les places libres prennent la couleur de remplissage, sans fond ni marge. */
+.discret[data-remplissage] { padding: 0; background: none; font-weight: 400; }
+.discret[data-remplissage="manque"] { color: var(--etat-bientot); }
+.discret[data-remplissage="manque-fort"] { color: var(--etat-retard); }
+/* Une ligne de « Autres créneaux », au téléphone : le picto devant le nom du poste. */
+.creneau-titre:is([data-picto], [data-initiale]) { display: flex; align-items: center; }
+/* L'action de l'accueil : ballon pour une action d'événement, mégaphone pour une action décidée en réunion. */
+.carte-infos[data-picto] { display: flex; align-items: center; }
+.carte-infos[data-picto]::before { width: 32px; height: 32px; margin-right: 10px; }
+/* La liste des créneaux qui manquent de monde : le picto devant le nom du poste. */
+.carte-titre[data-picto], .carte-titre[data-initiale] { display: flex; align-items: center; }
+
 /* ---------- Impression (demande 016) : la page de liste ou le détail affiché, sans menu, sans bandeau du testeur,
    sans boutons, en texte noir sur fond blanc. Les replis sont ouverts le temps de l'impression (js/app.js). ---------- */
 
@@ -1542,7 +1740,7 @@ a.nom-poste:hover { background: var(--fond-creux); }
   *, *::before, *::after { color: #000 !important; background: transparent !important; box-shadow: none !important; text-shadow: none !important; }
   ::highlight(craie) { text-decoration: none; }
   .demo, #onglets, .bande-action, .bande-message, .lien-aide, .retour, .bouton, .lien-bouton, .lien-suite, .choix-couleur, .bascule, .sous-onglets,
-  .rien-choisi, .illustration, .calendrier-mois, .qr, .barre, .jauge, .note-bas, .avertissement, .copie-ok,
+  .rien-choisi, .illustration, .calendrier-mois, .aplat, .qr, .barre, .jauge, .note-bas, .avertissement, .copie-ok,
   .interrupteur, .choix-pastilles { display: none !important; }
   .vue, .espace-bureau .vue, .avec-bande .vue { display: block; max-width: none; margin: 0; padding: 0; }
   /* Sur une page de liste, la liste s'imprime, où qu'elle soit ; à côté d'un détail ouvert, seul le détail s'imprime. */
