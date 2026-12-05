@@ -1,66 +1,99 @@
 /*
-  Prototype MonAsso — charte « V2 » (demande 1, navigation et charte).
-  Fond crème chaud, une couleur principale vive (remplaçable par celle de
-  l'association), un accent bleu canard, coins arrondis, police ronde Nunito.
-  Tout est décrit, avec les contrastes, sur la page interne « Charte » (#charte).
+  Prototype MonAsso — charte v2 (demande « Habillage v2 », docs/charte-v2.md).
+  Fond papier, une seule couleur d'action (le vert sapin), trois couleurs d'état, un trait de craie sous ce qui manque.
+  Modèle de référence : Figma « MonAsso — Identité et écrans ». Les formes du prototype sont sur la page interne « Charte » (#charte).
 
   Règles : texte de 16 px minimum, contraste AA (4,5:1) pour tout texte,
   un seul bouton principal par écran, boutons nommés par un verbe et son objet.
 */
 
-/* Nunito : police ronde et lisible, zéro rond. Licence libre OFL (polices/OFL-nunito.txt). */
-@font-face { font-family: "Nunito"; src: url("polices/nunito-variable.woff2") format("woff2"); font-weight: 200 1000; font-style: normal; font-display: swap; }
+/* Bricolage Grotesque (titres, chiffres) et Figtree (le reste). Licence libre SIL OFL 1.1 (polices/OFL-*.txt). */
+@font-face { font-family: "Figtree"; src: url("polices/figtree-variable.woff2") format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Bricolage Grotesque"; src: url("polices/bricolage-grotesque-variable.woff2") format("woff2"); font-weight: 400 800; font-style: normal; font-display: swap; }
 
+/* Les variables de la charte v2 (docs/charte-v2.md) : un nom Figma = un nom CSS. */
 :root {
-  /* Couleur principale : remplacée au chargement par celle de l'association (js/app.js). */
-  --principale: #F2613F;          /* aplats, repères, illustrations */
-  --principale-fond: #F2613F;     /* fond du bouton principal */
-  --sur-principale: #2A211C;      /* texte posé sur la couleur principale */
-  --principale-texte: #A9442C;    /* écrire en couleur (liens, titres de carte) */
-  --principale-pale: #FDE1D2;     /* fond léger */
+  /* Couleurs de l'appli */
+  --fond-page: #F6F3EC;
+  --fond-surface: #FFFFFF;
+  --fond-creux: #EFEAE0;
+  --fond-action: #0E4F43;         /* la seule couleur d'action */
+  --fond-action-survol: #0A3B32;
+  --fond-action-pale: #DCEBE4;
+  --fond-craie: #FFD447;          /* le trait de craie, sous ce qui manque ; jamais en texte */
+  --fond-craie-pale: #FFF1BF;
+  --texte-principal: #14171A;
+  --texte-secondaire: #5E636B;
+  --texte-action: #0E4F43;
+  --texte-sur-action: #FFFFFF;
+  --trait-filet: #E3DDD1;
+  --trait-contour: #8C8676;
+  --trait-action: #0E4F43;
+  --trait-focus: #14171A;
 
-  /* Accent : bleu canard, pour les informations. */
-  --accent: #0B6E77;
-  --accent-pale: #DDF0EF;
+  /* États : fixes, jamais remplacés par la couleur de l'association */
+  --etat-retard: #C1271B;
+  --etat-retard-fond: #FBE9E7;
+  --etat-bientot: #8A5300;
+  --etat-bientot-fond: #FBF0DC;
+  --etat-rendez-vous: #1F57C3;
+  --etat-rendez-vous-fond: #E6EDFA;
+  --etat-fait: #5E636B;
+  --etat-fait-fond: #EEECE7;
 
-  /* Alerte : retards, annulation. */
-  --alerte: #B8322A;
-  --alerte-pale: #FBE3DE;
+  /* Les dix couleurs d'association. js/app.js pose la plus proche sous un seul nom, --asso : la pastille et le nom du menu, la bande en
+     tête de la page ouverte par lien. Rien d'autre ne lit --asso. */
+  --asso-coquelicot: #B42318;
+  --asso-capucine: #B54708;
+  --asso-moutarde: #8A6A00;
+  --asso-pre: #2F7A3A;
+  --asso-lagon: #0B6E79;
+  --asso-bleuet: #2456B8;
+  --asso-encre: #3E3BA6;
+  --asso-lavande: #6E3FA3;
+  --asso-framboise: #A8245F;
+  --asso-chataigne: #7A4A2B;
+  --asso: var(--asso-coquelicot);
 
-  /* Code couleur de préparation (calendrier) : toujours accompagné d'un mot. */
-  --vert: #2F8A3E;
-  --vert-pale: #DDF1DF;
-  --vert-texte: #1F6B2C;
-  --orange: #E08A1E;
-  --orange-pale: #FDEBD3;
-  --orange-texte: #8A4A0A;
+  /* Mesures */
+  --espace-1: 4px;
+  --espace-2: 8px;
+  --espace-3: 12px;
+  --espace-4: 16px;
+  --espace-5: 24px;
+  --espace-6: 32px;
+  --espace-7: 48px;
+  --espace-8: 64px;
+  --rayon-case: 6px;              /* étiquettes, cases à cocher */
+  --rayon-petit: 10px;            /* champs, cases de place */
+  --rayon-moyen: 14px;            /* boutons */
+  --rayon-carte: 20px;            /* cartes, fenêtres */
+  --rayon-complet: 999px;
+  --taille-toucher: 44px;
+  --taille-bouton: 48px;
+  --ombre-bouton: 0 1px 2px rgba(20, 23, 26, 0.12), 0 4px 10px -4px rgba(20, 23, 26, 0.3); /* le bouton principal, seul à en avoir */
+  --ombre-fenetre: 0 12px 40px rgba(20, 23, 26, 0.28);
 
-  /* Neutres chauds */
-  --fond: #FFF7EC;
-  --surface: #FFFFFF;
-  --surface-douce: #F3E9DA;
-  --trait: #EADCC8;
-  --texte: #2A211C;
-  --texte-doux: #6B5D52;          /* 6:1 sur le fond */
-
-  --police: "Nunito", "Trebuchet MS", system-ui, sans-serif;
+  /* Textes */
+  --police: "Figtree", "Trebuchet MS", system-ui, sans-serif;
+  --police-titre: "Bricolage Grotesque", "Figtree", "Trebuchet MS", system-ui, sans-serif;
   --taille-texte: 1.0625rem;      /* 17 px */
   --taille-petit: 1rem;           /* 16 px : jamais en dessous */
-  --rayon: 14px;
-  --rayon-petit: 10px;
-  --geste: 52px;                  /* hauteur minimale des zones tactiles */
+
+  /* Propres au prototype */
+  --geste: 52px;                  /* hauteur minimale des boutons et des champs */
   --barre-bas: 72px;
   --bande: 79px;                  /* hauteur de la bande du bouton : 12 + 54 (un bouton) + 12, et 1 px de trait */
-  /* Demande 017 (direction artistique) : contours fins et gris, ombres légères, mouvements courts. */
-  --contour: #8A7B70;             /* champs, boutons secondaires, cases : 4,1:1 sur blanc, 3,8:1 sur le fond, 3,4:1 sur --surface-douce */
-  --ombre: 0 1px 2px rgba(42, 33, 28, 0.05), 0 2px 6px rgba(42, 33, 28, 0.06);
-  --ombre-principale: 0 1px 2px rgba(42, 33, 28, 0.12), 0 4px 10px -4px rgba(42, 33, 28, 0.25); /* le bouton principal, seul bouton à en avoir */
-  --ombre-fenetre: 0 12px 40px rgba(42, 33, 28, 0.28);
-  --voile: rgba(42, 33, 28, 0.5);
+  --voile: rgba(20, 23, 26, 0.5);
   --duree: 180ms;
   --duree-courte: 150ms;
   --courbe: cubic-bezier(.2, 0, 0, 1); /* départ vif, arrivée douce */
-  --rayon-fenetre: 20px;
+
+  /* Anciens noms, gardés le temps de la demande « Habillage v2 » : des contrôles les lisent. Aucun autre emploi. */
+  --fond: var(--fond-page);
+  --trait: var(--trait-filet);
+  --texte: var(--texte-principal);
+  --accent: var(--trait-action);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -68,8 +101,8 @@ html { -webkit-text-size-adjust: 100%; }
 
 body {
   margin: 0;
-  background: var(--fond);
-  color: var(--texte);
+  background: var(--fond-page);
+  color: var(--texte-principal);
   font-family: var(--police);
   font-size: var(--taille-texte);
   font-weight: 400;
@@ -78,8 +111,9 @@ body {
 }
 
 /* Demande 017 : souligné = un lien posé dans une phrase (et « Aide », les liens gris) ; ce qui s'ouvre porte un chevron, sans soulignement. */
-a { color: var(--principale-texte); font-weight: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+a { color: var(--texte-action); font-weight: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--trait-focus); outline-offset: 3px; border-radius: 4px; }
+.demo :focus-visible { outline-color: #F2EFE8; } /* le bandeau du testeur est foncé */
 h1, h2, h3, p, figure { margin: 0; }
 ul, ol { margin: 0; padding: 0; list-style: none; }
 strong { font-weight: 600; }
@@ -122,13 +156,20 @@ th { font-weight: 600; }
 .espace-bureau .vue { padding-bottom: calc(var(--barre-bas) + 40px + env(safe-area-inset-bottom)); }
 
 .entete { margin-bottom: 16px; }
-.surtitre { font-size: var(--taille-petit); font-weight: 400; color: var(--texte-doux); margin-bottom: 2px; }
-h1 { font-size: 2rem; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; }
+.surtitre { font-size: var(--taille-petit); font-weight: 400; color: var(--texte-secondaire); margin-bottom: 2px; }
+/* Charte v2 : les titres et les chiffres en Bricolage Grotesque, tout le reste en Figtree. */
+h1, h2, h3, .affiche-titre, .fenetre-titre, .compteur-volontaires, .titre-poste-exemple, #bloc-actions > .carte-etiquette, .affichette-merci,
+.grand-nombre, .nombre, .pastille-jour, .echelle li:nth-child(-n + 2) > span:first-child:not(.etiquette) { font-family: var(--police-titre); }
+.grand-nombre, .nombre, .pastille-jour, .compteur-volontaires { font-variant-numeric: tabular-nums; }
+h1 { font-size: 1.75rem; line-height: 1.2143; font-weight: 700; letter-spacing: -0.01em; }
 h1:focus { outline: none; }
+/* Aucun « ? » seul sur la dernière ligne d'un titre. */
+h1, h2, .carte-titre, .message-texte--titre { text-wrap: pretty; }
+.bloc-reponse a.carte-titre { text-wrap: balance; }
 h2 { font-size: 1.25rem; line-height: 1.25; font-weight: 600; }
-.sous-titre { margin-top: 6px; color: var(--texte-doux); }
-.discret { color: var(--texte-doux); font-size: var(--taille-petit); }
-.texte-alerte { color: var(--alerte); font-weight: 600; }
+.sous-titre { margin-top: 6px; color: var(--texte-secondaire); }
+.discret { color: var(--texte-secondaire); font-size: var(--taille-petit); }
+.texte-alerte { color: var(--etat-retard); font-weight: 600; }
 
 .retour {
   display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: -6px 0 6px;
@@ -150,19 +191,20 @@ h2 { font-size: 1.25rem; line-height: 1.25; font-weight: 600; }
   /* Demande 017 : le contour passe de 2 à 1 px ; la marge intérieure gagne 1 px, la hauteur du bouton ne change pas (54 px avec une ligne). */
   width: 100%; min-height: var(--geste); padding: 13px 20px;
   font: inherit; font-weight: 600; text-align: center; text-decoration: none;
-  border-radius: var(--rayon); cursor: pointer; border: 1px solid transparent;
+  border-radius: var(--rayon-moyen); cursor: pointer; border: 1px solid transparent;
   transition: background-color var(--duree-courte) var(--courbe), border-color var(--duree-courte) var(--courbe),
     box-shadow var(--duree-courte) var(--courbe), color var(--duree-courte) var(--courbe), transform var(--duree-courte) var(--courbe);
 }
 /* Demande 017 : le bouton principal, seul bouton à avoir une ombre (une ombre douce, sans arête) ; aucun contour. */
-.bouton--principal { background: var(--principale-fond); color: var(--sur-principale); box-shadow: var(--ombre-principale); }
-.bouton--secondaire { background: var(--surface); color: var(--texte); border-color: var(--contour); }
-.bouton--secondaire:hover { background: var(--surface-douce); }
-.bouton--alerte { background: var(--alerte); color: #fff; }
+.bouton--principal { background: var(--fond-action); color: var(--texte-sur-action); box-shadow: var(--ombre-bouton); }
+.bouton--secondaire { background: var(--fond-surface); color: var(--texte-action); border-color: var(--trait-action); }
+.bouton--secondaire:hover { background: var(--fond-creux); }
+.bouton--alerte { background: var(--etat-retard); color: #fff; }
 .bouton--petit { width: auto; min-height: 48px; padding: 8px 16px; flex-shrink: 0; }
 .bouton + .bouton, .bouton + .boutons-ligne, .boutons-ligne + .bouton { margin-top: 12px; }
 .bouton:active { transform: translateY(1px); }
-.bouton--principal:active { box-shadow: 0 1px 2px rgba(42, 33, 28, 0.12); }
+.bouton--principal:active { background: var(--fond-action-survol); box-shadow: 0 1px 2px rgba(20, 23, 26, 0.12); }
+@media (hover: hover) { .bouton--principal:hover { background: var(--fond-action-survol); } }
 /* Un bouton d'ajout placé avant une liste, ou après elle (demande 006). */
 .bouton + .calendrier, .bouton + .avancement, .bouton + .vide { margin-top: 16px; }
 .repli + .bouton { margin-top: 14px; }
@@ -183,7 +225,7 @@ h2 { font-size: 1.25rem; line-height: 1.25; font-weight: 600; }
 }
 .lien-bouton {
   display: block; width: 100%; min-height: 48px; margin-top: 4px;
-  font: inherit; font-weight: 600; color: var(--texte-doux); background: none; border: 0;
+  font: inherit; font-weight: 600; color: var(--texte-secondaire); background: none; border: 0;
   text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: pointer;
 }
 
@@ -191,24 +233,24 @@ h2 { font-size: 1.25rem; line-height: 1.25; font-weight: 600; }
 
 .carte {
   position: relative; display: block; padding: 12px 40px 12px 16px; margin-bottom: 8px;
-  background: var(--surface); border: 1px solid var(--trait); border-radius: var(--rayon); box-shadow: var(--ombre);
-  color: var(--texte); text-decoration: none; font-weight: 400;
+  background: var(--fond-surface); border: 1px solid var(--trait-filet); border-radius: var(--rayon-carte);
+  color: var(--texte-principal); text-decoration: none; font-weight: 400;
   transition: background-color var(--duree-courte) var(--courbe), border-color var(--duree-courte) var(--courbe),
     box-shadow var(--duree-courte) var(--courbe), transform var(--duree-courte) var(--courbe);
 }
 /* Demande 017 : le chevron, le même partout (8 × 8 px, trait de 2 px, gris doux) ; vers la droite, à 16 px du bord, centré. */
 .carte::after {
   content: ""; position: absolute; right: 16px; top: 50%; width: 8px; height: 8px; margin-top: -4px;
-  border-right: 2px solid var(--texte-doux); border-top: 2px solid var(--texte-doux); transform: rotate(45deg); border-radius: 1px;
+  border-right: 2px solid var(--texte-secondaire); border-top: 2px solid var(--texte-secondaire); transform: rotate(45deg); border-radius: 1px;
 }
 .carte:active { transform: translateY(1px); }
-.carte-etiquette { display: block; font-size: var(--taille-petit); line-height: 1.375; font-weight: 600; color: var(--principale-texte); margin-bottom: 2px; }
+.carte-etiquette { display: block; font-size: var(--taille-petit); line-height: 1.375; font-weight: 600; color: var(--texte-principal); margin-bottom: 2px; }
 .carte-ligne { display: flex; gap: 14px; align-items: center; }
 .carte-titre { display: block; font-size: var(--taille-texte); line-height: 1.3; font-weight: 600; }
-.carte-quand { display: block; font-size: var(--taille-petit); line-height: 1.375; color: var(--texte-doux); }
+.carte-quand { display: block; font-size: var(--taille-petit); line-height: 1.375; color: var(--texte-secondaire); }
 .carte-infos { display: block; font-size: var(--taille-petit); line-height: 1.375; margin-top: 2px; }
 /* Demande 017 : la carte d'un message, « Question · De Thomas » sur une ligne (la sorte à la couleur du groupe, l'auteur en gris). */
-.carte-auteur { color: var(--texte-doux); font-weight: 400; white-space: nowrap; } /* le point médian ne commence jamais une ligne */
+.carte-auteur { color: var(--texte-secondaire); font-weight: 400; white-space: nowrap; } /* le point médian ne commence jamais une ligne */
 /* Demande 017, critère « quatre messages au moins visibles sans défiler à 375 × 812 » (écran Messages, bureau de l'APE) : les valeurs
    de la direction artistique laissaient la 4e carte à 756 px (les titres de section n'étaient pas comptés). La liste des messages est donc
    un peu plus serrée que les autres listes : sections à 12 px, cartes à 8 px de marge haute et basse, lignes à 1,25, sans écart entre
@@ -219,29 +261,29 @@ h2 { font-size: 1.25rem; line-height: 1.25; font-weight: 600; }
 .carte--message .carte-titre { line-height: 1.25; }
 .carte--message .carte-etiquette, .carte--message .carte-quand, .carte--message .carte-infos { line-height: 1.25; margin: 0; }
 .carte--message .etiquette { line-height: 1.25; padding-top: 1px; padding-bottom: 1px; }
-.carte--passee { background: var(--surface-douce); box-shadow: none; }
+.carte--passee { background: var(--fond-creux); box-shadow: none; }
 
-.grand-nombre { font-size: 2.5rem; line-height: 1; font-weight: 600; color: var(--texte); }
+.grand-nombre { font-size: 2.5rem; line-height: 1; font-weight: 600; color: var(--texte-principal); }
 .bloc-chiffre { display: flex; align-items: center; gap: 14px; }
 
 .pastille {
   display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0;
   width: 58px; height: 62px; border-radius: var(--rayon-petit);
-  background: var(--principale-pale); color: var(--texte); line-height: 1;
+  background: var(--fond-creux); color: var(--texte-principal); line-height: 1;
 }
 .pastille-jour { font-size: 1.5rem; font-weight: 600; }
 .pastille-mois { font-size: 1rem; font-weight: 400; margin-top: 4px; }
-.carte--passee .pastille { background: var(--surface); }
+.carte--passee .pastille { background: var(--fond-surface); }
 
 /* Étiquettes */
 .etiquette {
-  display: inline-block; flex-shrink: 0; padding: 2px 10px; border-radius: 999px;
+  display: inline-block; flex-shrink: 0; padding: 2px 10px; border-radius: var(--rayon-case);
   font-size: 1rem; line-height: 1.375; font-weight: 600; white-space: nowrap;
-  background: var(--surface-douce); color: var(--texte);
+  background: var(--fond-creux); color: var(--texte-principal);
 }
-.etiquette--alerte { background: var(--alerte-pale); color: var(--alerte); }
-.etiquette--ok { background: var(--accent-pale); color: var(--accent); }
-.compte { display: inline-block; min-width: 1.8em; padding: 0 8px; margin-left: 6px; border-radius: 999px; background: var(--surface-douce); text-align: center; font-size: 1rem; }
+.etiquette--alerte { background: var(--etat-retard-fond); color: var(--etat-retard); }
+.etiquette--ok { background: var(--etat-fait-fond); color: var(--etat-fait); }
+.compte { display: inline-block; min-width: 1.8em; padding: 0 8px; margin-left: 6px; border-radius: 999px; background: var(--fond-creux); text-align: center; font-size: 1rem; }
 
 /* ---------- Barre du bas (espace bureau) ---------- */
 
@@ -249,40 +291,39 @@ h2 { font-size: 1.25rem; line-height: 1.25; font-weight: 600; }
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 9;
   display: flex; justify-content: space-around; gap: 2px;
   min-height: var(--barre-bas); padding: 0 6px env(safe-area-inset-bottom);
-  background: var(--surface); border-top: 1px solid var(--trait);
-  box-shadow: 0 -1px 3px rgba(42, 33, 28, 0.06);
+  background: var(--fond-surface); border-top: 1px solid var(--trait-filet);
 }
 .onglets[hidden] { display: none; }
 .onglets a {
   flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0;
-  padding: 8px 2px 6px; color: var(--texte-doux); text-decoration: none; font-size: 1rem; font-weight: 400; line-height: 1.1;
+  padding: 8px 2px 6px; color: var(--texte-secondaire); text-decoration: none; font-size: 1rem; font-weight: 400; line-height: 1.1;
   letter-spacing: -0.01em;
   transition: background-color var(--duree-courte) var(--courbe), color var(--duree-courte) var(--courbe);
 }
 .onglets .icone { display: flex; align-items: center; justify-content: center; width: 52px; height: 30px; border-radius: 999px; }
 .onglets svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.onglets a[aria-current="page"] { color: var(--texte); font-weight: 600; }
-.onglets a[aria-current="page"] .icone { background: var(--principale-pale); }
-.onglets a[aria-current="page"] svg { stroke: var(--principale-texte); stroke-width: 2.4; }
+.onglets a[aria-current="page"] { color: var(--texte-action); font-weight: 600; }
+.onglets a[aria-current="page"] .icone { background: var(--fond-action-pale); }
+.onglets a[aria-current="page"] svg { stroke: var(--texte-action); stroke-width: 2.4; }
 
 /* ---------- Listes d'actions ---------- */
 
-.bascule { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 8px; background: var(--surface-douce); border-radius: var(--rayon); }
+.bascule { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px 0; margin-bottom: 8px; box-shadow: inset 0 -1px 0 var(--trait-filet); }
 .bascule a {
   display: flex; align-items: center; justify-content: center; min-height: 46px; padding: 6px 8px;
-  border-radius: var(--rayon-petit); color: var(--texte); text-decoration: none; text-align: center;
+  border-radius: var(--rayon-petit); color: var(--texte-principal); text-decoration: none; text-align: center;
   transition: background-color var(--duree-courte) var(--courbe), box-shadow var(--duree-courte) var(--courbe);
 }
-.bascule a[aria-current] { background: var(--surface); box-shadow: var(--ombre); font-weight: 600; }
+.bascule a[aria-current] { border-radius: 0; box-shadow: 0 4px 0 var(--fond-action); font-weight: 600; }
 
-.actions { background: var(--surface); border: 1px solid var(--trait); border-radius: var(--rayon); padding: 0 14px; }
+.actions { background: var(--fond-surface); border: 1px solid var(--trait-filet); border-radius: var(--rayon-carte); padding: 0 14px; }
 .action { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; }
-.action + .action { border-top: 1px solid var(--trait); }
+.action + .action { border-top: 1px solid var(--trait-filet); }
 .action-texte { min-width: 0; }
 .action-libelle { font-weight: 600; line-height: 1.3; }
-.action-meta { color: var(--texte-doux); margin-top: 2px; }
-.action--retard .action-quand { color: var(--alerte); font-weight: 600; }
-.action--fait .action-libelle { color: var(--texte-doux); font-weight: 400; }
+.action-meta { color: var(--texte-secondaire); margin-top: 2px; }
+.action--retard .action-quand { color: var(--etat-retard); font-weight: 600; }
+.action--fait .action-libelle { color: var(--texte-secondaire); font-weight: 400; }
 
 /* Libellé qui s'ouvre (demande 006, bureau) : tout le texte de l'action est la zone à toucher, le libellé garde sa couleur et sa graisse.
    Demande 017 : plus de soulignement, un chevron vers la droite, à 4 px du texte, avant le bouton d'état. */
@@ -295,7 +336,7 @@ h2 { font-size: 1.25rem; line-height: 1.25; font-weight: 600; }
 .action-texte--lien .fin-libelle { white-space: nowrap; }
 .action-texte--lien .fin-libelle::after {
   content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 8px; vertical-align: 2px;
-  border-right: 2px solid var(--texte-doux); border-top: 2px solid var(--texte-doux); transform: rotate(45deg); border-radius: 1px;
+  border-right: 2px solid var(--texte-secondaire); border-top: 2px solid var(--texte-secondaire); transform: rotate(45deg); border-radius: 1px;
 }
 
 /* Demande 018 · La ligne d'une action : le texte, puis à droite la case ou l'étiquette, calée en haut (son centre à 36 px du haut de la
@@ -312,14 +353,14 @@ h2 { font-size: 1.25rem; line-height: 1.25; font-weight: 600; }
    Vide : fond blanc, trait foncé. Cochée : pleine et foncée, coche blanche. Jamais une autre couleur. */
 .case-action {
   -webkit-appearance: none; appearance: none; position: relative; display: block; flex-shrink: 0; width: 48px; height: 48px;
-  margin: 0 -10px 0 0; padding: 0; border: 0; background: none; color: var(--surface); cursor: pointer;
+  margin: 0 -10px 0 0; padding: 0; border: 0; background: none; color: var(--fond-surface); cursor: pointer;
 }
 .case-action::before {
   content: ""; position: absolute; top: 10px; left: 10px; width: 28px; height: 28px;
-  background: var(--surface); border: 2px solid var(--texte); border-radius: 8px;
+  background: var(--fond-surface); border: 2px solid var(--texte-principal); border-radius: 8px;
   transition: background-color var(--duree-courte) var(--courbe), transform var(--duree-courte) var(--courbe);
 }
-.case-action:checked::before, .case-action--cochee::before { background: var(--texte); }
+.case-action:checked::before, .case-action--cochee::before { background: var(--texte-principal); }
 .case-action:checked::after, .case-action--cochee::after {
   content: ""; position: absolute; top: 19px; left: 18px; width: 12px; height: 6px;
   border-left: 3px solid currentColor; border-bottom: 3px solid currentColor; transform: rotate(-45deg);
@@ -328,7 +369,7 @@ span.case-action { cursor: default; }
 input.case-action:active::before { transform: scale(0.96); }
 /* Le contour du clavier entoure le carré, à 3 px, dans la zone à toucher. */
 .case-action:focus-visible { outline-offset: -7px; border-radius: 18px; }
-@media (hover: hover) { input.case-action:not(:checked):hover::before { background: var(--surface-douce); } }
+@media (hover: hover) { input.case-action:not(:checked):hover::before { background: var(--fond-creux); } }
 
 /* Le commentaire proposé sous une ligne, et la phrase qui suit son enregistrement. */
 .suite-action { grid-column: 1 / -1; min-width: 0; margin-top: 12px; }
@@ -338,7 +379,7 @@ input.case-action:active::before { transform: scale(0.96); }
 
 /* ---------- Demande 018b · Les référents d'une action ---------- */
 /* « À prendre » se lit : les seuls mots foncés et gras de la ligne grise. « Je m'en occupe » se touche : un petit bouton secondaire, seul sur son rang. */
-.a-prendre { font-weight: 600; color: var(--texte); white-space: nowrap; }
+.a-prendre { font-weight: 600; color: var(--texte-principal); white-space: nowrap; }
 .action--ligne > .prendre-action { grid-column: 1 / -1; justify-self: start; margin-top: 8px; }
 .action--ligne > .prendre-action.message-ok { justify-self: stretch; margin: 8px 0 0; }
 /* Un prénom ou un nom d'équipe ne se coupe pas, sauf s'il est plus long que la ligne. */
@@ -362,7 +403,7 @@ input.case-action:active::before { transform: scale(0.96); }
 .titre-action { display: flex; align-items: flex-start; gap: 12px; }
 .titre-action h1 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 /* La zone à toucher est plus haute qu'un titre d'une ligne : elle ne compte pas dans sa hauteur, la phrase « quand » reste à 6 px. */
-.titre-action .case-action { margin-top: calc(0.575 * 2rem - 24px); margin-bottom: -12px; }
+.titre-action .case-action { margin-top: calc(0.6071 * 1.75rem - 24px); margin-bottom: -12px; }
 #commentaire-action .note-fiche { margin: 0 0 12px; }
 #commentaire-action .message-texte { margin-top: 0; }
 #commentaire-action .message-texte + .discret { margin-top: 2px; }
@@ -372,8 +413,8 @@ input.case-action:active::before { transform: scale(0.96); }
 /* Le bouton d'un réglage (N6) */
 .statut {
   flex-shrink: 0; min-width: 104px; min-height: 48px; padding: 6px 12px;
-  font: inherit; font-size: 1rem; font-weight: 600; border-radius: 999px; cursor: pointer;
-  border: 2px solid var(--texte); color: var(--texte); background: var(--surface);
+  font: inherit; font-size: 1rem; font-weight: 600; border-radius: var(--rayon-moyen); cursor: pointer;
+  border: 2px solid var(--texte-principal); color: var(--texte-principal); background: var(--fond-surface);
   transition: background-color var(--duree-courte) var(--courbe), border-color var(--duree-courte) var(--courbe),
     color var(--duree-courte) var(--courbe), transform var(--duree-courte) var(--courbe);
 }
@@ -381,7 +422,7 @@ input.case-action:active::before { transform: scale(0.96); }
 /* État qui se lit sans se toucher (ni référent de l'action, ni bureau) : une étiquette (.etiquette), pas un bouton (demande 006b). */
 
 /* Groupes repliables (échéances d'un événement, créneaux) */
-.repli { margin-bottom: 10px; background: var(--surface); border: 1px solid var(--trait); border-radius: var(--rayon); }
+.repli { margin-bottom: 10px; background: var(--fond-surface); border: 1px solid var(--trait-filet); border-radius: var(--rayon-carte); }
 .repli > summary {
   display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 10px 14px; cursor: pointer; list-style: none;
 }
@@ -389,13 +430,13 @@ input.case-action:active::before { transform: scale(0.96); }
 /* Demande 017 : le chevron du repli, vers le bas fermé, vers le haut ouvert ; il tourne en 150 ms. */
 .repli > summary::after {
   content: ""; flex-shrink: 0; width: 8px; height: 8px; margin: 0 4px 4px 4px;
-  border-right: 2px solid var(--texte-doux); border-top: 2px solid var(--texte-doux); transform: rotate(135deg); border-radius: 1px;
+  border-right: 2px solid var(--texte-secondaire); border-top: 2px solid var(--texte-secondaire); transform: rotate(135deg); border-radius: 1px;
   transition: transform var(--duree-courte) var(--courbe);
 }
 .repli[open] > summary::after { transform: rotate(-45deg); margin-bottom: -4px; }
 .repli-titres { flex: 1; min-width: 0; }
 .repli-titre { display: block; font-weight: 600; }
-.repli-meta { display: block; color: var(--texte-doux); }
+.repli-meta { display: block; color: var(--texte-secondaire); }
 .insecable { white-space: nowrap; }
 /* Suite de mentions séparées par un point médian : le point ouvre chaque mention et tombe hors du cadre
    quand la mention commence une ligne. Aucun point seul en bout ni en début de ligne. */
@@ -403,31 +444,31 @@ input.case-action:active::before { transform: scale(0.96); }
 .suite-part { padding-left: 1em; margin-left: -1em; margin-right: 1em; }
 .suite-part:last-child { margin-right: 0; }
 .suite-point { display: inline-block; width: 1em; margin-left: -1em; text-align: center; white-space: pre; }
-.repli-corps { padding: 0 14px 6px; border-top: 1px solid var(--trait); }
+.repli-corps { padding: 0 14px 6px; border-top: 1px solid var(--trait-filet); }
 .repli .actions { border: 0; padding: 0; background: none; }
 
 .avancement { margin-bottom: 8px; }
-.barre { height: 10px; margin-bottom: 16px; background: var(--surface-douce); border-radius: 999px; overflow: hidden; }
-.barre span { display: block; height: 100%; background: var(--principale); border-radius: 999px; }
-.astuce { margin-bottom: 14px; padding: 10px 14px; background: var(--accent-pale); border-radius: var(--rayon-petit); color: var(--texte); }
+.barre { height: 10px; margin-bottom: 16px; background: var(--fond-creux); border-radius: 999px; overflow: hidden; }
+.barre span { display: block; height: 100%; background: var(--etat-fait); border-radius: 999px; }
+.astuce { margin-bottom: 14px; padding: 10px 14px; background: var(--fond-creux); border-radius: var(--rayon-petit); color: var(--texte-principal); }
 
 /* ---------- Calendrier ---------- */
 
-.calendrier { margin-bottom: 28px; padding: 16px 12px 14px; background: var(--surface); border: 1px solid var(--trait); border-radius: var(--rayon); }
+.calendrier { margin-bottom: 28px; padding: 16px 12px 14px; background: var(--fond-surface); border: 1px solid var(--trait-filet); border-radius: var(--rayon-carte); }
 .calendrier-titre { margin: 0 4px 10px; }
 .calendrier-grille { width: 100%; border-collapse: separate; border-spacing: 2px; table-layout: fixed; }
-.calendrier-grille th { font-size: 1rem; font-weight: 400; color: var(--texte-doux); padding-bottom: 4px; }
+.calendrier-grille th { font-size: 1rem; font-weight: 400; color: var(--texte-secondaire); padding-bottom: 4px; }
 .calendrier-grille td { padding: 0; text-align: center; }
 .jour {
   display: flex; align-items: center; justify-content: center; width: 100%; max-width: 46px; height: 44px; margin: 0 auto;
-  border-radius: 12px; color: var(--texte); font-weight: 400; text-decoration: none; border: 3px solid transparent;
+  border-radius: 12px; color: var(--texte-principal); font-weight: 400; text-decoration: none; border: 3px solid transparent;
 }
 a.jour { font-weight: 600; }
 /* Trois formes en plus des couleurs, pour qui distingue mal le rouge du vert. */
-.jour--a-jour { background: var(--vert-pale); border-color: var(--vert); border-radius: 50%; }
-.jour--en-cours { background: var(--orange-pale); border-color: var(--orange); border-style: dashed; }
-.jour--retard { background: var(--alerte-pale); border-color: var(--alerte); border-style: double; border-width: 5px; }
-.jour--passe { background: var(--surface-douce); }
+.jour--a-jour { background: var(--etat-fait-fond); border-color: var(--etat-fait); border-radius: 50%; }
+.jour--en-cours { background: var(--etat-bientot-fond); border-color: var(--etat-bientot); border-style: dashed; }
+.jour--retard { background: var(--etat-retard-fond); border-color: var(--etat-retard); border-style: double; border-width: 5px; }
+.jour--passe { background: var(--fond-creux); }
 /* Le jour d'aujourd'hui garde son soulignement : c'est sa forme, ce n'est pas un lien (exception arbitrée, demande 017). */
 .jour--aujourdhui { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 3px; font-weight: 600; }
 .calendrier-mois { margin-top: 12px; }
@@ -435,51 +476,52 @@ a.jour { font-weight: 600; }
 .legende { margin-top: 14px; }
 .legende li { display: flex; align-items: center; gap: 12px; padding: 4px 0; }
 .legende .jour { flex-shrink: 0; width: 34px; height: 34px; margin: 0; }
-.etiquette--retard { background: var(--alerte-pale); color: var(--alerte); }
-.etiquette--en-cours { background: var(--orange-pale); color: var(--orange-texte); }
-.etiquette--a-jour { background: var(--vert-pale); color: var(--vert-texte); }
+.etiquette--retard { background: var(--etat-retard-fond); color: var(--etat-retard); }
+.etiquette--en-cours { background: var(--etat-bientot-fond); color: var(--etat-bientot); }
+.etiquette--rendez-vous { background: var(--etat-rendez-vous-fond); color: var(--etat-rendez-vous); }
+.etiquette--a-jour { background: var(--etat-fait-fond); color: var(--etat-fait); }
 .carte-statut { display: block; margin-top: 6px; }
 .carte-etiquette .etiquette { margin-left: 6px; vertical-align: 1px; }
 .entete .sous-titre .etiquette { margin-top: 2px; }
 
 /* ---------- Événement : onglets ---------- */
 
-.sous-onglets { display: flex; gap: 4px; padding: 4px; margin: 0 0 20px; background: var(--surface-douce); border-radius: var(--rayon); }
+.sous-onglets { display: flex; gap: 4px; padding: 4px 0; margin: 0 0 20px; box-shadow: inset 0 -1px 0 var(--trait-filet); }
 .sous-onglets a {
   flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 6px;
-  border-radius: var(--rayon-petit); color: var(--texte); text-decoration: none; font-weight: 400; white-space: nowrap;
+  border-radius: var(--rayon-petit); color: var(--texte-principal); text-decoration: none; font-weight: 400; white-space: nowrap;
   transition: background-color var(--duree-courte) var(--courbe), box-shadow var(--duree-courte) var(--courbe);
 }
-.sous-onglets a[aria-current="page"] { background: var(--surface); box-shadow: var(--ombre); font-weight: 600; }
+.sous-onglets a[aria-current="page"] { border-radius: 0; box-shadow: 0 4px 0 var(--fond-action); font-weight: 600; }
 
 /* Lien à envoyer aux parents */
-.partage { padding: 18px 16px; margin-bottom: 28px; background: var(--principale-pale); border-radius: var(--rayon); }
+.partage { padding: 18px 16px; margin-bottom: 28px; background: var(--fond-creux); border-radius: var(--rayon-carte); }
 .partage h2 { margin-bottom: 4px; }
-.partage > .discret { color: var(--texte); margin-bottom: 12px; }
+.partage > .discret { color: var(--texte-principal); margin-bottom: 12px; }
 .lien-adresse {
-  padding: 10px 12px; margin-bottom: 12px; background: var(--surface); border-radius: var(--rayon-petit);
+  padding: 10px 12px; margin-bottom: 12px; background: var(--fond-surface); border-radius: var(--rayon-petit);
   font-size: 1rem; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all;
 }
 .copie-ok:empty { display: none; }
-.copie-ok { margin-top: 8px; color: var(--texte); }
+.copie-ok { margin-top: 8px; color: var(--texte-principal); }
 .partage .boutons-ligne { margin-top: 12px; }
 .boutons-ligne { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .boutons-ligne .bouton { margin: 0; min-width: 0; padding-left: 8px; padding-right: 8px; line-height: 1.2; }
-.qr { display: flex; gap: 14px; align-items: center; margin-top: 14px; padding: 12px; background: var(--surface); border-radius: var(--rayon-petit); }
+.qr { display: flex; gap: 14px; align-items: center; margin-top: 14px; padding: 12px; background: var(--fond-surface); border-radius: var(--rayon-petit); }
 .qr[hidden] { display: none; }
 .qr-image {
-  flex-shrink: 0; width: 88px; height: 88px; border: 2px solid var(--texte); border-radius: 6px;
+  flex-shrink: 0; width: 88px; height: 88px; border: 2px solid var(--texte-principal); border-radius: 6px;
   background:
-    linear-gradient(var(--texte), var(--texte)) 8px 8px / 22px 22px no-repeat,
-    linear-gradient(var(--texte), var(--texte)) 54px 8px / 22px 22px no-repeat,
-    linear-gradient(var(--texte), var(--texte)) 8px 54px / 22px 22px no-repeat,
-    repeating-linear-gradient(90deg, transparent 0 6px, rgba(42, 33, 28, 0.25) 6px 9px),
+    linear-gradient(var(--texte-principal), var(--texte-principal)) 8px 8px / 22px 22px no-repeat,
+    linear-gradient(var(--texte-principal), var(--texte-principal)) 54px 8px / 22px 22px no-repeat,
+    linear-gradient(var(--texte-principal), var(--texte-principal)) 8px 54px / 22px 22px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 6px, rgba(20, 23, 26, 0.25) 6px 9px),
     #fff;
 }
 
 /* Qui vient (bureau) */
 .noms li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 10px 0; }
-.noms li + li { border-top: 1px solid var(--trait); }
+.noms li + li { border-top: 1px solid var(--trait-filet); }
 .noms a { display: inline-flex; align-items: center; min-height: 40px; }
 .repli-corps > .calme { padding: 10px 0; }
 
@@ -487,52 +529,53 @@ a.jour { font-weight: 600; }
 
 .affichette {
   position: relative; margin: 0 0 20px; padding: 28px 20px 24px;
-  background: var(--surface); border-radius: var(--rayon); box-shadow: var(--ombre);
-  border-top: 12px solid var(--principale);
+  background: var(--fond-surface); border-radius: var(--rayon-carte);
+  border-top: 12px solid var(--couleur-document, var(--trait-contour)); /* la couleur exacte de l'association : c'est son document */
 }
-.affichette-asso { font-weight: 600; color: var(--texte-doux); }
+.affichette-asso { font-weight: 600; color: var(--texte-secondaire); }
 .affichette-merci { font-size: 2.5rem; line-height: 1.1; font-weight: 700; margin: 4px 0 20px; }
 .nombre { font-weight: 600; }
 .chiffre-vedette { display: flex; align-items: center; gap: 14px; font-weight: 600; font-size: 1.1875rem; line-height: 1.25; margin-bottom: 16px; }
-.chiffre-vedette .nombre { font-size: 4rem; line-height: 1; padding: 4px 12px; background: var(--principale-pale); border-radius: var(--rayon); }
-.chiffres li { display: flex; align-items: baseline; gap: 10px; padding: 10px 0; border-top: 1px solid var(--trait); }
-.chiffres .nombre { font-size: 1.875rem; white-space: nowrap; color: var(--accent); }
+.chiffre-vedette .nombre { font-size: 4rem; line-height: 1; padding: 4px 12px; background: var(--couleur-document-pale, var(--fond-creux)); border-radius: var(--rayon-carte); }
+.chiffres li { display: flex; align-items: baseline; gap: 10px; padding: 10px 0; border-top: 1px solid var(--trait-filet); }
+.chiffres .nombre { font-size: 1.875rem; white-space: nowrap; color: var(--texte-principal); }
 .affichette-pied { margin-top: 16px; }
 .note-bas { margin-top: 12px; }
 
 /* ---------- États vides, avec illustration légère ---------- */
 
-.vide { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 24px 16px; background: var(--surface); border-radius: var(--rayon); border: 1px dashed var(--trait); }
+.vide { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 24px 16px; background: var(--fond-surface); border-radius: var(--rayon-carte); border: 1px dashed var(--trait-filet); }
 .vide p { max-width: 30em; }
 .illustration { width: 132px; height: auto; }
-.calme { color: var(--texte-doux); }
+.calme { color: var(--texte-secondaire); }
 
 /* ---------- Association, Aide, Charte ---------- */
 
-.fiche, .membres { background: var(--surface); border: 1px solid var(--trait); border-radius: var(--rayon); padding: 4px 14px; }
+.fiche, .membres { background: var(--fond-surface); border: 1px solid var(--trait-filet); border-radius: var(--rayon-carte); padding: 4px 14px; }
 .membres li, .fiche li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding: 12px 0; }
-.membres li + li, .fiche li + li { border-top: 1px solid var(--trait); }
+.membres li + li, .fiche li + li { border-top: 1px solid var(--trait-filet); }
 .membre-nom { font-weight: 600; }
-.membre-role, .fiche-cle { color: var(--texte-doux); }
+.membre-role, .fiche-cle { color: var(--texte-secondaire); }
 
 .questions .repli > summary { font-weight: 600; }
 .questions .repli-corps { padding: 12px 14px 14px; }
 .questions .repli-corps p + p { margin-top: 8px; }
 
 .nuancier { display: grid; grid-template-columns: 1fr; gap: 10px; }
-.nuance { display: flex; align-items: center; gap: 12px; padding: 10px; background: var(--surface); border: 1px solid var(--trait); border-radius: var(--rayon-petit); }
-.nuance-carre { flex-shrink: 0; width: 52px; height: 52px; border-radius: var(--rayon-petit); border: 1px solid rgba(42, 33, 28, 0.15); }
+.nuance, .teinte { display: flex; align-items: center; gap: 12px; padding: 10px; background: var(--fond-surface); border: 1px solid var(--trait-filet); border-radius: var(--rayon-petit); }
+.nuance-carre { flex-shrink: 0; width: 52px; height: 52px; border-radius: var(--rayon-petit); border: 1px solid rgba(20, 23, 26, 0.15); }
+.discret + .nuancier { margin-top: 10px; }
 .nuance-nom { display: block; font-weight: 600; }
-.nuance-detail { display: block; color: var(--texte-doux); }
+.nuance-detail { display: block; color: var(--texte-secondaire); }
 .choix-couleurs { display: flex; flex-wrap: wrap; gap: 8px; }
 .choix-couleur {
   display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 14px 6px 8px;
-  font: inherit; font-weight: 400; color: var(--texte); background: var(--surface); border: 1px solid var(--contour); border-radius: 999px; cursor: pointer;
+  font: inherit; font-weight: 400; color: var(--texte-principal); background: var(--fond-surface); border: 1px solid var(--trait-contour); border-radius: 999px; cursor: pointer;
   transition: border-color var(--duree-courte) var(--courbe), box-shadow var(--duree-courte) var(--courbe);
 }
-.choix-couleur[aria-pressed="true"] { border-color: var(--texte); box-shadow: inset 0 0 0 1px var(--texte); font-weight: 600; }
+.choix-couleur[aria-pressed="true"] { border-color: var(--texte-principal); box-shadow: inset 0 0 0 1px var(--texte-principal); font-weight: 600; }
 .choix-couleur span { width: 30px; height: 30px; border-radius: 50%; }
-.echelle li { padding: 8px 0; border-bottom: 1px solid var(--trait); }
+.echelle li { padding: 8px 0; border-bottom: 1px solid var(--trait-filet); }
 .echelle .discret { display: block; }
 .exemples > * + * { margin-top: 14px; }
 .regles, .texte-riche ul { list-style: disc; padding-left: 1.2em; }
@@ -542,35 +585,35 @@ a.jour { font-weight: 600; }
 
 .lien-aide {
   float: right; display: inline-flex; align-items: center; min-height: 44px; margin: -6px -4px 4px 12px; padding: 0 4px;
-  font-weight: 600; color: var(--principale-texte);
+  font-weight: 600; color: var(--texte-action);
 }
 
 /* ---------- Groupes, personnes, équipes (demande 005) ---------- */
 
 .message-ok {
   margin: 0 0 16px; padding: 12px 14px; border-radius: var(--rayon-petit);
-  background: var(--accent-pale); color: var(--texte); font-weight: 400; border-left: 6px solid var(--accent);
+  background: var(--fond-creux); color: var(--texte-principal); font-weight: 400; border-left: 6px solid var(--texte-principal);
 }
 .message-ok[hidden] { display: none; }
 .section .message-ok { margin-top: 14px; }
 .avertissement {
   margin: -8px 0 18px; padding: 8px 12px; border-radius: var(--rayon-petit);
-  background: var(--surface-douce); color: var(--texte-doux); font-size: var(--taille-petit); font-weight: 400;
+  background: var(--fond-creux); color: var(--texte-secondaire); font-size: var(--taille-petit); font-weight: 400;
 }
 
-.personnes { margin-top: 16px; background: var(--surface); border: 1px solid var(--trait); border-radius: var(--rayon); padding: 0 14px; }
-.personnes li + li { border-top: 1px solid var(--trait); }
-.personne { display: block; padding: 12px 0; color: var(--texte); text-decoration: none; }
+.personnes { margin-top: 16px; background: var(--fond-surface); border: 1px solid var(--trait-filet); border-radius: var(--rayon-carte); padding: 0 14px; }
+.personnes li + li { border-top: 1px solid var(--trait-filet); }
+.personne { display: block; padding: 12px 0; color: var(--texte-principal); text-decoration: none; }
 /* Demande 017 : le chevron de la ligne de personne et de la ligne de rendez-vous, le même que celui des cartes, à 16 px du bord droit. */
 .personne--lien { position: relative; padding-right: 36px; }
 .personne--lien::after {
   content: ""; position: absolute; right: 16px; top: 50%; width: 8px; height: 8px; margin-top: -4px;
-  border-right: 2px solid var(--texte-doux); border-top: 2px solid var(--texte-doux); transform: rotate(45deg); border-radius: 1px;
+  border-right: 2px solid var(--texte-secondaire); border-top: 2px solid var(--texte-secondaire); transform: rotate(45deg); border-radius: 1px;
 }
 .personne-nom { display: block; font-weight: 600; }
-.personne-vous { color: var(--texte-doux); font-weight: 400; }
-.personne-detail { display: block; color: var(--texte-doux); }
-.personne-contact { color: var(--texte); }
+.personne-vous { color: var(--texte-secondaire); font-weight: 400; }
+.personne-detail { display: block; color: var(--texte-secondaire); }
+.personne-contact { color: var(--texte-principal); }
 
 .form-personne, .form-equipe, .form-groupe, .form-evenement, .form-action, .form-creneau { margin-top: 4px; }
 .choix { border: 0; margin: 0 0 16px; padding: 0; min-width: 0; }
@@ -578,14 +621,14 @@ a.jour { font-weight: 600; }
 /* Demande 017 : un contour gris fin ; la case choisie, un trait foncé de 2 px visibles, sans que rien ne bouge. */
 .choix-option {
   display: flex; align-items: flex-start; gap: 12px; min-height: var(--geste); padding: 10px 12px; margin-bottom: 8px;
-  background: var(--surface); border: 1px solid var(--contour); border-radius: var(--rayon-petit); cursor: pointer;
+  background: var(--fond-surface); border: 1px solid var(--trait-contour); border-radius: var(--rayon-petit); cursor: pointer;
   transition: border-color var(--duree-courte) var(--courbe), box-shadow var(--duree-courte) var(--courbe), background-color var(--duree-courte) var(--courbe);
 }
-.choix-option:has(input:checked) { border-color: var(--texte); box-shadow: inset 0 0 0 1px var(--texte); }
-.choix-option input { flex-shrink: 0; width: 24px; height: 24px; margin: 1px 0 0; accent-color: var(--accent); }
+.choix-option:has(input:checked) { border-color: var(--texte-principal); box-shadow: inset 0 0 0 1px var(--texte-principal); }
+.choix-option input { flex-shrink: 0; width: 24px; height: 24px; margin: 1px 0 0; accent-color: var(--texte-principal); }
 .choix-texte { min-width: 0; }
 .choix-titre { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-.choix-detail { display: block; color: var(--texte-doux); }
+.choix-detail { display: block; color: var(--texte-secondaire); }
 .choix--couleurs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
 .choix--couleurs legend { grid-column: 1 / -1; }
 .choix--couleurs .champ-erreur { grid-column: 1 / -1; }
@@ -596,8 +639,8 @@ a.jour { font-weight: 600; }
 .choix--replie .repli { margin-bottom: 0; }
 .choix--replie .repli-corps { padding-top: 12px; }
 .choix--replie .surtitre { margin: 10px 0 6px; }
-.pastille-couleur { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(42, 33, 28, 0.25); }
-.lien-bouton--alerte { color: var(--alerte); margin-top: 12px; }
+.pastille-couleur { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(20, 23, 26, 0.25); }
+.lien-bouton--alerte { color: var(--etat-retard); margin-top: 12px; }
 /* Le même, quand il mène à un écran (« Supprimer cet événement », demande 006b) : le texte reste centré dans la zone. */
 a.lien-bouton { display: flex; align-items: center; justify-content: center; text-align: center; }
 /* Écran « Refaire cet événement » : entre le paragraphe et le champ, l'écart qui sépare deux champs. */
@@ -606,7 +649,7 @@ p + .form-evenement { margin-top: 16px; }
   position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
-.visuellement-cache:focus-visible + .bouton { outline: 3px solid var(--accent); outline-offset: 2px; }
+.visuellement-cache:focus-visible + .bouton { outline: 3px solid var(--trait-focus); outline-offset: 2px; }
 
 /* ---------- Messages (demande 007) ---------- */
 
@@ -623,16 +666,23 @@ p + .form-evenement { margin-top: 16px; }
 /* N2 · Bloc « À répondre » de l'accueil : l'aspect d'une carte, sans flèche, car ce n'est pas un lien entier. */
 .bloc-reponse {
   padding: 16px; margin-bottom: 12px;
-  background: var(--surface); border: 1px solid var(--trait); border-radius: var(--rayon); box-shadow: var(--ombre);
+  background: var(--fond-surface); border: 1px solid var(--trait-filet); border-radius: var(--rayon-carte);
 }
 .bloc-reponse .carte-etiquette { line-height: 1.5; }
+/* Charte v2, titre-section : les titres des blocs de l'accueil (et leurs exemples, page Charte) ; l'étiquette d'état reste en Figtree 16. */
+.bloc-reponse > h2.carte-etiquette, .bloc-reponse > p.carte-etiquette, #bloc-prochain > .carte-etiquette, #bloc-actions > .carte-etiquette {
+  font-family: var(--police-titre); font-size: 1.25rem; line-height: 1.3; font-weight: 600;
+}
+/* L'étiquette tient à côté du titre : la ligne va jusqu'à 16 px du bord, au-dessus du chevron. Faute de place, elle passe dessous, alignée à gauche. */
+#bloc-prochain > .carte-etiquette { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-right: -24px; }
+#bloc-prochain > .carte-etiquette .etiquette { margin-left: 0; font-family: var(--police); }
 /* Le nombre du titre (« À répondre 2 ») est neutre, comme dans un titre de section : jamais la couleur du groupe. */
-.carte-etiquette .compte { color: var(--texte); }
+.carte-etiquette .compte { color: var(--texte-principal); }
 /* Demande 017 : le titre du bloc n'est plus souligné ; un chevron vers la droite, dans la ligne, après le dernier mot. */
-.bloc-reponse a.carte-titre { padding: 4px 0; color: var(--texte); text-decoration: none; }
+.bloc-reponse a.carte-titre { padding: 4px 0; color: var(--texte-principal); text-decoration: none; }
 .bloc-reponse a.carte-titre::after {
   content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 8px; vertical-align: 2px;
-  border-right: 2px solid var(--texte-doux); border-top: 2px solid var(--texte-doux); transform: rotate(45deg); border-radius: 1px;
+  border-right: 2px solid var(--texte-secondaire); border-top: 2px solid var(--texte-secondaire); transform: rotate(45deg); border-radius: 1px;
 }
 .bloc-reponse .carte-quand { margin-bottom: 12px; }
 .bloc-reponse .calme { padding: 4px 0; }
@@ -640,17 +690,17 @@ p + .form-evenement { margin-top: 16px; }
 .bloc-reponse .message-ok:focus { outline: none; }
 /* Chaque lien de fin de bloc sur sa ligne, jamais côte à côte. */
 .bloc-reponse .lien-suite { display: flex; width: fit-content; }
-.message-ok a { display: inline-block; padding: 4px 0; color: var(--texte); }
+.message-ok a { display: inline-block; padding: 4px 0; color: var(--texte-principal); }
 
 /* N19 · Bloc d'appel (demande 021b) : une variante du bloc N2. Un trait plein de 2 px tout autour, la forme de la case « Libre » :
    il reste des places. La marge intérieure perd 1 px, pour que le contenu reste aligné sur celui d'« À répondre ».
    Aucune couleur de l'association, sauf la pastille de date. */
-.bloc-reponse.bloc-appel { padding: 15px; border: 2px solid var(--accent); }
+.bloc-reponse.bloc-appel { padding: 15px; border: 2px solid var(--trait-action); }
 /* Toute la ligne de l'événement est le lien vers sa fiche (62 px de haut au moins), avec le chevron après le nom. */
-.bloc-appel a.carte-ligne { min-height: 62px; color: var(--texte); text-decoration: none; }
+.bloc-appel a.carte-ligne { min-height: 62px; color: var(--texte-principal); text-decoration: none; }
 .bloc-appel a.carte-ligne .carte-titre::after {
   content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 8px; vertical-align: 2px;
-  border-right: 2px solid var(--texte-doux); border-top: 2px solid var(--texte-doux); transform: rotate(45deg); border-radius: 1px;
+  border-right: 2px solid var(--texte-secondaire); border-top: 2px solid var(--texte-secondaire); transform: rotate(45deg); border-radius: 1px;
 }
 .bloc-appel .carte-quand { margin-bottom: 0; }
 .bloc-appel .carte-infos { margin-top: 2px; }
@@ -664,16 +714,16 @@ p + .form-evenement { margin-top: 16px; }
 .exemples-appel .bloc-appel { margin-bottom: 0; }
 
 /* N3 · Repère « Rendez-vous » d'un jour du calendrier : carré aux coins arrondis, trait plein. */
-.jour--rendez-vous { background: var(--accent-pale); border-color: var(--accent); }
+.jour--rendez-vous { background: var(--etat-rendez-vous-fond); border-color: var(--etat-rendez-vous); }
 .rendez-vous { margin-bottom: 28px; }
 
 /* N5 · La case qui ne se coche plus. (Le choix sur deux colonnes de la 007 est retiré depuis la 007b ; le jour et l'heure sont des cases, N13.) */
-.choix-option--bloquee { background: var(--surface-douce); color: var(--texte-doux); cursor: default; }
+.choix-option--bloquee { background: var(--fond-creux); color: var(--texte-secondaire); cursor: default; }
 /* La phrase de la limite reste sous les yeux pendant qu'on fait défiler la liste des personnes. */
-.limite-personnes:not(:empty) { position: sticky; top: 36px; z-index: 1; margin: 0 0 6px; padding: 6px 0; background: var(--fond); }
+.limite-personnes:not(:empty) { position: sticky; top: 36px; z-index: 1; margin: 0 0 6px; padding: 6px 0; background: var(--fond-page); }
 
 /* N6 · Réglage allumé : l'aspect de « En cours ». Le mot change avec l'état, la couleur n'est jamais seule. */
-.statut[aria-pressed="true"] { background: var(--accent-pale); border-color: var(--accent); color: var(--accent); }
+.statut[aria-pressed="true"] { background: var(--fond-action); border-color: var(--fond-action); color: var(--texte-sur-action); }
 
 /* N13 · La case à toucher, sans rond (demande 007d) : les jours en grille de deux colonnes (.choix--cases), les heures sur une
    seule ligne (.choix--ligne). Le bouton radio est caché (.visuellement-cache), la case entière est son étiquette.
@@ -698,13 +748,13 @@ p + .form-evenement { margin-top: 16px; }
 .choix--cases .champ-erreur, .choix--ligne .champ-erreur { grid-column: 1 / -1; }
 .choix--cases .champ-erreur:empty, .choix--ligne .champ-erreur:empty { display: none; }
 .choix--cases .champ-erreur:not(:empty), .choix--ligne .champ-erreur:not(:empty) { margin-top: 0; }
-.choix--cases .choix-option:has(input:focus-visible), .choix--ligne .choix-option:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 3px; }
+.choix--cases .choix-option:has(input:focus-visible), .choix--ligne .choix-option:has(input:focus-visible) { outline: 3px solid var(--trait-focus); outline-offset: 3px; }
 .choix--cases .choix-option:has(input:checked)::after, .choix--ligne .choix-option:has(input:checked)::after {
-  content: ""; position: absolute; top: -8px; right: -8px; z-index: 1; width: 20px; height: 20px; border-radius: 50%; background: var(--texte);
+  content: ""; position: absolute; top: -8px; right: -8px; z-index: 1; width: 20px; height: 20px; border-radius: 50%; background: var(--texte-principal);
 }
 .choix--cases .choix-option:has(input:checked)::before, .choix--ligne .choix-option:has(input:checked)::before {
   content: ""; position: absolute; top: -2px; right: -3px; z-index: 2; width: 10px; height: 5px;
-  border-left: 2.5px solid var(--surface); border-bottom: 2.5px solid var(--surface); transform: rotate(-45deg);
+  border-left: 2.5px solid var(--fond-surface); border-bottom: 2.5px solid var(--fond-surface); transform: rotate(-45deg);
 }
 /* Sur la ligne des heures, 6 px séparent deux cases : la coche dépasse de 4 px sur le côté, et non de 6, pour ne pas toucher la case voisine. */
 .choix--ligne .choix-option:has(input:checked)::after { right: -6px; }
@@ -714,8 +764,7 @@ p + .form-evenement { margin-top: 16px; }
    elle garde en bas une réserve de la hauteur de la bande (--bande), pour que rien ne reste caché. */
 .bande-action {
   position: fixed; left: 0; right: 0; bottom: calc(var(--barre-bas) + env(safe-area-inset-bottom)); z-index: 8;
-  padding: 12px 16px; background: var(--fond); border-top: 1px solid var(--trait);
-  box-shadow: 0 -1px 3px rgba(42, 33, 28, 0.06);
+  padding: 12px 16px; background: var(--fond-page); border-top: 1px solid var(--trait-filet);
 }
 .bande-action .bouton { max-width: 528px; margin: 0 auto; }
 /* L'exemple de la page Charte, posé à plat dans la colonne : son bouton a la largeur de la colonne, 16 px avant l'exemple suivant. */
@@ -741,11 +790,11 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
    pleine largeur, pas de poignée d'agrandissement. Le compteur est dessous, en .discret ; il ne change jamais de couleur. */
 .champ textarea, .texte-riche {
   display: block; width: 100%; min-height: calc(4.5em + 24px); padding: 11px 15px; resize: none;
-  font: inherit; font-size: 1.1875rem; color: var(--texte);
-  background: var(--surface); border: 1px solid var(--contour); border-radius: var(--rayon-petit);
+  font: inherit; font-size: 1.1875rem; color: var(--texte-principal);
+  background: var(--fond-surface); border: 1px solid var(--trait-contour); border-radius: var(--rayon-petit);
 }
-.champ textarea:focus, .texte-riche:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-pale); }
-.champ textarea[aria-invalid="true"] { border-color: var(--alerte); box-shadow: 0 0 0 1px var(--alerte); }
+.champ textarea:focus, .texte-riche:focus { outline: none; border-color: var(--trait-focus); box-shadow: 0 0 0 2px var(--trait-focus); }
+.champ textarea[aria-invalid="true"] { border-color: var(--etat-retard); box-shadow: 0 0 0 1px var(--etat-retard); }
 .compte-commentaire { margin-top: 4px; }
 .form-commentaire { margin-top: 16px; }
 .form-commentaire .champ { margin-bottom: 12px; }
@@ -773,16 +822,16 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
 .onglet-nombre {
   position: absolute; top: -6px; left: 38px; display: flex; align-items: center; justify-content: center;
   min-width: 24px; height: 24px; padding: 0 4px; border-radius: 999px;
-  background: var(--texte); color: var(--surface); box-shadow: 0 0 0 2px var(--surface);
+  background: var(--texte-principal); color: var(--fond-surface); box-shadow: 0 0 0 2px var(--fond-surface);
   font-size: 1rem; font-weight: 600; line-height: 1; letter-spacing: 0;
 }
 .onglet-nombre::after { content: attr(data-nombre); }
 /* L'exemple de la page Charte : le menu posé à plat dans la page. */
-.onglets--exemple { position: static; justify-content: flex-start; gap: 24px; padding: 0 12px; border: 1px solid var(--trait); border-radius: var(--rayon); box-shadow: none; }
+.onglets--exemple { position: static; justify-content: flex-start; gap: 24px; padding: 0 12px; border: 1px solid var(--trait-filet); border-radius: var(--rayon-carte); box-shadow: none; }
 .onglets--exemple a { flex: 0 0 auto; padding-left: 12px; padding-right: 20px; }
 
 /* N10 · Lignes dans un bloc (« Prochains rendez-vous ») : chaque ligne est un lien entier, un trait entre deux lignes. */
-.lignes-bloc li + li { border-top: 1px solid var(--trait); }
+.lignes-bloc li + li { border-top: 1px solid var(--trait-filet); }
 .lignes-bloc a { text-decoration: none; }
 .bloc-reponse .lignes-bloc + .lien-suite { margin-top: 4px; }
 
@@ -794,50 +843,52 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
 
 .affiche {
   padding: 24px 18px 20px; margin-bottom: 22px;
-  background: var(--surface); border-radius: var(--rayon); box-shadow: var(--ombre); border-top: 12px solid var(--principale);
+  background: var(--fond-surface); border: 1px solid var(--trait-filet); border-radius: var(--rayon-carte);
 }
 .affiche h1 { margin-top: 2px; }
+/* La couleur de l'association en tête de la page ouverte par lien : une bande de 6 px sur toute la largeur, sous le bandeau du testeur. */
+.espace-parent .demo::after { content: ""; position: absolute; top: 100%; left: 0; right: 0; height: 6px; background: var(--asso); }
 .affiche-date { margin-top: 6px; font-weight: 600; }
 .affiche-texte { margin-top: 10px; }
 
 .creneaux > li + li { margin-top: 10px; }
-.creneau { padding: 14px; background: var(--surface); border: 1px solid var(--trait); border-radius: var(--rayon); }
+.creneau { padding: 14px; background: var(--fond-surface); border: 1px solid var(--trait-filet); border-radius: var(--rayon-carte); }
 .creneau-haut { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .creneau-infos { min-width: 0; }
-.creneau-horaire { color: var(--texte-doux); }
+.creneau-horaire { color: var(--texte-secondaire); }
 .creneau-titre { font-size: 1.1875rem; line-height: 1.25; font-weight: 600; }
 .creneau-places { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; font-weight: 400; }
-.creneau-noms { margin-top: 6px; color: var(--texte-doux); }
-.creneau--complet { background: var(--surface-douce); }
-.creneau--ouvert { border: 2px solid var(--principale); }
+.creneau-noms { margin-top: 6px; color: var(--texte-secondaire); }
+.creneau--complet { background: var(--fond-creux); }
+.creneau--ouvert { border: 2px solid var(--trait-action); }
 
 .jauge { display: inline-flex; gap: 4px; }
-.jauge span { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--principale-texte); }
-.jauge .pris { background: var(--principale-texte); }
-.creneau--complet .jauge span { border-color: var(--texte-doux); background: var(--texte-doux); }
+.jauge span { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--texte-secondaire); }
+.jauge .pris { background: var(--texte-secondaire); }
+.creneau--complet .jauge span { border-color: var(--texte-secondaire); background: var(--texte-secondaire); }
 
-.formulaire { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--trait); }
+.formulaire { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--trait-filet); }
 .formulaire-titre { font-weight: 600; margin-bottom: 12px; }
 .champ { margin-bottom: 16px; }
 .champ label, .champ-nom { display: block; font-weight: 600; margin-bottom: 4px; }
-.champ-aide { color: var(--texte-doux); margin-bottom: 6px; }
+.champ-aide { color: var(--texte-secondaire); margin-bottom: 6px; }
 /* Demande 017 : un contour gris fin (1 px) ; le texte ne bouge pas, la marge intérieure gagne le pixel. */
 .champ input {
   display: block; width: 100%; min-height: var(--geste); padding: 11px 15px;
-  font: inherit; font-size: 1.1875rem; color: var(--texte);
-  background: var(--surface); border: 1px solid var(--contour); border-radius: var(--rayon-petit);
+  font: inherit; font-size: 1.1875rem; color: var(--texte-principal);
+  background: var(--fond-surface); border: 1px solid var(--trait-contour); border-radius: var(--rayon-petit);
 }
-.champ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-pale); }
+.champ input:focus { outline: none; border-color: var(--trait-focus); box-shadow: 0 0 0 2px var(--trait-focus); }
 /* Demande 016, au clavier : le champ garde son halo quand la tabulation est sur son bouton de calendrier ou d'horloge. */
-.champ input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-pale); }
+.champ input:focus-within { border-color: var(--trait-focus); box-shadow: 0 0 0 2px var(--trait-focus); }
 .champ input.champ-court { width: 5.5rem; text-align: center; text-transform: uppercase; }
 /* Dates et heures : la largeur et la hauteur d'un champ de texte, vide comme rempli (iPhone compris). */
 .champ input[type="date"], .champ input[type="time"] {
   -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; height: calc(1.5em + 24px); text-align: left;
 }
 .champ input[type="date"]::-webkit-date-and-time-value, .champ input[type="time"]::-webkit-date-and-time-value { text-align: left; min-height: 1.5em; }
-.champ input[aria-invalid="true"] { border-color: var(--alerte); box-shadow: 0 0 0 1px var(--alerte); }
-.champ-erreur, .erreur-generale { color: var(--alerte); font-weight: 600; }
+.champ input[aria-invalid="true"] { border-color: var(--etat-retard); box-shadow: 0 0 0 1px var(--etat-retard); }
+.champ-erreur, .erreur-generale { color: var(--etat-retard); font-weight: 600; }
 .champ-erreur:not(:empty) { margin-top: 6px; }
 .erreur-generale:not(:empty) { margin-bottom: 12px; }
 .pied-affiche { margin-top: 20px; }
@@ -845,10 +896,10 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
 .confirmation > * + * { margin-top: 14px; }
 /* Demande 020b (journal du 2026-12-01) : sur la page « C'est annulé. », un horaire écrit se coupe à ses espaces ; rien ne déborde. */
 .confirmation p { overflow-wrap: anywhere; }
-.confirmation-quoi { padding: 14px 16px; background: var(--surface); border-radius: var(--rayon); border-left: 6px solid var(--principale); }
-.tampon-ok { display: inline-block; padding: 4px 14px; border-radius: 999px; background: var(--accent-pale); color: var(--accent); font-weight: 600; }
-.lien-perso { padding: 18px 16px; background: var(--principale-pale); border-radius: var(--rayon); }
-.lien-perso > .discret { color: var(--texte); margin: 4px 0 12px; }
+.confirmation-quoi { padding: 14px 16px; background: var(--fond-surface); border-radius: var(--rayon-petit); border-left: 6px solid var(--trait-contour); }
+.tampon-ok { display: inline-block; padding: 4px 14px; border-radius: 999px; background: var(--etat-fait-fond); color: var(--etat-fait); font-weight: 600; }
+.lien-perso { padding: 18px 16px; background: var(--fond-creux); border-radius: var(--rayon-carte); }
+.lien-perso > .discret { color: var(--texte-principal); margin: 4px 0 12px; }
 .lien-details { margin-top: 14px; }
 .lien-details summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
 .lien-details .lien-adresse { margin-top: 8px; }
@@ -858,7 +909,7 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
 /* N11 · Texte saisi sur plusieurs lignes (explication d'une idée) : la couleur, la taille et la graisse du texte courant,
    les retours à la ligne gardés. Variante de titre, pour l'info qui n'a pas d'autre titre : la taille de .carte-titre,
    la même dans la liste et sur l'écran, pour que « Vu » reste visible sans défiler. */
-.message-texte { margin-top: 10px; color: var(--texte); white-space: pre-line; overflow-wrap: anywhere; }
+.message-texte { margin-top: 10px; color: var(--texte-principal); white-space: pre-line; overflow-wrap: anywhere; }
 /* Demande 017 : la variante de titre suit le titre de carte (17 px, 600). */
 .message-texte--titre { margin-top: 0; font-size: var(--taille-texte); line-height: 1.3; font-weight: 600; letter-spacing: 0; }
 .message-texte + .message-texte { margin-top: 10px; }
@@ -889,10 +940,10 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
 .qr--grand .qr-image {
   box-sizing: border-box; width: 200px; height: 200px; margin: 0 auto;
   background:
-    linear-gradient(var(--texte), var(--texte)) 18px 18px / 50px 50px no-repeat,
-    linear-gradient(var(--texte), var(--texte)) 128px 18px / 50px 50px no-repeat,
-    linear-gradient(var(--texte), var(--texte)) 18px 128px / 50px 50px no-repeat,
-    repeating-linear-gradient(90deg, transparent 0 14px, rgba(42, 33, 28, 0.25) 14px 21px),
+    linear-gradient(var(--texte-principal), var(--texte-principal)) 18px 18px / 50px 50px no-repeat,
+    linear-gradient(var(--texte-principal), var(--texte-principal)) 128px 18px / 50px 50px no-repeat,
+    linear-gradient(var(--texte-principal), var(--texte-principal)) 18px 128px / 50px 50px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 14px, rgba(20, 23, 26, 0.25) 14px 21px),
     #fff;
 }
 .qr--grand p { margin-top: 12px; }
@@ -909,7 +960,7 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
 /* Page Charte : les exemples de la réponse par lien, hors de la section « Composants ». */
 .exemples-lien > * + * { margin-top: 14px; }
 .exemples-lien .partage { margin-bottom: 0; }
-.affiche-titre { margin-top: 2px; font-size: 2rem; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; }
+.affiche-titre { margin-top: 2px; font-size: 1.75rem; line-height: 1.2143; font-weight: 700; letter-spacing: -0.01em; }
 #exemple-page-lien > * + * { margin-top: 14px; }
 #exemple-page-lien .affiche { margin-bottom: 0; }
 
@@ -921,38 +972,38 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
   position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 30;
   width: 100%; max-width: none; max-height: calc(100dvh - 48px); margin: 0; overflow-y: auto;
   padding: 24px 16px calc(16px + env(safe-area-inset-bottom));
-  background: var(--surface); color: var(--texte); border: 0; border-radius: var(--rayon-fenetre) var(--rayon-fenetre) 0 0;
+  background: var(--fond-surface); color: var(--texte-principal); border: 0; border-radius: var(--rayon-carte) var(--rayon-carte) 0 0;
   box-shadow: var(--ombre-fenetre);
 }
 .fenetre[open] { animation: monter 200ms var(--courbe); }
 .fenetre::backdrop { background: var(--voile); animation: fondre var(--duree-courte) var(--courbe); }
 /* Un nom de fichier ou un libellé long, sans espace, passe à la ligne : jamais de défilement de côté. */
-.fenetre-phrase { margin: 0 0 20px; font-size: var(--taille-texte); font-weight: 400; color: var(--texte); overflow-wrap: anywhere; }
+.fenetre-phrase { margin: 0 0 20px; font-size: var(--taille-texte); font-weight: 400; color: var(--texte-principal); overflow-wrap: anywhere; }
 .fenetre-boutons { display: grid; grid-template-columns: 1fr; gap: 12px; }
 .fenetre-boutons .bouton { margin: 0; }
 /* L'exemple de la page Charte : posé à plat sur un pavé de voile. */
 /* Demande 020b : sous 640 px, l'exemple perd ses marges de côté (la fenêtre y a la largeur de l'écran, comme la vraie). */
-.voile-exemple { padding: 24px 0 0; margin-bottom: 14px; background: var(--voile); border-radius: var(--rayon); overflow: hidden; }
+.voile-exemple { padding: 24px 0 0; margin-bottom: 14px; background: var(--voile); border-radius: var(--rayon-carte); overflow: hidden; }
 .fenetre--exemple { position: static; display: block; max-height: none; animation: none; }
 
 @media (min-width: 640px) {
   .fenetre {
     top: 50%; left: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%);
-    width: min(440px, calc(100vw - 48px)); padding: 28px 28px 24px; border-radius: var(--rayon);
+    width: min(440px, calc(100vw - 48px)); padding: 28px 28px 24px; border-radius: var(--rayon-carte);
   }
   .fenetre[open] { animation: approcher var(--duree) var(--courbe); }
   .fenetre-boutons { grid-template-columns: 1fr 1fr; gap: 10px; }
   .fenetre-boutons .bouton { min-width: 0; padding-left: 8px; padding-right: 8px; line-height: 1.2; }
   .voile-exemple { padding: 32px 24px; }
-  .fenetre--exemple { transform: none; width: auto; max-width: 440px; margin: 0 auto; border-radius: var(--rayon); }
+  .fenetre--exemple { transform: none; width: auto; max-width: 440px; margin: 0 auto; border-radius: var(--rayon-carte); }
 }
 
 /* ---------- Page Charte (demande 017) : tableaux, exemples de champs et de chevrons ---------- */
-.tableau { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--trait); font-size: var(--taille-petit); line-height: 1.375; }
-.tableau th, .tableau td { padding: 8px 6px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--trait); }
+.tableau { width: 100%; border-collapse: collapse; background: var(--fond-surface); border: 1px solid var(--trait-filet); font-size: var(--taille-petit); line-height: 1.375; }
+.tableau th, .tableau td { padding: 8px 6px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--trait-filet); }
 .tableau th:first-child, .tableau td:first-child { padding-left: 10px; }
-.tableau th { color: var(--texte); }
-.champ--exemple-actif input { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-pale); }
+.tableau th { color: var(--texte-principal); }
+.champ--exemple-actif input { border-color: var(--trait-focus); box-shadow: 0 0 0 2px var(--trait-focus); }
 .exemples-finition > * + * { margin-top: 14px; }
 .exemples-finition > * + h2.section-titre { margin-top: 28px; }
 /* Essai 2 (B1) : l'exemple de la liste des messages garde ses valeurs (12 px au-dessus du titre, 4 px dessous), titre à 20 px comme dans la liste. */
@@ -973,8 +1024,6 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
 
 @media (min-width: 640px) {
   .vue { padding-top: 36px; }
-  h1 { font-size: 2.375rem; }
-  .titre-action .case-action { margin-top: calc(0.575 * 2.375rem - 24px); }
   .nuancier { grid-template-columns: 1fr 1fr; }
   /* La colonne élargie de l'application ; les pages ouvertes par lien gardent leur largeur. */
   .espace-bureau .vue { max-width: 720px; }
@@ -988,6 +1037,8 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
     --bandeau: 36px;                            /* hauteur du bandeau du testeur */
     --marge-ordi: 40px;
   }
+  h1 { font-size: 2.125rem; line-height: 1.1765; }
+  .titre-action .case-action { margin-top: calc(0.5882 * 2.125rem - 24px); }
 
   /* Le menu, sur le côté gauche : les mêmes entrées que la barre du bas, le nom et la couleur du groupe en tête. */
   .espace-bureau { padding-left: var(--menu); }
@@ -995,22 +1046,22 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
   #onglets {
     top: var(--bandeau); right: auto; bottom: 0; width: var(--menu);
     flex-direction: column; justify-content: flex-start; gap: 4px; min-height: 0; padding: 0 8px 16px; overflow-y: auto;
-    border-top: 0; border-right: 1px solid var(--trait); box-shadow: none;
+    border-top: 0; border-right: 1px solid var(--trait-filet); box-shadow: none;
   }
   #onglets .menu-groupe {
     display: flex; align-items: center; gap: 10px; margin: 0 -8px 12px; padding: 18px 16px 16px;
-    border-top: 8px solid var(--principale); border-bottom: 1px solid var(--trait);
-    font-weight: 600; line-height: 1.25; color: var(--texte); overflow-wrap: anywhere;
+    border-top: 8px solid var(--fond-surface); border-bottom: 1px solid var(--trait-filet);
+    font-weight: 600; line-height: 1.25; color: var(--asso); overflow-wrap: anywhere;
   }
-  #onglets .menu-couleur { flex-shrink: 0; width: 18px; height: 18px; border-radius: 50%; background: var(--principale); border: 1px solid rgba(42, 33, 28, 0.25); }
+  #onglets .menu-couleur { flex-shrink: 0; width: 18px; height: 18px; border-radius: var(--rayon-case); background: var(--asso); }
   #onglets .menu-nom { min-width: 0; }
   /* Essai 3 : l'icône, le mot, puis le nombre de messages qui attendent, sur une ligne. Chacun a sa place : le nombre est au bout
      de la ligne et ne recouvre jamais le mot, à aucune largeur de menu ; le mot n'est jamais coupé. */
   #onglets a {
     flex: 0 0 auto; flex-direction: row; justify-content: flex-start; gap: 8px; min-height: 52px; padding: 8px 8px 8px 4px;
-    border-radius: var(--rayon-petit); font-size: var(--taille-texte); letter-spacing: 0;
+    border-radius: var(--rayon-petit); font-size: var(--taille-texte); letter-spacing: 0; color: var(--texte-principal);
   }
-  #onglets a[aria-current="page"] { background: var(--principale-pale); }
+  #onglets a[aria-current="page"] { background: var(--fond-action-pale); color: var(--texte-action); }
   #onglets .icone { display: contents; }
   #onglets svg { flex-shrink: 0; margin: 0 8px; }
   #onglets .onglet-mot { order: 1; white-space: nowrap; }
@@ -1027,15 +1078,15 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
   /* Deux colonnes : la liste à gauche, dans sa propre colonne qui défile seule ; le détail à droite. */
   .deux-colonnes .liste {
     display: block; position: fixed; top: var(--bandeau); bottom: 0; left: var(--menu); width: var(--colonne-liste);
-    padding: 36px 24px 40px; overflow-y: auto; overscroll-behavior: contain; border-right: 1px solid var(--trait);
+    padding: 36px 24px 40px; overflow-y: auto; overscroll-behavior: contain; border-right: 1px solid var(--trait-filet);
   }
-  .deux-colonnes .liste h1 { font-size: 2rem; }
+  .deux-colonnes .liste h1 { font-size: 1.75rem; }
   .deux-colonnes .vue { max-width: calc(720px + 2 * var(--marge-ordi)); margin-left: var(--colonne-liste); }
   .deux-colonnes .bande-action { left: calc(var(--menu) + var(--colonne-liste)); }
   .deux-colonnes .bande-action .bouton { max-width: 720px; }
   /* L'élément ouvert à droite se reconnaît dans la liste : un trait foncé et une barre de la couleur du groupe, jamais la couleur seule. */
-  .liste .carte[aria-current="true"] { border-color: var(--texte); box-shadow: inset 6px 0 0 var(--principale), var(--ombre); }
-  .liste .action:has([aria-current="true"]) { box-shadow: inset 6px 0 0 var(--principale); margin: 0 -14px; padding-left: 14px; padding-right: 14px; background: var(--surface-douce); }
+  .liste .carte[aria-current="true"] { border-color: var(--texte-principal); box-shadow: inset 6px 0 0 var(--fond-action); }
+  .liste .action:has([aria-current="true"]) { box-shadow: inset 6px 0 0 var(--fond-action); margin: 0 -14px; padding-left: 14px; padding-right: 14px; background: var(--fond-creux); }
   /* Essai 2 : dans la colonne de gauche d'Événements, « À venir » vient avant le calendrier (déplacé par js/app.js) ; les écarts suivent. */
   .liste .bouton + #evenements-a-venir, .liste .bouton + .vide { margin-top: 24px; }
   .liste #evenements-a-venir + .calendrier, .liste .vide + .calendrier { margin-top: 28px; }
@@ -1045,7 +1096,7 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
   .rien-choisi {
     position: fixed; top: var(--bandeau); bottom: 0; left: calc(var(--menu) + var(--colonne-liste)); right: 0;
     display: flex; align-items: center; justify-content: center; padding: 0 var(--marge-ordi); text-align: center;
-    color: var(--texte-doux); pointer-events: none;
+    color: var(--texte-secondaire); pointer-events: none;
   }
 
   /* L'accueil, en deux colonnes : « À répondre » et « Mes actions » à gauche, le prochain événement ou les prochains rendez-vous à droite. */
@@ -1072,7 +1123,9 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
 /* ---------- Demande 020 : postes et créneaux, le tableau des volontaires ----------
    Le compteur ; N16, les cases (libre, prise, créneau fermé), les mêmes partout ; N18, l'interrupteur « Places libres » et les
    pastilles des postes (au téléphone) ; N17, le tableau (à l'ordinateur, à partir de 1024 px) ; .champs-ligne (Créer un poste). */
-.compteur-volontaires { margin: 0 0 12px; font-size: 1.25rem; line-height: 1.3; font-weight: 600; color: var(--texte); }
+/* Le trait de craie sous le nombre de places libres (js/app.js marque les mots, sans rien ajouter à la page). */
+::highlight(craie) { text-decoration: underline 0.4em var(--fond-craie); text-underline-offset: -0.18em; text-decoration-skip-ink: none; }
+.compteur-volontaires { margin: 0 0 12px; font-size: 1.25rem; line-height: 1.3; font-weight: 600; color: var(--texte-principal); }
 .boutons-volontaires { display: block; }
 .seulement-ordi { display: none; }
 .grille-volontaires { display: none; }
@@ -1085,19 +1138,25 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
   border: 2px solid transparent; border-radius: var(--rayon-petit); font-size: 1rem; line-height: 22px; text-align: center;
   overflow-wrap: anywhere; /* essai 2 de la 021 : un nom long sans espace passe à la ligne dans sa case (break-word ne joue pas dans une case en flex) */
 }
-.case--libre { background: var(--accent-pale); border-color: var(--accent); color: var(--accent); font-weight: 600; text-decoration: none; }
-.case--prise { background: var(--surface-douce); color: var(--texte); font-weight: 400; cursor: default; }
+.case--libre { background: var(--fond-surface); border-color: var(--trait-action); color: var(--texte-action); font-weight: 600; text-decoration: none; }
+.case--prise { background: var(--fond-creux); color: var(--texte-principal); font-weight: 400; cursor: default; }
 /* Demande 021 : une case qui se touche est un bouton, au même aspect. « Libre » ouvre l'inscription ; pour le bureau, une case
    prise ouvre la fiche de l'inscrit (fond --trait au survol, comme le résumé « Complet »). */
 button.case { margin: 0; font-family: inherit; cursor: pointer; transition: background-color var(--duree-courte) var(--courbe); }
-button.case--libre:hover { background: var(--surface); }
-button.case--prise:hover { background: var(--trait); }
+/* Le trait de craie sous « Libre » : derrière le mot, il ne prend aucune place. */
+.case--libre { position: relative; isolation: isolate; }
+.case--libre::after {
+  content: ""; position: absolute; z-index: -1; left: 50%; top: calc(50% + 2px); width: 2.5em; height: 7px;
+  background: var(--fond-craie); transform: translateX(-50%);
+}
+button.case--libre:hover { background: var(--fond-action-pale); }
+button.case--prise:hover { background: var(--trait-filet); }
 /* N20 · Sa propre case : la case prise, plus une barre pleine de 4 px en bas, à l'intérieur (ni la hauteur ni la largeur ne
    bougent), et le nom en gras. Ni couleur nouvelle, ni mot. */
-.case--moi { box-shadow: inset 0 -4px 0 var(--texte); font-weight: 600; padding-left: 6px; padding-right: 6px; }
-.creneau--ferme, .bloc-creneau--ferme { background: repeating-linear-gradient(135deg, var(--surface-douce) 0 6px, var(--fond) 6px 12px); }
-.creneau.creneau--ferme { border: 1px dashed var(--contour); }
-.creneau--ferme .etiquette { display: table; margin: 8px auto 0; background: var(--surface); }
+.case--moi { background: var(--fond-action-pale); box-shadow: inset 0 -4px 0 var(--texte); font-weight: 600; padding-left: 6px; padding-right: 6px; }
+.creneau--ferme, .bloc-creneau--ferme { background: repeating-linear-gradient(135deg, var(--fond-creux) 0 6px, var(--fond-page) 6px 12px); }
+.creneau.creneau--ferme { border: 1px dashed var(--trait-contour); }
+.creneau--ferme .etiquette { display: table; margin: 8px auto 0; background: var(--fond-surface); }
 .creneaux .creneau-titre + .cases { margin-top: 8px; }
 
 /* N18 · « Places libres » : un interrupteur, seul sur sa ligne. Allumé : l'aspect de « En cours » et une coche devant le mot. */
@@ -1105,10 +1164,10 @@ button.case--prise:hover { background: var(--trait); }
 .interrupteur {
   display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 16px;
   font: inherit; font-size: 1rem; font-weight: 600; border-radius: 999px; cursor: pointer;
-  border: 2px solid var(--texte); color: var(--texte); background: var(--surface);
+  border: 2px solid var(--texte-principal); color: var(--texte-principal); background: var(--fond-surface);
   transition: background-color var(--duree-courte) var(--courbe), border-color var(--duree-courte) var(--courbe), color var(--duree-courte) var(--courbe);
 }
-.interrupteur[aria-pressed="true"] { background: var(--accent-pale); border-color: var(--accent); color: var(--accent); }
+.interrupteur[aria-pressed="true"] { background: var(--fond-action); border-color: var(--fond-action); color: var(--texte-sur-action); }
 .interrupteur[aria-pressed="true"]::before {
   content: ""; flex-shrink: 0; width: 12px; height: 6px; margin-bottom: 4px;
   border-left: 3px solid currentColor; border-bottom: 3px solid currentColor; transform: rotate(-45deg);
@@ -1117,11 +1176,11 @@ button.case--prise:hover { background: var(--trait); }
 .choix-pastilles { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
 .choix-pastille {
   display: inline-flex; align-items: center; min-height: 48px; max-width: 100%; padding: 6px 14px;
-  font: inherit; font-weight: 400; text-align: left; overflow-wrap: anywhere; color: var(--texte);
-  background: var(--surface); border: 1px solid var(--contour); border-radius: 999px; cursor: pointer;
+  font: inherit; font-weight: 400; text-align: left; overflow-wrap: anywhere; color: var(--texte-principal);
+  background: var(--fond-surface); border: 1px solid var(--trait-contour); border-radius: 999px; cursor: pointer;
   transition: border-color var(--duree-courte) var(--courbe), box-shadow var(--duree-courte) var(--courbe);
 }
-.choix-pastille[aria-pressed="true"] { border-color: var(--texte); box-shadow: inset 0 0 0 1px var(--texte); font-weight: 600; }
+.choix-pastille[aria-pressed="true"] { background: var(--fond-action); border-color: var(--fond-action); color: var(--texte-sur-action); font-weight: 600; }
 .section-poste .section-titre > span:first-child { overflow-wrap: anywhere; min-width: 0; }
 .section-poste .section-titre .discret { flex-shrink: 0; }
 .vide-places { margin-top: 16px; }
@@ -1188,9 +1247,9 @@ button.case--prise:hover { background: var(--trait); }
 }
 .espace-parent .bande-message { bottom: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
 .bande-message .message-ok { max-width: 528px; margin: 0 auto; }
-.bande-message .bande-rappel { font-size: 1rem; color: var(--texte); }
+.bande-message .bande-rappel { font-size: 1rem; color: var(--texte-principal); }
 .bande-liens { display: flex; flex-direction: column; align-items: flex-start; }
-.bande-message .lien-bouton--ligne { display: inline-flex; justify-content: flex-start; width: auto; min-height: 44px; margin: 0; padding: 0; color: var(--texte); }
+.bande-message .lien-bouton--ligne { display: inline-flex; justify-content: flex-start; width: auto; min-height: 44px; margin: 0; padding: 0; color: var(--texte-principal); }
 .bande-message--exemple { position: static; padding-left: 0; padding-right: 0; margin-bottom: 16px; }
 .exemples-inscription > .discret { margin: 14px 0 8px; }
 /* max-height : l'exemple se montre en entier (au téléphone, la vraie fenêtre est limitée à la hauteur de l'écran). */
@@ -1223,24 +1282,24 @@ html:has(.avec-bande-message) { scroll-padding: 44px 0 calc(var(--barre-bas) + v
 .tableau-jour { max-width: 100%; }
 .ligne-heures {
   position: sticky; top: var(--bandeau, 0px); z-index: 4; display: flex; height: 36px; overflow: hidden;
-  background: var(--fond); border-bottom: 1px solid var(--contour);
+  background: var(--fond-page); border-bottom: 1px solid var(--trait-contour);
 }
-.coin-heures { position: relative; z-index: 1; flex: 0 0 auto; background: var(--fond); }
+.coin-heures { position: relative; z-index: 1; flex: 0 0 auto; background: var(--fond-page); }
 .piste-heures { position: relative; flex: 0 0 auto; height: 100%; background: var(--traits-heures); }
 .heure { position: absolute; top: 7px; font-size: 1rem; line-height: 22px; white-space: nowrap; }
 .cadre-tableau { overflow-x: auto; overscroll-behavior-x: contain; }
 /* Une ligne de poste : le nom en tête, puis ses blocs ; tous les blocs ont la hauteur de la ligne, les cases restent en haut.
    Un trait sous chaque ligne ; les traits des heures sont dans le fond de la ligne, sans coupure, les blocs passent dessus. */
-.ligne-poste { display: grid; grid-template-columns: var(--colonnes); min-height: 57px; background: var(--traits); border-bottom: 1px solid var(--trait); }
+.ligne-poste { display: grid; grid-template-columns: var(--colonnes); min-height: 57px; background: var(--traits); border-bottom: 1px solid var(--trait-filet); }
 .tete-poste { margin: 0; font-size: 1.0625rem; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
 .ligne-poste > .tete-poste {
   position: sticky; left: 0; z-index: 2; grid-column: 1; grid-row: 1; padding: 17px 8px 8px 0;
-  background: var(--fond); border-right: 1px solid var(--contour);
+  background: var(--fond-page); border-right: 1px solid var(--trait-contour);
 }
 /* Un bloc de créneau : aussi large que sa durée, aussi haut que la ligne ; dedans, ses cases et rien d'autre. */
 .bloc-creneau {
   position: relative; min-width: 0; padding: 4px;
-  background: var(--surface); border: 2px solid var(--fond); border-radius: var(--rayon-petit); box-shadow: inset 0 0 0 1px var(--trait);
+  background: var(--fond-surface); border: 2px solid var(--fond-page); border-radius: var(--rayon-petit); box-shadow: inset 0 0 0 1px var(--trait-filet);
 }
 /* Les cases se partagent toute la largeur du bloc ; une case seule suit un bloc plus étroit qu'elle. */
 .bloc-creneau .cases { grid-template-columns: repeat(auto-fit, minmax(min(88px, 100%), 1fr)); gap: 4px; margin-top: 0; }
@@ -1248,11 +1307,11 @@ html:has(.avec-bande-message) { scroll-padding: 44px 0 calc(var(--barre-bas) + v
 /* Un créneau fermé, en trois paliers : son étiquette (82 px ou plus) ; le mot seul, sans cadre, sur les rayures ; les rayures seules. */
 .bloc-creneau--ferme {
   display: flex; align-items: center; justify-content: center; box-shadow: none;
-  background: repeating-linear-gradient(135deg, var(--surface-douce) 0 6px, var(--fond) 6px 12px);
+  background: repeating-linear-gradient(135deg, var(--fond-creux) 0 6px, var(--fond-page) 6px 12px);
 }
-.bloc-creneau--ferme::before { content: ""; position: absolute; inset: 0; border: 1px dashed var(--contour); border-radius: inherit; pointer-events: none; }
-.bloc-creneau--ferme .etiquette { background: var(--surface); }
-.ferme-mot { font-size: 1rem; line-height: 22px; font-weight: 600; color: var(--texte); white-space: nowrap; }
+.bloc-creneau--ferme::before { content: ""; position: absolute; inset: 0; border: 1px dashed var(--trait-contour); border-radius: inherit; pointer-events: none; }
+.bloc-creneau--ferme .etiquette { background: var(--fond-surface); }
+.ferme-mot { font-size: 1rem; line-height: 22px; font-weight: 600; color: var(--texte-principal); white-space: nowrap; }
 /* Le résumé d'un créneau : il prend tout le bloc, et reprend les deux formes des cases. Large (plus de 6 rangées de cases) :
    « 3 libres sur 12 » ou « Complet », ses mots passent à la ligne sans se couper. Étroit (réponse 1 du 2 déc.) : deux lignes au
    centre, le nombre puis le mot ; le nombre seul si le mot ne tient pas (écart écrit dans la page Charte). */
@@ -1260,12 +1319,12 @@ html:has(.avec-bande-message) { scroll-padding: 44px 0 calc(var(--barre-bas) + v
 .resume-creneau {
   display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-start; justify-content: flex-start; min-width: 0; min-height: 44px; padding: 4px 8px;
   font: inherit; font-size: 1rem; line-height: 22px; font-weight: 600; text-align: left; cursor: pointer;
-  color: var(--accent); background: var(--accent-pale); border: 2px solid var(--accent); border-radius: var(--rayon-petit);
+  color: var(--texte-action); background: var(--fond-surface); border: 2px solid var(--trait-action); border-radius: var(--rayon-petit);
   transition: background-color var(--duree-courte) var(--courbe);
 }
-.resume-creneau:hover { background: var(--surface); }
-.resume-creneau--complet { color: var(--texte); background: var(--surface-douce); border-color: transparent; font-weight: 400; }
-.resume-creneau--complet:hover { background: var(--trait); }
+.resume-creneau:hover { background: var(--fond-action-pale); }
+.resume-creneau--complet { color: var(--texte-principal); background: var(--fond-creux); border-color: transparent; font-weight: 400; }
+.resume-creneau--complet:hover { background: var(--trait-filet); }
 .resume-creneau--etroit { align-items: center; justify-content: center; padding: 4px 2px; text-align: center; }
 .resume-nombre, .resume-mot { display: block; }
 /* La page Charte montre le tableau à partir de 1024 px, et les résumés à toutes les largeurs. */
@@ -1302,9 +1361,9 @@ html:has(.avec-bande-message) { scroll-padding: 44px 0 calc(var(--barre-bas) + v
 .nom-poste .fin-libelle { white-space: nowrap; }
 .nom-poste .fin-libelle::after {
   content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 8px; vertical-align: 2px;
-  border-right: 2px solid var(--texte-doux); border-top: 2px solid var(--texte-doux); transform: rotate(45deg); border-radius: 1px;
+  border-right: 2px solid var(--texte-secondaire); border-top: 2px solid var(--texte-secondaire); transform: rotate(45deg); border-radius: 1px;
 }
-a.nom-poste:hover { background: var(--surface-douce); }
+a.nom-poste:hover { background: var(--fond-creux); }
 /* Tête de ligne du tableau : le lien remplit la case du nom (sa largeur moins les 8 px de marge, toute la hauteur de la ligne), sans
    rien déplacer : la case garde ses marges, le lien les recouvre (marges négatives, mêmes marges intérieures) ; le nom reste à 17 px
    du haut, à la même place que pour un membre. Le contour du curseur est tracé à l'intérieur du lien. */
@@ -1335,8 +1394,8 @@ a.nom-poste:hover { background: var(--surface-douce); }
 .jour-poste + .jour-poste .jour-poste-titre { margin-top: 24px; }
 .lignes-noms { display: grid; grid-template-columns: 8.5rem 8.5rem 5.5rem; gap: 12px; margin-bottom: 4px; font-weight: 600; white-space: nowrap; }
 .lignes-aide { margin: 0 0 4px calc(17rem + 24px); }
-.ligne-creneau { padding: 10px 0; border-top: 1px solid var(--trait); }
-.lignes-creneaux > .ligne-creneau:last-child { border-bottom: 1px solid var(--trait); }
+.ligne-creneau { padding: 10px 0; border-top: 1px solid var(--trait-filet); }
+.lignes-creneaux > .ligne-creneau:last-child { border-bottom: 1px solid var(--trait-filet); }
 .lignes-ajouts > .ligne-creneau:first-child { border-top: 0; }
 .ligne-champs { display: grid; grid-template-columns: 8.5rem 8.5rem 5.5rem minmax(0, 1fr); gap: 12px; align-items: center; }
 .ligne-champs .champ { margin: 0; }
@@ -1366,9 +1425,9 @@ a.nom-poste:hover { background: var(--surface-douce); }
 .fenetre-suite { margin-top: 8px; }
 .fenetre-phrase strong { font-weight: 600; }
 .fenetre-noms { max-height: min(217px, 35vh); overflow-y: auto; }
-.fenetre-noms--defile { border-top: 1px solid var(--trait); border-bottom: 1px solid var(--trait); }
+.fenetre-noms--defile { border-top: 1px solid var(--trait-filet); border-bottom: 1px solid var(--trait-filet); }
 .fenetre-noms--defile + .fenetre-fin, .fenetre-noms--defile ~ .fenetre-fin { margin-top: 8px; }
-.fenetre-noms:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.fenetre-noms:focus-visible { outline: 3px solid var(--trait-focus); outline-offset: 2px; }
 
 @media screen and (min-width: 1024px) {
   .tableau-exemple { display: block; }
@@ -1439,7 +1498,7 @@ a.nom-poste:hover { background: var(--surface-douce); }
 .f-grille td.f-bloc--parti { text-align: center; vertical-align: middle; }
 .f-liste .f-renvoi, .feuille-exemple .f-nom .f-renvoi { display: inline-block; min-width: 6mm; }
 /* L'exemple de la page Charte : les formes de la feuille, à plat sur fond blanc. */
-.feuille-exemple { margin: 8px 0 16px; padding: 12px; background: #fff; border: 1px solid var(--trait); border-radius: var(--rayon-petit); }
+.feuille-exemple { margin: 8px 0 16px; padding: 12px; background: #fff; border: 1px solid var(--trait-filet); border-radius: var(--rayon-petit); }
 .feuille-exemple .f-bloc-vide { display: inline-flex; align-items: center; justify-content: center; width: 13mm; height: 7mm; border: 0.5pt solid #999; }
 .feuille-exemple .f-sous-titre { margin-top: 10pt; }
 .feuille-exemple .f-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 4pt 12pt; padding: 3pt 0; border-top: 0.5pt solid #999; }
@@ -1460,7 +1519,7 @@ a.nom-poste:hover { background: var(--surface-douce); }
 .lien-bouton[hidden] { display: none; }
 #etat-enregistrement { min-height: 1.5em; }
 /* Le navigateur n'enregistre pas : la phrase reste en haut de l'écran pendant qu'on défile (réglage de .limite-personnes). */
-.pas-enregistre { position: sticky; top: 36px; z-index: 1; padding: 6px 0; background: var(--fond); }
+.pas-enregistre { position: sticky; top: 36px; z-index: 1; padding: 6px 0; background: var(--fond-page); }
 #fin-brouillon .bouton--principal { margin-top: 12px; }
 #fin-brouillon .erreur-generale:not(:empty) { margin-top: 12px; }
 #note-decision:focus { outline: none; }
@@ -1481,6 +1540,7 @@ a.nom-poste:hover { background: var(--surface-douce); }
   html, body { background: #fff !important; }
   body { padding: 0 !important; font-size: 12pt; }
   *, *::before, *::after { color: #000 !important; background: transparent !important; box-shadow: none !important; text-shadow: none !important; }
+  ::highlight(craie) { text-decoration: none; }
   .demo, #onglets, .bande-action, .bande-message, .lien-aide, .retour, .bouton, .lien-bouton, .lien-suite, .choix-couleur, .bascule, .sous-onglets,
   .rien-choisi, .illustration, .calendrier-mois, .qr, .barre, .jauge, .note-bas, .avertissement, .copie-ok,
   .interrupteur, .choix-pastilles { display: none !important; }

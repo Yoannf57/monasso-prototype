@@ -24,7 +24,7 @@
   // Demande 010 : ce que le téléphone de l'invité garde, à part de l'état de l'application : pour chaque lien de question ouvert,
   // les jetons des réponses envoyées depuis ce téléphone. Ni prénom, ni initiale, ni réponse.
   var CLE_INVITE = "monasso-prototype-invite";
-  var FOND = "#FFF7EC"; // même valeur que --fond dans style.css
+  var FOND = "#F6F3EC"; // même valeur que --fond-page dans style.css
   var etat = charger();
   // Demande 025 : l'application sait si le navigateur enregistre, pour ne jamais l'écrire à tort.
   var enregistre = true;      // le dernier enregistrement a réussi
@@ -161,17 +161,35 @@
   }
   function nomEquipe(e) { return e.bureau ? M("equipeBureau") : e.nom; }
 
-  // La couleur principale du groupe remplace celle de la charte.
+  // Habillage v2 : la couleur de l'association est une signature. L'appli prend la plus proche des dix teintes de la charte et la pose sous
+  // un seul nom, --asso, que seules lisent la pastille et le nom du menu, et la bande en tête de la page ouverte par lien. Le corail, couleur de départ, donne coquelicot.
+  var TEINTES_ASSO = { "#2563EB": "bleuet", "#16A34A": "pre", "#7C3AED": "lavande", "#FACC15": "moutarde", "#DB2777": "framboise", "#0891B2": "lagon", "#475569": "bleuet" };
   // groupe : celui de la question, sur une page ouverte par lien (demande 010) ; sinon le groupe ouvert.
   function appliquerCouleur(groupe) {
     var p = L.paletteAssociation((groupe || G()).couleur, FOND);
     var s = document.documentElement.style;
-    s.setProperty("--principale", p.principale);
-    s.setProperty("--principale-fond", p.principaleFond);
-    s.setProperty("--sur-principale", p.surPrincipale);
-    s.setProperty("--principale-texte", p.principaleTexte);
-    s.setProperty("--principale-pale", p.principalePale);
+    s.setProperty("--asso", "var(--asso-" + (TEINTES_ASSO[p.principale] || "coquelicot") + ")");
+    // La couleur exacte ne sert qu'à l'affichette du bilan, document de l'association.
+    s.setProperty("--couleur-document", p.principale);
+    s.setProperty("--couleur-document-pale", p.principalePale);
+    s.setProperty("--principale", p.principale); // aucune règle ne la lit : des contrôles y lisent la couleur choisie
     return p;
+  }
+
+  // Le trait de craie sous le nombre de places libres (« 19 places libres », sans « sur 36 ») : une marque posée sur les mots affichés, sans
+  // rien changer à la page. Un navigateur qui ne connaît pas ces marques affiche le nombre sans le trait.
+  function poserCraie() {
+    if (!window.Highlight || !CSS.highlights) { return; }
+    var marques = new Highlight();
+    document.querySelectorAll("#vue .compteur-volontaires").forEach(function (c) {
+      var mots = c.firstChild, n = mots && /^\d.*(?=\s\S+\s\d+$)/.exec(mots.data || "");
+      if (!n) { return; }
+      var marque = document.createRange();
+      marque.setStart(mots, 0);
+      marque.setEnd(mots, n[0].length);
+      marques.add(marque);
+    });
+    CSS.highlights.set("craie", marques);
   }
 
   // ---------- Outils de texte ----------
@@ -303,17 +321,17 @@
   // Illustrations légères des écrans vides (dessinées avec les couleurs de la charte).
   function illustration(nom) {
     var dessins = {
-      calme: '<circle cx="60" cy="52" r="34" fill="var(--principale-pale)"/>' +
-        '<circle cx="60" cy="52" r="16" fill="var(--principale)"/>' +
-        '<path d="M60 10v8M60 86v8M18 52h8M94 52h8M30 22l6 6M84 76l6 6M30 82l6-6M84 28l6-6" stroke="var(--principale)" stroke-width="4" stroke-linecap="round"/>' +
-        '<path d="M22 100h76" stroke="var(--trait)" stroke-width="4" stroke-linecap="round"/>',
-      panneau: '<rect x="20" y="18" width="80" height="62" rx="10" fill="var(--principale-pale)"/>' +
-        '<rect x="32" y="32" width="38" height="8" rx="4" fill="var(--principale)"/>' +
-        '<rect x="32" y="48" width="56" height="6" rx="3" fill="var(--trait)"/><rect x="32" y="60" width="44" height="6" rx="3" fill="var(--trait)"/>' +
-        '<circle cx="60" cy="18" r="6" fill="var(--accent)"/><path d="M44 80l-8 22M76 80l8 22" stroke="var(--texte-doux)" stroke-width="4" stroke-linecap="round"/>',
-      chemin: '<path d="M60 104V30" stroke="var(--texte-doux)" stroke-width="5" stroke-linecap="round"/>' +
-        '<path d="M60 26h34l10 10-10 10H60z" fill="var(--principale)"/><path d="M60 54H28l-10 10 10 10h32z" fill="var(--accent-pale)"/>' +
-        '<path d="M30 104h60" stroke="var(--trait)" stroke-width="4" stroke-linecap="round"/>'
+      calme: '<circle cx="60" cy="52" r="34" fill="var(--fond-creux)"/>' +
+        '<circle cx="60" cy="52" r="16" fill="var(--trait-contour)"/>' +
+        '<path d="M60 10v8M60 86v8M18 52h8M94 52h8M30 22l6 6M84 76l6 6M30 82l6-6M84 28l6-6" stroke="var(--trait-contour)" stroke-width="4" stroke-linecap="round"/>' +
+        '<path d="M22 100h76" stroke="var(--trait-filet)" stroke-width="4" stroke-linecap="round"/>',
+      panneau: '<rect x="20" y="18" width="80" height="62" rx="10" fill="var(--fond-creux)"/>' +
+        '<rect x="32" y="32" width="38" height="8" rx="4" fill="var(--trait-contour)"/>' +
+        '<rect x="32" y="48" width="56" height="6" rx="3" fill="var(--trait-filet)"/><rect x="32" y="60" width="44" height="6" rx="3" fill="var(--trait-filet)"/>' +
+        '<circle cx="60" cy="18" r="6" fill="var(--trait-contour)"/><path d="M44 80l-8 22M76 80l8 22" stroke="var(--texte-secondaire)" stroke-width="4" stroke-linecap="round"/>',
+      chemin: '<path d="M60 104V30" stroke="var(--texte-secondaire)" stroke-width="5" stroke-linecap="round"/>' +
+        '<path d="M60 26h34l10 10-10 10H60z" fill="var(--trait-contour)"/><path d="M60 54H28l-10 10 10 10h32z" fill="var(--fond-creux)"/>' +
+        '<path d="M30 104h60" stroke="var(--trait-filet)" stroke-width="4" stroke-linecap="round"/>'
     };
     return '<svg class="illustration" viewBox="0 0 120 110" aria-hidden="true" focusable="false">' + dessins[nom] + "</svg>";
   }
@@ -1399,7 +1417,7 @@
     var cle = graisse + "|" + texte;
     if (largeursTexte[cle] === undefined) {
       toile = toile || document.createElement("canvas").getContext("2d");
-      toile.font = graisse + ' 16px "Nunito", "Trebuchet MS", system-ui, sans-serif';
+      toile.font = graisse + ' 16px "Figtree", "Trebuchet MS", system-ui, sans-serif';
       largeursTexte[cle] = toile.measureText(texte).width;
     }
     return largeursTexte[cle];
@@ -2447,25 +2465,25 @@
       var c = document.createElement("canvas");
       c.width = W; c.height = H;
       var g = c.getContext("2d");
-      var texte = "#2A211C", doux = "#6B5D52", accent = "#0B6E77";
+      var texte = "#14171A", doux = "#5E636B";
       g.fillStyle = FOND; g.fillRect(0, 0, W, H);
       g.fillStyle = p.principale; g.fillRect(0, 0, W, 32);
 
-      g.fillStyle = doux; g.font = "600 36px Nunito"; // demande 017 : les graisses de l'affichette (400, 600, 700 pour le titre)
+      g.fillStyle = doux; g.font = "600 36px Figtree"; // demande 017 : les graisses de l'affichette (400, 600, 700 pour le titre)
       g.fillText(G().nom, M, 160);
-      g.fillStyle = texte; g.font = "700 120px Nunito";
+      g.fillStyle = texte; g.font = "700 120px 'Bricolage Grotesque'";
       g.fillText("Merci à vous.", M, 300);
-      g.fillStyle = doux; g.font = "400 40px Nunito";
+      g.fillStyle = doux; g.font = "400 40px Figtree";
       g.fillText(e.titre + " · " + fmtLongAnnee.format(L.dateEvenement(e)).replace(/^\S+ /, ""), M, 370);
 
-      g.font = "600 200px Nunito";
+      g.font = "600 200px 'Bricolage Grotesque'";
       var lv = g.measureText(String(b.benevoles)).width;
       g.fillStyle = p.principalePale; g.beginPath();
       if (g.roundRect) { g.roundRect(M - 20, 430, lv + 40, 200, 28); } else { g.rect(M - 20, 430, lv + 40, 200); }
       g.fill();
       g.fillStyle = texte;
       g.fillText(String(b.benevoles), M, 600);
-      g.font = "600 46px Nunito";
+      g.font = "600 46px Figtree";
       var lignes = MA("bilanImageLignes");
       g.fillText(lignes[0], M + lv + 48, 515);
       g.fillText(lignes[1], M + lv + 48, 575);
@@ -2473,17 +2491,17 @@
       var y = 780;
       [[String(b.heures), "heures données"], [L.formaterEuros(b.recetteBuvette), "à la buvette"], [String(b.exposants), b.exposantsLibelle]]
         .forEach(function (l) {
-          g.strokeStyle = "#EADCC8"; g.lineWidth = 3;
+          g.strokeStyle = "#E3DDD1"; g.lineWidth = 3;
           g.beginPath(); g.moveTo(M, y - 84); g.lineTo(W - M, y - 84); g.stroke();
-          g.fillStyle = accent; g.font = "600 88px Nunito";
+          g.fillStyle = texte; g.font = "600 88px 'Bricolage Grotesque'";
           g.fillText(l[0], M, y + 10);
           var largeur = g.measureText(l[0]).width;
-          g.fillStyle = texte; g.font = "400 42px Nunito";
+          g.fillStyle = texte; g.font = "400 42px Figtree";
           g.fillText(l[1], M + largeur + 28, y);
           y += 140;
         });
 
-      g.fillStyle = texte; g.font = "400 40px Nunito";
+      g.fillStyle = texte; g.font = "400 40px Figtree";
       ecrireLignes(g, b.ceQueCaFinance, M, 1200, W - 2 * M, 56);
       telecharger("merci-" + esc(e.id) + ".png", c.toDataURL("image/png"));
     });
@@ -5251,25 +5269,30 @@
   function ecranCharte() {
     var p = L.paletteAssociation(G().couleur, FOND);
     function ratio(a, b) { return L.contraste(a, b).toFixed(1).replace(".", ",") + ":1"; }
-    // Demande 017 (direction artistique, points 8 et 9) : la principale pour écrire est mesurée sur ses quatre fonds ; le contour et le voile
-    // rejoignent le nuancier, avec leurs rapports calculés de la même façon.
     var F = M("charteFinition");
-    var VOILE_SUR_FOND = L.melanger("#2A211C", FOND, 0.5); // le voile (texte à 50 %) posé sur le fond crème
+    // Habillage v2 : les couleurs de la charte (docs/charte-v2.md). Les mots de cette page qui sont nouveaux sont
+    // écrits ici : mots.js ne change pas dans cette demande.
     var nuances = [
-      ["Couleur principale", p.principale, M("charteCouleurDetail")],
-      ["Bouton principal", p.principaleFond, "Texte " + (p.surPrincipale === "#FFFFFF" ? "blanc" : "foncé") + " : contraste " + ratio(p.surPrincipale, p.principaleFond)],
-      ["Principale pour écrire", p.principaleTexte, remplacer(F.principaleTexte, { blanc: ratio(p.principaleTexte, "#FFFFFF"), fond: ratio(p.principaleTexte, FOND), pale: ratio(p.principaleTexte, p.principalePale), douce: ratio(p.principaleTexte, L.SURFACE_DOUCE) })],
-      ["Principale pâle", p.principalePale, "Fonds légers (encadrés, pastilles)"],
-      ["Accent bleu canard", "#0B6E77", "Chiffres, informations : " + ratio("#0B6E77", FOND)],
-      ["Alerte", "#B8322A", "Retards et annulation : " + ratio("#B8322A", FOND)],
-      ["Fond crème", FOND, "Fond de toutes les pages"],
-      ["Texte", "#2A211C", "Texte courant : " + ratio("#2A211C", FOND)],
-      ["Texte doux", "#6B5D52", "Informations secondaires : " + ratio("#6B5D52", FOND)],
-      [F.contour, "#8A7B70", remplacer(F.contourDetail, { blanc: ratio("#8A7B70", "#FFFFFF"), fond: ratio("#8A7B70", FOND), douce: ratio("#8A7B70", L.SURFACE_DOUCE) })],
-      [F.voile, "rgba(42, 33, 28, 0.5)", remplacer(F.voileDetail, { ratio: ratio("#FFFFFF", VOILE_SUR_FOND) })]
+      ["Vert sapin", "#0E4F43", "Ce qui se touche : bouton principal, onglet ouvert, liens. Texte blanc : " + ratio("#FFFFFF", "#0E4F43")],
+      ["Vert pâle", "#DCEBE4", "Page ouverte dans le menu, votre place"],
+      ["Craie", "#FFD447", "Le trait sous ce qui manque. Jamais en texte"],
+      ["Craie pâle", "#FFF1BF", "Encarts"],
+      ["Texte", "#14171A", "Texte courant : " + ratio("#14171A", FOND)],
+      ["Texte secondaire", "#5E636B", "Détails : " + ratio("#5E636B", FOND)],
+      ["Papier", FOND, "Fond de toutes les pages"],
+      ["Blanc", "#FFFFFF", "Ce qu'on lit : listes, cartes, fenêtres"],
+      ["Creux", "#EFEAE0", "Place prise, encadrés"],
+      ["Filet", "#E3DDD1", "Filets entre les lignes"],
+      ["Contour", "#8C8676", "Champs et cases : " + ratio("#8C8676", "#FFFFFF") + " sur blanc"]
     ];
+    var etats = [["retard", "En retard", "#C1271B"], ["en-cours", "Bientôt", "#8A5300"], ["rendez-vous", "Rendez-vous", "#1F57C3"], ["ok", "Fait", "#5E636B"]];
+    var teintes = [["Coquelicot", "#B42318"], ["Capucine", "#B54708"], ["Moutarde", "#8A6A00"], ["Pré", "#2F7A3A"], ["Lagon", "#0B6E79"], ["Bleuet", "#2456B8"], ["Encre", "#3E3BA6"],
+      ["Lavande", "#6E3FA3"], ["Framboise", "#A8245F"], ["Châtaigne", "#7A4A2B"]];
+    var styles = [["Titre d'écran", "Bricolage Grotesque, 28 px (34 à l'ordinateur), 700"], ["Titre de section", "Bricolage Grotesque, 20 px, 600"],
+      ["Texte fort", "Figtree, 17 px, 600"], ["Texte : phrases simples, mots du quotidien.", "Figtree, 17 px, 400"], ["Détail", "Figtree, 16 px, 400, le minimum"]];
     var regleVocabulaire = M("charteRegleVocabulaire");
     var html = retour(hrefGroupe(), M("ongletGroupe")) + entete("Page interne", "Charte graphique", "Ce que chaque écran doit respecter") +
+      '<p class="discret">Charte v2. Modèle de référence : le fichier Figma « MonAsso — Identité et écrans ».</p>' +
       '<section class="section"><h2 class="section-titre">Règles</h2><ul class="regles">' +
       "<li>Une liste courte ou un résumé par écran ; le détail s'ouvre au toucher.</li>" +
       "<li>Un seul bouton principal par écran.</li>" +
@@ -5295,9 +5318,17 @@
           '<span><span class="nuance-nom">' + esc(n[0]) + " · " + esc(n[1]) + '</span><span class="nuance-detail">' + esc(n[2]) + "</span></span></li>";
       }).join("") + "</ul></section>" +
 
+      '<section class="section" id="charte-etats"><h2 class="section-titre">États</h2><p class="discret">Toujours un mot, jamais la couleur seule.</p><ul class="echelle">' +
+      etats.map(function (e) { return '<li><span class="etiquette etiquette--' + e[0] + '">' + esc(e[1]) + '</span> <span class="nuance-detail">' + e[2] + " : " + ratio(e[2], "#FFFFFF") + " sur blanc</span></li>"; }).join("") + "</ul></section>" +
+
+      '<section class="section" id="charte-teintes"><h2 class="section-titre">Les dix teintes</h2><p class="discret">Pour la pastille et le nom du menu, et la bande en tête des pages partagées. Rien d\'autre.</p><ul class="nuancier">' +
+      teintes.map(function (x) {
+        return '<li class="teinte"><span class="nuance-carre" style="background:' + x[1] + '"></span><span><span class="nuance-nom">' + esc(x[0]) + '</span><span class="nuance-detail">' + x[1] + " · blanc " + ratio("#FFFFFF", x[1]) + "</span></span></li>";
+      }).join("") + "</ul></section>" +
+
       '<section class="section" id="charte-couleur"><h2 class="section-titre">' + esc(M("charteCouleurTitre")) + "</h2>" +
       (gere()
-        ? '<p class="discret">' + esc(M("charteCouleurTexte")) + "</p>" +
+        ? '<p class="discret">' + "Choisissez une couleur : l'appli montre la plus proche des dix teintes. Boutons, liens, onglets et états ne changent pas.</p>" +
           '<div class="choix-couleurs" style="margin-top:10px">' + M("couleurs").map(function (c) {
             var choisi = c[1].toUpperCase() === p.principale;
             return '<button type="button" class="choix-couleur" data-couleur="' + esc(c[1]) + '" aria-pressed="' + choisi + '">' +
@@ -5307,8 +5338,8 @@
 
       // Demande 017 : l'échelle dit les graisses, 700 pour le titre de page seulement.
       '<section class="section"><h2 class="section-titre">Textes</h2><ul class="echelle">' +
-      F.textes.map(function (x, i) {
-        var style = ["font-size:2rem;font-weight:700;line-height:1.15", "font-size:1.25rem;font-weight:600;line-height:1.25", "font-weight:600;line-height:1.3", "", ""][i];
+      styles.map(function (x, i) {
+        var style = ["font-size:1.75rem;font-weight:700;line-height:1.2143", "font-size:1.25rem;font-weight:600;line-height:1.3", "font-weight:600;line-height:1.4", "", ""][i];
         return "<li><span" + (i === 4 ? ' class="discret" style="display:inline"' : style ? ' style="' + style + '"' : "") + ">" + esc(x[0]) + '</span><span class="discret">' + esc(x[1]) + "</span></li>";
       }).join("") + "</ul></section>" +
 
@@ -5559,7 +5590,7 @@
     var ouvert = exemple.creneaux[0], fermeEx = exemple.creneaux[3], faux = exemple.creneaux[2];
     var feuille = function (classe, texte) { return '<span class="f-case f-case--' + classe + '">' + esc(texte) + "</span>"; };
     return '<section class="section exemples-volontaires" id="charte-volontaires"><h2 class="section-titre">' + esc(V.titre) + "</h2>" +
-      '<p class="discret">' + esc(remplacer(V.cases, { libre: ratio("#0B6E77", "#DDF0EF"), prise: ratio("#2A211C", "#F3E9DA") })) + "</p>" +
+      '<p class="discret">' + esc(remplacer(V.cases, { libre: ratio("#0E4F43", "#FFFFFF"), prise: ratio("#14171A", "#EFEAE0") })) + "</p>" +
       '<div class="cases cases--exemple">' + libre + prise(V.prises[0]) + "</div>" +
       // Demande 021 : sa propre case (N20), à côté des autres.
       '<p class="discret">' + esc(V.caseMoi) + "</p>" +
@@ -7156,6 +7187,7 @@
     var formEvenement = document.querySelector("#vue .form-evenement");
     if (formEvenement && formEvenement.elements["deux-jours"]) { majDeuxJours(formEvenement); }
     habillerLiens();
+    poserCraie();
     mesurerAppel();
     var formPoste = document.querySelector("#vue .form-poste");
     if (formPoste) { apercuPoste(formPoste); }
@@ -7819,6 +7851,7 @@
   });
 
   document.execCommand("defaultParagraphSeparator", false, "div"); // demande 025 : une ligne du texte enrichi est un bloc, dans tous les navigateurs
+  document.querySelector('meta[name="theme-color"]').content = FOND; // Habillage v2 : index.html ne change pas
   appliquerCouleur();
   remplirOnglets();
   remplirDemo();
