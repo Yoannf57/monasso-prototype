@@ -408,6 +408,118 @@ var DONNEES = {
         { id: "n-foot-relance", sorte: "relance", messageId: "q-foot-jeudi", de: "Lucie", dansJours: -1, heure: "21:30",
           a: ["j-samir-ouali", "j-sebastien-gauthier", "j-jeremy-vidal", "j-alexandre-roche", "j-mamadou-diallo", "j-youssef-cherif", "j-maxime-brun", "j-vincent-perret", "j-ibrahim-toure", "j-cedric-blanc", "j-romain-dupuis", "j-anthony-lopez", "j-bruno-guerin", "j-thibault-muller", "j-karim-mansouri", "j-laurent-barbier", "j-pierre-arnaud", "j-david-meunier", "j-aissa-ndiaye"] }
       ]
+    },
+
+    // Grand vert, 2ᵉ passe (demande du 6 déc.) : la kermesse de la maquette (Design/explorations/05-grand-vert.html), dans une troisième
+    // association d'exemple, celle de la maquette. Elle n'est pas dans l'APE Les Coquelicots : les règles de logique.js lisent la liste
+    // des événements à venir de cette APE (logique.test.js, « événements à venir et passés »), et ces tests ne se modifient pas.
+    // Au jour des tests, la kermesse est le samedi 19 juin 2027, de 14 h à 18 h : 7 postes, 14 places prises sur 22. recettesPrevues :
+    // les recettes prévues de chaque poste, par son nom, lues du bureau seul. Tout est inventé.
+    {
+      id: "tilleuls",
+      sorte: "association",
+      nom: "APE de l'école des Tilleuls",
+      ville: "Saint-Aubin-sur-Loire",
+      couleur: "#2563EB",
+      personneParDefaut: "t-claire",
+      personnes: [
+        { id: "t-claire", prenom: "Claire", nom: "Dubois", contact: "06 00 00 02 01", role: "bureau", fonction: "Présidente" },
+        { id: "t-sophie", prenom: "Sophie", nom: "Martin", contact: "sophie.tilleuls@exemple.fr", role: "bureau", fonction: "Secrétaire" },
+        { id: "t-remi", prenom: "Rémi", nom: "Caron", contact: "06 00 00 02 03", role: "membre" },
+        { id: "t-louise", prenom: "Louise", nom: "Petit", contact: "", role: "visiteur" }
+      ],
+      equipes: [],
+      reglages: { membresToutLeGroupe: false },
+      // Quelques questions, comme dans les deux autres groupes : deux attendent Claire, une est complète, une ne lui est pas adressée,
+      // une est terminée.
+      messages: [
+        {
+          id: "t-q-barnums", sorte: "question", texte: "Qui est partant pour monter les barnums ?",
+          auteurId: "t-sophie", auteur: "Sophie Martin", creeDansJours: -2,
+          a: { sorte: "tous" }, destinataires: ["t-claire", "t-sophie", "t-remi", "t-louise"],
+          jourDansJours: 5, heure: "18:30", attendus: 3, avantLeDansJours: 3, evenementId: "kermesse-juin",
+          oui: ["t-sophie"], non: []
+        },
+        {
+          id: "t-q-caisse", sorte: "question", texte: "Qui peut garder la caisse de la tombola ?",
+          auteurId: "t-remi", auteur: "Rémi Caron", creeDansJours: -1,
+          a: { sorte: "gestion" }, destinataires: ["t-claire", "t-sophie"],
+          oui: [], non: []
+        },
+        {
+          id: "t-q-reunion", sorte: "question", texte: "Qui est partant pour une réunion la semaine prochaine ?",
+          auteurId: "t-claire", auteur: "Claire Dubois", creeDansJours: -3,
+          a: { sorte: "gestion" }, destinataires: ["t-claire", "t-sophie"],
+          jourDansJours: 8, heure: "20:30", attendus: 2,
+          oui: ["t-claire", "t-sophie"], non: []
+        },
+        {
+          id: "t-q-frites", sorte: "question", texte: "Qui peut tenir les frites ?",
+          auteurId: "t-sophie", auteur: "Sophie Martin", creeDansJours: -1,
+          a: { sorte: "personnes" }, destinataires: ["t-sophie", "t-remi"],
+          oui: ["t-remi"], non: []
+        },
+        {
+          id: "t-q-photos", sorte: "question", texte: "Qui a gardé des photos de la dernière kermesse ?",
+          auteurId: "t-sophie", auteur: "Sophie Martin", creeDansJours: -20, closeDansJours: -3,
+          a: { sorte: "tous" }, destinataires: ["t-claire", "t-sophie", "t-remi", "t-louise"],
+          oui: ["t-sophie", "t-remi"], non: ["t-claire"]
+        }
+      ],
+      evenements: [
+        {
+          id: "kermesse-juin",
+          titre: "Kermesse",
+          dansJours: 208, leSamedi: true,
+          debut: "14:00", fin: "18:00",
+          lieu: "Cour de l'école",
+          recettesPrevues: { "Crêpes": 220, "Buvette": 320, "Frites": 260, "Sandwichs": 150, "Chamboule-tout": 60, "Tombola": 150, "Gâteaux": 80 },
+          actions: [
+            { id: "kt-devis", libelle: "Valider le devis du château gonflable", referent: "Claire", echeance: "3 semaines avant", joursAvant: 22, statut: "a-faire", creeeLe: "2026-10-15" },
+            { id: "kt-lots", libelle: "Commander les lots de la tombola", referent: "Claire", echeance: "1 mois avant", joursAvant: 30, statut: "a-faire", creeeLe: "2026-10-15" },
+            { id: "kt-barnums", libelle: "Réserver les barnums auprès de la mairie", referent: "Sophie", echeance: "1 mois avant", joursAvant: 30, statut: "a-faire", creeeLe: "2026-10-15" }
+          ],
+          creneaux: [
+            { id: "km-crepes-1", jour: 0, debut: "14:00", fin: "16:00", titre: "Crêpes", horaire: "14 h – 16 h", places: 2, inscrits: [
+              { prenom: "Chloé", nom: "Morin", initiale: "M", contact: "06 00 00 00 13", jeton: "63855ca3fa6d3606193204de" },
+              { prenom: "Gabriel", nom: "Leroux", initiale: "L", contact: "gabriel.demo@exemple.fr", jeton: "8eb9a676f62ec50d4dd3c2f8" }
+            ] },
+            { id: "km-crepes-2", jour: 0, debut: "16:00", fin: "18:00", titre: "Crêpes", horaire: "16 h – 18 h", places: 2, inscrits: [
+              { prenom: "Amina", nom: "Benoit", initiale: "B", contact: "06 00 00 00 14", jeton: "66ee08437a430ca3dca23cc9" },
+              { prenom: "Théo", nom: "Garcia", initiale: "G", contact: "06 00 00 00 15", jeton: "a7a563db3120ef71f13f3db3" }
+            ] },
+            { id: "km-buvette-1", jour: 0, debut: "14:00", fin: "16:00", titre: "Buvette", horaire: "14 h – 16 h", places: 2, inscrits: [
+              { prenom: "Lina", nom: "Moreau", initiale: "M", contact: "06 00 00 00 16", jeton: "0e3b84be106f0b1d90867002" }
+            ] },
+            { id: "km-buvette-2", jour: 0, debut: "16:00", fin: "18:00", titre: "Buvette", horaire: "16 h – 18 h", places: 2, inscrits: [
+              { prenom: "Yanis", nom: "Faure", initiale: "F", contact: "yanis.demo@exemple.fr", jeton: "ddc819384adac2d3cbac624a" }
+            ] },
+            { id: "km-frites-1", jour: 0, debut: "14:00", fin: "16:00", titre: "Frites", horaire: "14 h – 16 h", places: 2, inscrits: [
+              { prenom: "Julie", nom: "Blanc", initiale: "B", contact: "06 00 00 00 17", jeton: "126c247dc33e87d871acd4af" },
+              { prenom: "Mehdi", nom: "Roussel", initiale: "R", contact: "06 00 00 00 18", jeton: "0d8f5ec2b29b5974c7665acb" }
+            ] },
+            { id: "km-frites-2", jour: 0, debut: "16:00", fin: "18:00", titre: "Frites", horaire: "16 h – 18 h", places: 2, inscrits: [
+              { prenom: "Zoé", nom: "Lambin", initiale: "L", contact: "06 00 00 00 19", jeton: "c4a238752b119e8b9d9878ff" }
+            ] },
+            { id: "km-sandwichs-1", jour: 0, debut: "14:00", fin: "16:00", titre: "Sandwichs", horaire: "14 h – 16 h", places: 1, inscrits: [
+              { prenom: "Nora", nom: "Picard", initiale: "P", contact: "nora.demo@exemple.fr", jeton: "fd02799f993866d30f8cd61e" }
+            ] },
+            { id: "km-sandwichs-2", jour: 0, debut: "16:00", fin: "18:00", titre: "Sandwichs", horaire: "16 h – 18 h", places: 1, inscrits: [
+              { prenom: "Simon", nom: "Hervé", initiale: "H", contact: "06 00 00 00 20", jeton: "15d8892ca638226507d8898e" }
+            ] },
+            { id: "km-chamboule", jour: 0, debut: "14:00", fin: "16:00", titre: "Chamboule-tout", horaire: "14 h – 16 h", places: 2, inscrits: [
+              { prenom: "Clara", nom: "Vidal", initiale: "V", contact: "06 00 00 00 21", jeton: "5926865efdd31d4d38d48bda" }
+            ] },
+            { id: "km-tombola-1", jour: 0, debut: "14:00", fin: "16:00", titre: "Tombola", horaire: "14 h – 16 h", places: 2, inscrits: [
+              { prenom: "Adam", nom: "Meunier", initiale: "M", contact: "06 00 00 00 22", jeton: "1d76e270a60576456b55596f" }
+            ] },
+            { id: "km-tombola-2", jour: 0, debut: "16:00", fin: "18:00", titre: "Tombola", horaire: "16 h – 18 h", places: 2, inscrits: [] },
+            { id: "km-gateaux", jour: 0, debut: "14:00", fin: "16:00", titre: "Gâteaux", horaire: "14 h – 16 h", places: 2, inscrits: [
+              { prenom: "Emma", nom: "Royer", initiale: "R", contact: "emma.demo@exemple.fr", jeton: "a16f8e30c2fbddd3aee5e318" }
+            ] }
+          ]
+        }
+      ]
     }
   ]
 };

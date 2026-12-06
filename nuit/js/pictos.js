@@ -75,6 +75,31 @@
       { ton: 1, trait: true, d: "M37.5 17 L43 13.5" },
       { ton: 1, trait: true, d: "M38.5 24.5 L45 24.5" },
       { ton: 1, trait: true, d: "M37.5 32 L43 35.5" }
+    ],
+    // Grand vert, 2ᵉ passe : les trois pictos des postes du vide-grenier, dessinés par la direction artistique dans le style de la
+    // maquette (Design/explorations/cible-grand-vert.html, « p-table », « p-main », « p-carton »).
+    table: [
+      { ton: 1, d: "M4 14 H44 V20 H4 Z" },
+      { ton: 2, d: "M7 20 H41 V26 H7 Z" },
+      { ton: 1, d: "M9 26 H13 V43 H9 Z M35 26 H39 V43 H35 Z" },
+      { ton: 1, trait: true, d: "M13 35 H35" }
+    ],
+    main: [
+      { ton: 1, d: "M13.5 26 V15 a2.25 2.25 0 0 1 4.5 0 V26 Z" },
+      { ton: 1, d: "M19 25 V10 a2.25 2.25 0 0 1 4.5 0 V25 Z" },
+      { ton: 1, d: "M24.5 25 V11 a2.25 2.25 0 0 1 4.5 0 V25 Z" },
+      { ton: 1, d: "M30 27 V15.5 a2.25 2.25 0 0 1 4.5 0 V27 Z" },
+      { ton: 1, d: "M13.5 24 H34.5 V32 C34.5 38 30 41.5 24 41.5 C18 41.5 13.5 38 13.5 32 Z" },
+      { ton: 1, d: "M15 33 L7.5 25.5 A2.4 2.4 0 0 1 10.9 22.1 L16.5 27.5 Z" },
+      { ton: 2, d: "M17 40 H31 V46 H17 Z" },
+      { ton: 1, trait: true, d: "M38.5 9 Q42.5 12 42.5 17.5" },
+      { ton: 1, trait: true, d: "M41.5 3.5 Q46 8.5 46 16" }
+    ],
+    carton: [
+      { ton: 1, d: "M8 20 H40 V43 H8 Z" },
+      { ton: 1, d: "M8 20 L3 12 H20 L24 20 Z" },
+      { ton: 1, d: "M40 20 L45 12 H28 L24 20 Z" },
+      { ton: 2, d: "M17 27 H31 V33 H17 Z" }
     ]
   };
 
@@ -90,7 +115,11 @@
     { picto: "ticket", mots: ["tombola"] },
     { picto: "chamboule", mots: ["chamboule"] },
     { picto: "tirelire", mots: ["caisse"] },
-    { picto: "megaphone", mots: ["communication"] }
+    { picto: "megaphone", mots: ["communication"] },
+    // Grand vert, 2ᵉ passe : les postes du vide-grenier.
+    { picto: "table", mots: ["installation"] },
+    { picto: "main", mots: ["accueil"] },
+    { picto: "carton", mots: ["rangement"] }
   ];
 
   function sansAccent(s) {

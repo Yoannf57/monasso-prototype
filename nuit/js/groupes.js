@@ -333,7 +333,10 @@
       // Demande 024b, absents d'un essai enregistré avant : l'événement dont celui-ci est la copie ; les remarques des retours.
       idOuRien(e.origineId) && (e.retours === undefined || e.retours === null || liste(e.retours, function (x) { return estId(x.id) && estTexte(x.texte); })) &&
       // retires (demande 021) : jetons des inscriptions retirées par le bureau, des identifiants et rien d'autre.
-      (e.retires === undefined || e.retires === null || (Array.isArray(e.retires) && e.retires.every(estId)));
+      (e.retires === undefined || e.retires === null || (Array.isArray(e.retires) && e.retires.every(estId))) &&
+      // recettesPrevues (Grand vert, 2ᵉ passe) : les recettes prévues de chaque poste, par son nom, des nombres ; lues du bureau seul.
+      (e.recettesPrevues === undefined || e.recettesPrevues === null || (typeof e.recettesPrevues === "object" && !Array.isArray(e.recettesPrevues) &&
+        Object.keys(e.recettesPrevues).every(function (k) { return estTexte(k) && estNombre(e.recettesPrevues[k]) && e.recettesPrevues[k] >= 0; })));
   }
 
   // Une question (demande 007) : ses listes de personnes sont des identifiants, ses dates de vraies dates.

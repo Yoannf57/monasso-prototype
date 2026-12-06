@@ -124,7 +124,8 @@ a { color: var(--texte-action); font-weight: inherit; text-decoration: underline
 h1, h2, h3, p, figure { margin: 0; }
 ul, ol { margin: 0; padding: 0; list-style: none; }
 strong { font-weight: 600; }
-/* Demande 017 : trois graisses seulement, 400, 600 et 700 (700 pour le titre de page). */
+/* Demande 017 : trois graisses seulement. Grand vert, 2ᵉ passe (décision 2) : 400 pour le texte, 500 pour les titres et les libellés, 600 pour
+   les boutons, l'onglet actif et les étiquettes ; plus aucun 700. */
 h3 { font-weight: 600; }
 th { font-weight: 600; }
 
@@ -168,7 +169,7 @@ th { font-weight: 600; }
 h1, h2, h3, .affiche-titre, .fenetre-titre, .compteur-volontaires, .titre-poste-exemple, #bloc-actions > .carte-etiquette, .affichette-merci,
 .grand-nombre, .nombre, .pastille-jour, .echelle li:nth-child(-n + 2) > span:first-child:not(.etiquette) { font-family: var(--police-titre); }
 .grand-nombre, .nombre, .pastille-jour, .compteur-volontaires { font-variant-numeric: tabular-nums; }
-h1 { font-size: 1.75rem; line-height: 1.2143; font-weight: 700; letter-spacing: -0.01em; }
+h1 { font-size: 1.75rem; line-height: 1.2143; font-weight: var(--graisse-titre); letter-spacing: -0.01em; }
 h1:focus { outline: none; }
 /* Aucun « ? » seul sur la dernière ligne d'un titre. */
 h1, h2, .carte-titre, .message-texte--titre { text-wrap: pretty; }
@@ -540,7 +541,7 @@ a.jour { font-weight: 600; }
   border-top: 12px solid var(--couleur-document, var(--trait-contour)); /* la couleur exacte de l'association : c'est son document */
 }
 .affichette-asso { font-weight: 600; color: var(--texte-secondaire); }
-.affichette-merci { font-size: 2.5rem; line-height: 1.1; font-weight: 700; margin: 4px 0 20px; }
+.affichette-merci { font-size: 2.5rem; line-height: 1.1; font-weight: var(--graisse-titre); margin: 4px 0 20px; }
 .nombre { font-weight: 600; }
 .chiffre-vedette { display: flex; align-items: center; gap: 14px; font-weight: 600; font-size: 1.1875rem; line-height: 1.25; margin-bottom: 16px; }
 .chiffre-vedette .nombre { font-size: 4rem; line-height: 1; padding: 4px 12px; background: var(--couleur-document-pale, var(--fond-creux)); border-radius: var(--rayon-carte); }
@@ -967,7 +968,7 @@ html:has(.avec-bande) { scroll-padding: 44px 0 calc(var(--barre-bas) + var(--ban
 /* Page Charte : les exemples de la réponse par lien, hors de la section « Composants ». */
 .exemples-lien > * + * { margin-top: 14px; }
 .exemples-lien .partage { margin-bottom: 0; }
-.affiche-titre { margin-top: 2px; font-size: 1.75rem; line-height: 1.2143; font-weight: 700; letter-spacing: -0.01em; }
+.affiche-titre { margin-top: 2px; font-size: 1.75rem; line-height: 1.2143; font-weight: var(--graisse-titre); letter-spacing: -0.01em; }
 #exemple-page-lien > * + * { margin-top: 14px; }
 #exemple-page-lien .affiche { margin-bottom: 0; }
 
@@ -1556,7 +1557,7 @@ a.nom-poste:hover { background: var(--fond-creux); }
 /* Ce qui est sur l'aplat. */
 .vert-accueil #vue > :is(.lien-aide, .entete),
 .vert-fiche #vue > :is(.lien-aide, .retour, .entete),
-.vert-fiche #vue > .entete ~ :not(.message-ok):has(~ .sous-onglets),
+.vert-fiche #vue > .entete ~ :not(.message-ok):not(.recap-fiche):has(~ .sous-onglets),
 .vert-lien #vue > .affiche {
   background-color: var(--fond-action); color: var(--texte-sur-vert);
 }
@@ -1589,10 +1590,10 @@ a.nom-poste:hover { background: var(--fond-creux); }
 }
 .vert-accueil #vue > .entete h1, .vert-fiche #vue > .entete h1, .vert-lien #vue > .affiche h1 { color: var(--texte-sur-vert); }
 .vert-accueil #vue > .lien-aide, .vert-fiche #vue > :is(.lien-aide, .retour),
-.vert-fiche #vue > .entete a, .vert-fiche #vue > .entete ~ :not(.message-ok):has(~ .sous-onglets) a:not(.bouton) { color: var(--texte-sur-vert); }
+.vert-fiche #vue > .entete a, .vert-fiche #vue > .entete ~ :not(.message-ok):not(.recap-fiche):has(~ .sous-onglets) a:not(.bouton) { color: var(--texte-sur-vert); }
 .vert-accueil #vue > :is(.lien-aide, .entete) :focus-visible, .vert-accueil #vue > .lien-aide:focus-visible,
 .vert-fiche #vue > :is(.lien-aide, .retour, .entete) :focus-visible, .vert-fiche #vue > :is(.lien-aide, .retour):focus-visible,
-.vert-fiche #vue > .entete ~ :has(~ .sous-onglets) :focus-visible { outline-color: var(--texte-sur-vert); }
+.vert-fiche #vue > .entete ~ :not(.recap-fiche):has(~ .sous-onglets) :focus-visible { outline-color: var(--texte-sur-vert); }
 /* « Aide » sur l'aplat : le lien garde la couleur des liens de l'appli (des contrôles la comparent à celle des autres liens), posé sur
    une pastille crème ; toujours souligné. */
 .vert-accueil #vue > .lien-aide, .vert-fiche #vue > .lien-aide {
@@ -1620,7 +1621,7 @@ a.nom-poste:hover { background: var(--fond-creux); }
 .vert-fiche #vue > .sous-onglets:has(+ #compteur-volontaires) { margin-bottom: 0; border-radius: var(--rayon-carte) var(--rayon-carte) 0 0; }
 /* Essai 3 (direction artistique, remarque 2 de l'essai 2) : entre l'en-tête (« En retard ») et les liens posés sur le vert avant les
    onglets (« Modifier l'événement »…), 12 px au lieu de 24 : 4 px sous l'en-tête, plus les 8 px du haut du lien. */
-.vert-fiche #vue > .entete:has(+ :not(.message-ok):not(.sous-onglets) ~ .sous-onglets) { margin-bottom: 4px; }
+.vert-fiche #vue > .entete:has(+ :not(.message-ok):not(.sous-onglets):not(.recap-fiche) ~ .sous-onglets) { margin-bottom: 4px; }
 /* À l'ordinateur, l'aplat déborde de 24 px : 16 px de papier dessous. */
 @media screen and (min-width: 1024px) {
   .vert-accueil #vue > .entete:not(:has(+ :is(#bloc-appel, #bloc-prochain))),
@@ -1631,12 +1632,16 @@ a.nom-poste:hover { background: var(--fond-creux); }
 .vert-lien #vue > .affiche { padding: 0; border: 0; border-radius: 0; }
 
 /* La fiche d'un événement : la grande illustration, le ballon de 64 px, à gauche du titre au téléphone ; à l'ordinateur, à droite de
-   l'en-tête, pour que le titre reste au bord gauche du tableau. */
+   l'en-tête, pour que le titre reste au bord gauche du tableau.
+   Grand vert, 2ᵉ passe, essai 2 (direction artistique, bloquant 1) : le titre, puis la date dessous, à droite du ballon, qui est centré
+   en hauteur sur ces deux rangées. Placement seul : dans le code, la date reste avant le titre. */
 .vert-fiche #vue > .entete { display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: 14px; align-items: center; }
 .vert-fiche #vue > .entete > * { grid-column: 2; }
-.vert-fiche #vue > .entete > .surtitre { grid-column: 1 / -1; grid-row: 1; }
+.vert-fiche #vue > .entete > h1 { grid-row: 1; }
+.vert-fiche #vue > .entete > .surtitre { grid-column: 2; grid-row: 2; margin: 0; }
+.vert-fiche #vue > .entete > .sous-titre { grid-row: 3; }
 .vert-fiche #vue > .entete::before {
-  content: ""; grid-column: 1; grid-row: 2 / span 2; align-self: center; width: 64px; height: 64px;
+  content: ""; grid-column: 1; grid-row: 1 / span 2; align-self: center; width: 64px; height: 64px;
   background: var(--picto-ballon-creme) center / contain no-repeat;
 }
 @media screen and (min-width: 1024px) {
@@ -1730,6 +1735,250 @@ a.nom-poste:hover { background: var(--fond-creux); }
 .carte-infos[data-picto]::before { width: 32px; height: 32px; margin-right: 10px; }
 /* La liste des créneaux qui manquent de monde : le picto devant le nom du poste. */
 .carte-titre[data-picto], .carte-titre[data-initiale] { display: flex; align-items: center; }
+
+/* ---------- Grand vert, 2ᵉ passe (demande du 6 déc. ; valeurs : « Cible réaliste » de docs/recette/grand-vert-2e-passe.md) ----------
+   Décision 1 : la liste des postes (LignePoste) en haut de l'onglet Volontaires au téléphone ; toucher une ligne ouvre la vue du poste.
+   Décision 2 : titres en Bricolage Grotesque 500, libellés 500, texte 400, étiquettes d'état 14 px en 600 ; plus aucun 700.
+   Décision 3 : à l'accueil, un seul bouton plein (« Je m'inscris ») ; Oui et Non compacts (ChoixOuiNon) ; « À faire » en lignes (ListeAFaire).
+   La barre d'onglets en texte au téléphone. */
+:root {
+  --graisse-titre: 500;
+  --graisse-libelle: 500;
+  --graisse-forte: 600;
+  --taille-etiquette: 0.875rem;   /* 14 px : l'étiquette d'état seulement, toujours avec son mot */
+  --taille-titre-accueil: 2.25rem;
+  --taille-titre-entete: 1.875rem;
+  --taille-titre-carte: 1.75rem;
+  --taille-chiffre: 1.5rem;
+  --interligne-titre: 1.08;
+  --lettres-titre: -0.8px;
+  --hauteur-ligne: 58px;
+}
+
+/* Les titres des trois écrans. */
+.vert-accueil #vue > .entete h1 { font-size: var(--taille-titre-accueil); line-height: var(--interligne-titre); letter-spacing: var(--lettres-titre); }
+.vert-fiche #vue > .entete h1, .vert-lien #vue > .affiche h1 { font-size: var(--taille-titre-entete); line-height: 32px; letter-spacing: var(--lettres-titre); }
+
+/* Accueil · la carte récap (le bloc d'appel) : la légende en gris, le titre de l'événement en Bricolage 28, le compteur en libellé. */
+.bloc-reponse.bloc-appel > h2.carte-etiquette { font-family: var(--police); font-size: var(--taille-petit); line-height: 22px; font-weight: 400; color: var(--texte-secondaire); margin-bottom: 8px; }
+.bloc-appel a.carte-ligne .carte-titre { font-family: var(--police-titre); font-size: var(--taille-titre-carte); line-height: 31px; font-weight: var(--graisse-titre); letter-spacing: -0.4px; }
+.bloc-appel .compteur-volontaires { font-family: var(--police); font-size: var(--taille-texte); line-height: 22px; font-weight: var(--graisse-libelle); margin: 14px 0 16px; }
+.bloc-appel .bouton { margin-top: 0; }
+
+/* Accueil · les titres de section (« À répondre », « À faire ») : Bricolage 16, 500, gris. */
+#bloc-repondre > h2.carte-etiquette, #bloc-actions > h2.carte-etiquette, #bloc-a-faire > h2.carte-etiquette {
+  display: flex; align-items: center; gap: 8px; font-family: var(--police-titre); font-size: var(--taille-petit); line-height: 20px;
+  font-weight: var(--graisse-titre); color: var(--texte-secondaire);
+}
+.bloc-a-faire > h2.carte-etiquette .compte, #bloc-repondre > h2.carte-etiquette .compte { margin-left: 0; font-family: var(--police); font-weight: 400; line-height: 22px; }
+#bloc-repondre a.carte-titre { font-weight: var(--graisse-libelle); }
+/* « À faire » n'est pas une carte : un titre, la phrase des retards, puis les lignes. */
+.bloc-reponse.bloc-a-faire { margin-top: 24px; padding: 0; background: none; border: 0; border-radius: 0; }
+/* À l'ordinateur, « À faire » reste juste sous « À répondre », dans la colonne de gauche (021b · C33). */
+@media screen and (min-width: 1024px) { .bloc-reponse.bloc-a-faire { margin-top: 0; } }
+.bloc-a-faire > h2.carte-etiquette { margin-bottom: 2px; }
+.a-faire-retard { font-size: var(--taille-petit); line-height: 22px; color: var(--texte-secondaire); }
+.bloc-a-faire .lignes { margin-top: 4px; }
+.bloc-a-faire .lien-suite { margin-top: 4px; }
+
+/* ChoixOuiNon : deux choix compacts de 44 px, côte à côte, à la forme d'un choix de formulaire ; « Vu » de même. */
+.paire-reponse.choix-oui-non { display: flex; gap: 8px; margin-top: 12px; }
+.choix-oui-non .bouton, .bouton.choix-oui-non {
+  width: auto; min-width: 96px; min-height: var(--taille-toucher); padding: 0 20px; margin: 0;
+  background: var(--fond-surface); color: var(--texte-principal); border: 1px solid var(--trait-contour); border-radius: var(--rayon-petit);
+  font-weight: var(--graisse-libelle); line-height: 20px; box-shadow: none;
+}
+.choix-oui-non .bouton:hover, .bouton.choix-oui-non:hover { background: var(--fond-creux); }
+.bloc-reponse .bouton.choix-oui-non { margin-top: 12px; }
+
+/* LignePoste et ListeAFaire : le picto à gauche, le libellé et son détail, à droite le montant et l'étiquette. */
+.lignes { margin: 0; padding: 0; list-style: none; }
+.ligne {
+  display: flex; align-items: center; gap: 12px; min-height: var(--hauteur-ligne); padding: 5px 0;
+  border-bottom: 1px solid var(--trait-filet); color: var(--texte-principal); text-decoration: none;
+}
+.lignes > li:last-child > .ligne { border-bottom: 0; }
+.ligne-picto { flex: none; width: 36px; height: 36px; }
+.ligne-picto:is([data-picto], [data-initiale])::before { display: block; width: 36px; height: 36px; margin: 0; }
+.ligne-picto[data-initiale]::before { line-height: 36px; }
+.ligne-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ligne-libelle { font-size: var(--taille-texte); line-height: 21px; font-weight: var(--graisse-libelle); overflow-wrap: anywhere; }
+/* Ce qui s'ouvre porte un chevron (017), après le dernier mot. */
+.ligne-libelle .ligne-fin { white-space: nowrap; }
+.ligne-libelle .ligne-fin::after {
+  content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 8px; vertical-align: 0.2em;
+  border-right: 2px solid var(--texte-secondaire); border-top: 2px solid var(--texte-secondaire); transform: rotate(45deg); border-radius: 1px;
+}
+.ligne-detail { font-size: var(--taille-petit); line-height: 20px; color: var(--texte-secondaire); }
+.ligne-valeur { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.ligne-montant { font-size: var(--taille-texte); line-height: 21px; font-weight: var(--graisse-libelle); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.liste-postes { margin-bottom: 8px; }
+.titre-postes { margin: 16px 0 8px; font-size: var(--taille-petit); line-height: 20px; font-weight: var(--graisse-titre); color: var(--texte-secondaire); }
+
+/* L'étiquette d'état : 14 px en 600, toujours avec son mot (le seul texte sous 16 px de l'appli). */
+.etiquette.etiquette-etat, .etiquette-etat[data-remplissage] {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: var(--rayon-case);
+  font-family: var(--police); font-size: var(--taille-etiquette); line-height: 17px; font-weight: var(--graisse-forte); white-space: nowrap;
+}
+.etiquette-etat--retard { background: var(--etat-retard-fond); color: var(--etat-retard); }
+.etiquette-etat--a-faire { background: var(--fond-creux); color: var(--texte-principal); }
+
+/* Fiche · la carte récap à cheval : le compteur et sa jauge, puis les chiffres ; les onglets dessous, sur le papier. */
+/* Le filet est une ombre intérieure : le compteur commence au bord de la carte, aligné sur la colonne. */
+.recap-fiche { margin: 0; padding: 15px 1px 15px; background: var(--fond-surface); border: 0; box-shadow: inset 0 0 0 1px var(--trait-filet); border-radius: var(--rayon-carte); }
+.recap-fiche > * { margin-left: -1px; margin-right: -1px; }
+/* La marge de côté est celle des enfants : le compteur garde le bord gauche de la colonne (020b · C3). */
+.recap-fiche > * { padding-left: 16px; padding-right: 16px; }
+.recap-fiche .compteur-volontaires { margin: 0; font-size: var(--taille-chiffre); line-height: 28px; font-weight: var(--graisse-titre); }
+.recap-chiffres { display: flex; flex-wrap: wrap; gap: 8px 32px; margin-top: 14px; }
+.recap-chiffre { display: flex; flex-direction: column; }
+.recap-valeur { font-family: var(--police-titre); font-size: var(--taille-chiffre); line-height: 26px; font-weight: var(--graisse-titre); font-variant-numeric: tabular-nums; }
+.recap-legende { font-size: var(--taille-petit); line-height: 20px; color: var(--texte-secondaire); }
+.vert-fiche #vue > .recap-fiche ~ .sous-onglets {
+  margin-top: 12px; padding: 4px 0; background: none; border: 0; border-radius: 0; box-shadow: inset 0 -1px 0 var(--trait-filet);
+}
+
+/* La vue d'un poste : le picto crème devant son nom, sur l'aplat ; à l'ordinateur, la même vue. */
+.vert-simple #vue > .entete h1[data-picto]::before { background-image: var(--picto-sur-vert); }
+.entete h1:is([data-picto], [data-initiale]) { display: flex; align-items: center; }
+[data-picto="table"] { --picto: var(--picto-table); --picto-sur-vert: var(--picto-table-creme); }
+[data-picto="main"] { --picto: var(--picto-main); --picto-sur-vert: var(--picto-main-creme); }
+[data-picto="carton"] { --picto: var(--picto-carton); --picto-sur-vert: var(--picto-carton-creme); }
+
+@media (max-width: 1023.98px) {
+  /* La barre d'onglets en texte : 4 mots, l'onglet actif en 600 et souligné de 3 px ; le nombre de « Messages » après le mot. */
+  :root { --barre-bas: 59px; }
+  .onglets { padding: 6px 8px calc(8px + env(safe-area-inset-bottom)); }
+  .onglets a { flex-direction: row; gap: 6px; min-height: var(--taille-toucher); padding: 0 4px; }
+  .onglets .icone { display: contents; }
+  .onglets svg { display: none; }
+  .onglets .onglet-mot { order: 1; }
+  .onglets .onglet-nombre { position: static; order: 2; flex-shrink: 0; box-shadow: none; }
+  .onglets a[aria-current="page"] { box-shadow: inset 0 -3px 0 var(--fond-action); }
+
+  /* Fiche · la barre du bas, fixe au-dessus du menu : « Modifier l'événement » en contour (136 px), « Partager le tableau » plein. */
+  .bande-fiche {
+    position: fixed; left: 0; right: 0; bottom: calc(var(--barre-bas) + env(safe-area-inset-bottom)); z-index: 7;
+    display: flex; gap: 10px; margin: 0; padding: 12px 16px; background: var(--fond-page); border-top: 1px solid var(--trait-filet);
+  }
+  .bande-fiche .bouton { margin: 0; min-height: var(--geste); }
+  .bande-fiche .bouton--principal { flex: 1; }
+  .bande-fiche .bouton--secondaire { flex: 0 0 136px; padding: 4px 10px; line-height: 20px; text-wrap: balance; }
+  .bande-fiche .seulement-ordi { display: none; }
+  .espace-bureau:has(.bande-fiche) .vue { padding-bottom: calc(var(--barre-bas) + 40px + 77px + env(safe-area-inset-bottom)); }
+  html:has(.bande-fiche) { scroll-padding: 44px 0 calc(var(--barre-bas) + 77px + 8px + env(safe-area-inset-bottom)); }
+  .bande-message { z-index: 9; }
+}
+@media screen and (min-width: 1024px) {
+  .seulement-tel { display: none !important; }
+  .liste-volontaires.liste-un-poste { display: block; }
+  /* À l'ordinateur, la carte récap tient sur une rangée : le compteur et sa jauge à gauche, les chiffres à droite. */
+  .vert-fiche #vue > .recap-fiche { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: center; padding: 12px 0 14px; }
+  .vert-fiche #vue > .recap-fiche .recap-chiffres { margin-top: 0; flex-wrap: nowrap; }
+}
+
+/* Retouches de Yoann (6 déc.). 1 : « À faire » sous la carte, « À répondre » dessous (ordre de la page ; à l'ordinateur, la grille de
+   l'accueil garde les places d'avant). 2 : « À répondre » sans cadre au téléphone, une ligne par question, Oui et Non dessous.
+   3 : « Aide » sur l'aplat, un texte crème souligné, sans fond ni pastille : rien sur le vert ne ressemble à un bouton. */
+.ligne .carte-quand { margin: 0; }
+.ligne.ligne-question { border-bottom: 0; }
+.ligne-question + .paire-reponse.choix-oui-non { margin: 4px 0 0 48px; }
+.vert-accueil #vue > .lien-aide, .vert-fiche #vue > .lien-aide {
+  color: var(--texte-sur-vert); background: var(--fond-action); padding: 0; border-radius: 0;
+}
+@media (max-width: 1023.98px) {
+  .bloc-reponse#bloc-repondre { margin-top: 24px; padding: 0; background: none; border: 0; border-radius: 0; }
+  .vert-simple #vue > .lien-aide { color: var(--texte-sur-vert); background: var(--fond-action); padding: 0; border-radius: 0; }
+}
+@media screen and (min-width: 1024px) {
+  .ecran-accueil .vue > #bloc-a-faire { grid-row: 4; }
+}
+
+/* ---------- Grand vert, 2ᵉ passe, essai 2 (remarques de la direction artistique de l'essai 1 ; valeurs de la cible) ---------- */
+
+/* Fiche, en-tête : 4 px entre le titre et la date. */
+.vert-fiche #vue > .entete > .surtitre { margin-top: 4px; }
+/* Fiche, en-tête : l'étiquette de préparation (« En cours », « En retard ») perd son fond : un texte crème, rien sur le vert ne
+   ressemble à un bouton. Le mot porte le sens. */
+.vert-fiche #vue > .entete .etiquette { padding: 0; background: none; color: var(--texte-sur-vert); }
+@media (max-width: 1023.98px) {
+  /* Fiche : 16 px entre le trait des onglets et « Postes ». */
+  .vert-fiche #vue > .recap-fiche ~ .sous-onglets { margin-bottom: 16px; }
+  .vert-fiche #vue > .liste-volontaires { margin-top: 16px; }
+  /* Accueil : le surtitre et « Aide » centrés sur une rangée de 44 px qui commence à 12 px ; « Bonjour Claire » à 56 px, la date
+     4 px dessous ; la carte 16 px sous la date. */
+  .vert-accueil #vue > .lien-aide { margin-top: -4px; }
+  .vert-accueil #vue > .entete > .surtitre { margin: 7px 0 11px; line-height: 22px; }
+  .vert-accueil #vue > .entete > .sous-titre { margin-top: 4px; }
+  /* Menu : le nombre de « Messages » est un compte clair, comme dans la cible (à l'ordinateur, la pastille du menu latéral reste). */
+  .onglets .onglet-nombre {
+    min-width: 24px; height: 22px; padding: 0 6px; background: var(--fond-creux); color: var(--texte-principal);
+    font-size: var(--taille-petit); line-height: 22px; font-weight: 400;
+  }
+}
+/* Accueil : « rien en retard » (ou « dont N en retard ») sur la rangée du titre « À faire », 8 px après le compte. */
+#bloc-actions.bloc-a-faire { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+#bloc-actions.bloc-a-faire > * { flex: 1 1 100%; }
+#bloc-actions.bloc-a-faire > :is(h2, .a-faire-retard) { flex: 0 1 auto; }
+#bloc-actions.bloc-a-faire > .a-faire-retard { line-height: 20px; font-weight: 400; color: var(--texte-secondaire); }
+#bloc-actions.bloc-a-faire > .a-faire-retard .texte-alerte { color: var(--etat-retard); font-weight: var(--graisse-forte); }
+#bloc-actions.bloc-a-faire > .lignes { margin-top: 6px; }
+/* Fiche : jamais un nombre seul en bout de détail (« 2 volontaires / sur 4 »). */
+.ligne-du-poste .ligne-detail { text-wrap: balance; }
+/* « Aide » sur l'aplat : 500, et une zone de 44 × 44 px au moins (le mot garde sa place au bord de la colonne). */
+.vert-accueil #vue > .lien-aide, .vert-fiche #vue > .lien-aide {
+  font-weight: var(--graisse-libelle); min-width: 44px; justify-content: center; padding: 0 4px; margin-right: -4px;
+}
+@media (max-width: 1023.98px) {
+  .vert-simple #vue > .lien-aide { font-weight: var(--graisse-libelle); min-width: 44px; justify-content: center; padding: 0 4px; margin-right: -4px; }
+}
+
+/* Page ouverte par lien : l'aplat s'arrête 16 px sous la date (js/app.js, ZONES_VERT) ; le bandeau « sans compte » et le compteur
+   sont sur le papier, 16 px l'un sous l'autre. */
+.vert-lien #vue > .affiche { background-color: transparent; }
+.vert-lien #vue > .affiche > :not(.affiche-texte) { background-color: var(--fond-action); }
+.vert-lien #vue > .affiche > .surtitre { line-height: 22px; }
+.vert-lien #vue > .affiche .affiche-texte { margin-top: 32px; font-size: var(--taille-petit); line-height: 22px; }
+.vert-lien #vue > .affiche:has(+ #compteur-volontaires) { margin-bottom: 16px; }
+.vert-lien #vue > .affiche + #compteur-volontaires {
+  margin-top: 16px; padding: 16px; font-family: var(--police-titre); font-size: var(--taille-chiffre); line-height: 28px; font-weight: var(--graisse-titre);
+}
+@media screen and (min-width: 1024px) {
+  .vert-lien #vue > .affiche .affiche-texte { margin-top: 40px; }
+}
+/* Essai 3 : l'aplat de la fiche reste dans ses 30 % au téléphone, même avec un titre et une date de deux lignes (le vide-grenier).
+   L'étiquette de préparation (« En retard », « En cours », « Passé ») monte sur la rangée du retour, à gauche de « Aide » : un texte
+   crème, sans fond, qui ne prend plus de rangée sous la date. Dans le code, elle reste dans l'en-tête, après la date. */
+@media (max-width: 1023.98px) {
+  .vert-fiche #vue > .entete { position: relative; }
+  .vert-fiche #vue > .entete > .sous-titre { grid-area: auto; position: absolute; top: -50px; right: 52px; display: flex; align-items: center; height: 44px; margin: 0; }
+  .vert-fiche #vue > .entete > .sous-titre .etiquette { margin: 0; }
+  /* Le lien posé sur le vert avant les onglets (« Modifier l'événement », onglet Actions) : 4 px sous la date, sans marge haute. */
+  .vert-fiche #vue > .entete ~ :not(.message-ok):not(.recap-fiche):has(~ .sous-onglets) > .lien-suite:first-child { margin-top: 0; }
+}
+
+/* Essai 3 (direction artistique, remarque B de l'essai 2) : un seul dessin pour l'en-tête d'un poste et ses créneaux, sur la page par
+   lien, la vue d'un poste et les créneaux sous la liste de la fiche : le nom du poste en Figtree 17 / 21 px, 500 ; l'heure d'un créneau
+   en 16 / 20 px, 600 ; l'étiquette des places libres au bord droit de la rangée. Le titre garde sa place pour un membre (un texte) et
+   pour le bureau (un lien de 44 px, chevron gardé) : 24 px au-dessus du nom, 8 px sous la ligne (020c · N1). */
+.section-poste > .section-titre { font-family: var(--police); font-size: var(--taille-texte); line-height: 21px; font-weight: var(--graisse-libelle); }
+.section-poste > .section-titre > .discret { margin-left: auto; }
+.section-poste > .section-titre:is([data-picto], [data-initiale])::before { margin-top: -6px; margin-bottom: -6px; }
+.section-poste:has(> .section-titre--ouvre) { margin-top: 11px; }
+.section-poste > .section-titre--ouvre > .nom-poste { padding: 13px 0 10px; margin-bottom: -2px; }
+.liste-volontaires .creneau-titre { font-size: var(--taille-petit); line-height: 20px; font-weight: var(--graisse-forte); color: var(--texte-principal); }
+/* Les places libres d'un poste (page par lien, vue d'un poste, créneaux sous la liste) : une étiquette d'état de 14 px, aux couleurs
+   de remplissage. */
+/* Les marges négatives gardent la hauteur du titre : le titre d'un membre (un texte) et celui du bureau (un lien de 44 px) tombent
+   toujours à la même place (020c · N1). */
+.section-titre > .discret.etiquette-etat[data-remplissage] { margin-top: -3px; margin-bottom: -3px; padding: 3px 9px; font-size: var(--taille-etiquette); line-height: 17px; font-weight: var(--graisse-forte); }
+.section-titre > .discret.etiquette-etat[data-remplissage="complet"] { background: var(--etat-fait-fond); color: var(--etat-fait); }
+.section-titre > .discret.etiquette-etat[data-remplissage="manque"] { background: var(--etat-bientot-fond); color: var(--etat-bientot); }
+.section-titre > .discret.etiquette-etat[data-remplissage="manque-fort"] { background: var(--etat-retard-fond); color: var(--etat-retard); }
+
+/* « ?capture=1 » : sans la barre du testeur ; la bande --asso de la page ouverte par lien reste. */
+html.capture { --bandeau: 0px; }
+.capture .demo-bandeau, .capture .demo-menu { display: none !important; }
 
 /* ---------- Impression (demande 016) : la page de liste ou le détail affiché, sans menu, sans bandeau du testeur,
    sans boutons, en texte noir sur fond blanc. Les replis sont ouverts le temps de l'impression (js/app.js). ---------- */

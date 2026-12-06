@@ -32,7 +32,10 @@
   // Demande 021 : ce que l'appareil du parent retient pour la fois suivante (prénom, nom, téléphone, e-mail, liens personnels), à part
   // de l'état de l'application ; jamais montré en clair.
   var CLE_VOLONTAIRE = "monasso-prototype-volontaire";
-  var parLien = false;        // l'écran dessiné est le tableau des volontaires ouvert par lien (#volontaires/<id>)
+  // Grand vert, 2ᵉ passe : « ?capture=1 » dans l'adresse masque la barre « Prototype de test », pour les captures de ressemblance.
+  // Rien d'autre ne change (la bande --asso de la page ouverte par lien reste).
+  if (/[?&]capture=1(&|$)/.test(location.search)) { document.documentElement.classList.add("capture"); }
+  var parLien = false;       // l'écran dessiné est le tableau des volontaires ouvert par lien (#volontaires/<id>)
   var noteVolontaire = null;  // le message d'après-inscription, gardé jusqu'au geste suivant : { evenement, sorte, jeton, lien, rappel, nom }
   var annulationFaite = null; // dernière inscription annulée
   var moisAffiche = null;     // mois montré par le calendrier (null : choisi automatiquement)
@@ -72,6 +75,19 @@
     return Ev.reprendreTout(Gr.rattacherActions(e));
   }
 
+  // Grand vert, 2ᵉ passe, essai 2 : l'APE de l'école des Tilleuls est arrivée dans les données d'essai sans changer leur version. Un
+  // téléphone qui avait déjà ouvert la démo la reçoit à l'ouverture, à la suite de ses groupes, sans rien perdre de son essai ; un essai
+  // ouvert par « Ouvrir un essai » aussi (essai 3).
+  // La liste est dans la fonction : charger() est appelé avant que les lignes « var » d'ici soient lues.
+  function ajouterExemples(e) {
+    var ajoutes = 0;
+    ["tilleuls"].forEach(function (id) {
+      var g = DONNEES.groupes.filter(function (x) { return x.id === id; })[0];
+      if (g && !e.groupes.some(function (x) { return x.id === id; })) { e.groupes.push(cloner(g)); ajoutes++; }
+    });
+    return ajoutes > 0;
+  }
+
   function charger() {
     try {
       var texte = window.localStorage.getItem(CLE);
@@ -81,8 +97,9 @@
         if (e && e.version === DONNEES.version && Array.isArray(e.groupes) && e.groupes.length) {
           // Demande 020 : un état gardé avant la 020 voit ses créneaux repris en postes, et il est gardé aussitôt ainsi.
           var aReprendre = e.groupes.some(function (g) { return (g.evenements || []).some(function (x) { return !Array.isArray(x.postes) || x.creneaux.some(function (c) { return !c.posteId; }); }); });
+          var ajoutes = ajouterExemples(e);
           Pa.reprendre(Re.reprendre(Ev.reprendreTout(Gr.rattacherActions(e))));
-          if (aReprendre) { window.localStorage.setItem(CLE, JSON.stringify(e)); }
+          if (aReprendre || ajoutes) { window.localStorage.setItem(CLE, JSON.stringify(e)); }
           return e;
         }
       }
@@ -215,8 +232,10 @@
   var ZONES_VERT = {
     accueil: { zone: "#vue > .lien-aide, #vue > .entete", carte: "#vue > .entete + :is(#bloc-appel, #bloc-prochain)" },
     // Essai 2 : la barre d'onglets est le haut de la carte récap, à cheval ; elle n'est plus sur le vert.
-    fiche: { zone: "#vue > .lien-aide, #vue > .retour, #vue > .entete, #vue > .entete ~ :has(~ .sous-onglets)", carte: "#vue > .sous-onglets" },
-    lien: { zone: "#vue > .affiche", carte: "#vue > .affiche + #compteur-volontaires" },
+    // Grand vert, 2ᵉ passe : sur l'onglet Volontaires, la carte récap (le compteur et les chiffres) est à cheval, les onglets dessous.
+    fiche: { zone: "#vue > .lien-aide, #vue > .retour, #vue > .entete, #vue > .entete ~ :not(.recap-fiche):has(~ .sous-onglets)", carte: "#vue > .recap-fiche, #vue > .sous-onglets" },
+    // Grand vert, 2ᵉ passe, essai 2 : l'aplat s'arrête 16 px sous la date ; le bandeau « sans compte » et le compteur sont sur le papier.
+    lien: { zone: "#vue > .affiche > :not(.affiche-texte)", carte: null },
     // Essai 2 : retour, titre et une ligne de détail ; si l'en-tête a d'autres lignes, elles restent sur le papier (un message).
     simple: { zone: "#vue > .lien-aide, #vue > .retour, #vue > .entete:not(:has(> h1 + * + *)), #vue > .entete:has(> h1 + * + *) > :is(h1, h1 + *)", carte: null }
   };
@@ -256,7 +275,8 @@
     var marge = ordi ? 24 : 16;
     if (carte && vus(carte)) {
       var c = carte.getBoundingClientRect();
-      bas = c.top + Math.min(c.height / 2, 64);
+      // Grand vert, 2ᵉ passe (valeurs de la cible) : la carte chevauche l'aplat de 56 px à l'accueil, de 48 px sur la fiche.
+      bas = c.top + Math.min(c.height / 2, sorte === "accueil" ? 56 : sorte === "fiche" ? 48 : 64);
     } else {
       // En-tête simple coupé après sa ligne de détail (un message) : 12 px de vert, puis 12 px de papier avant la ligne suivante.
       bas += sorte === "simple" && vue.querySelector(":scope > .entete:has(> h1 + * + *)") ? 12 : marge;
@@ -808,7 +828,7 @@
     var appels = L.appelsAVolontaires(G());
     var fusion = !!appels.length && appels[0] === prochain;
     var html = entete(G().nom, M("bonjour", { prenom: p.prenom }), esc(dateLongue(L.aujourdhui()))) + bandeauMessage() +
-      (appels.length ? blocAppel(appels, fusion) : "") + blocARepondre();
+      (appels.length ? blocAppel(appels, fusion) : "");
 
     if (prochain && !fusion) {
       var retards = actionsEnRetard(prochain);
@@ -821,19 +841,9 @@
         (retards ? '<span class="carte-infos">' + retards + "</span>" : "") + "</a>";
     }
 
-    // Demande 008 (décisions du 2026-11-19), fermée par la demande 021b : pas de bloc pour qui n'a aucune action, faite ou à faire,
-    // quel que soit son rôle. La ligne des créneaux vit dans le bloc d'appel : « Mes actions à faire » est une carte seule.
-    if (L.aDesActions(G(), p)) {
-      var m = L.actionsAFaire(G(), p);
-      var premiere = m.enRetard[0] || m.cetteSemaine[0] || m.plusTard[0];
-      html += '<a class="carte" id="bloc-actions" href="#mes-actions">' +
-        '<span class="carte-etiquette">' + esc(M("accueilMesActions")) + "</span>" +
-        '<span class="bloc-chiffre"><span class="grand-nombre">' + m.total + "</span><span>" +
-        // Demande 017 (journal du 2026-11-26) : les quatre textes de ce bloc viennent de mots.js, sans changer de mots.
-        (m.total ? (m.enRetard.length ? '<span class="texte-alerte">' + esc(M("accueilDontEnRetard", { n: m.enRetard.length })) + "</span>" : esc(M("accueilRienEnRetard"))) : esc(M("accueilToutEstFait"))) +
-        "</span></span>" +
-        (premiere ? '<span class="carte-infos" data-picto="' + pictoAction(premiere.action) + '">' + esc(premiere.action.libelle) + "</span>" : "") + "</a>";
-    }
+    // Grand vert, 2ᵉ passe (retouche 1 de Yoann, 6 déc.) : « À faire » vient juste sous la carte récap, « À répondre » dessous.
+    // À l'ordinateur, la grille de la feuille de style garde leur place d'avant.
+    html += blocAFaire(p) + blocARepondre();
     // Demande 024b : pour le bureau, un lien vers les retours du dernier événement passé, tant qu'il n'a aucune remarque.
     var dernier = gere() ? L.evenementsPasses(G())[0] : null;
     if (dernier && !Ev.remarques(G(), p, dernier).length) {
@@ -841,6 +851,50 @@
     }
 
     return { titre: M("ongletAccueil"), onglet: "accueil", html: html, accueil: true, vert: "accueil" };
+  }
+
+  // Grand vert, 2ᵉ passe (décision 3 du 2026-12-05, arbitrage de la session) : la liste des actions de l'accueil, au format des lignes
+  // de postes (ListeAFaire). Pour qui a des actions : le titre et leur nombre, la phrase des retards, les trois premières actions de
+  // « Mes actions », dans son ordre (une ligne ouvre la fiche de l'action), pour le bureau la ligne des créneaux en manque, puis le
+  // lien vers « Mes actions ». Une personne du bureau sans action, quand des créneaux sont en manque : cette seule ligne, sous le
+  // même titre, sans nombre. Sinon, pas de bloc (demande 008).
+  var A_FAIRE_MAX = 3;
+  // Le libellé d'une ligne qui s'ouvre : son dernier mot porte le chevron, qui ne passe jamais seul à la ligne.
+  function libelleFin(texte) {
+    var t = String(texte).replace(/[ \t\n]+$/, ""), i = t.search(/[^ \t\n]+$/); // l'espace insécable ne coupe pas
+    return i > 0 ? esc(t.slice(0, i)) + '<span class="ligne-fin">' + esc(t.slice(i)) + "</span>" : '<span class="ligne-fin">' + esc(t) + "</span>";
+  }
+  function ligneAFaire(x) {
+    var a = x.action, e = x.evenement, retard = L.estEnRetard(a, e) && litRetard(a), quand = quandAction(a, e, false);
+    return '<li><a class="ligne ligne-a-faire" href="' + hrefAction(a, e) + '">' +
+      '<span class="ligne-picto" data-picto="' + pictoAction(a) + '" aria-hidden="true"></span>' +
+      '<span class="ligne-texte"><span class="ligne-libelle">' + libelleFin(a.libelle) + "</span>" +
+      '<span class="ligne-detail">' + esc([e.titre, quand].filter(Boolean).join(" · ")) + "</span></span>" +
+      '<span class="ligne-valeur"><span class="etiquette etiquette-etat etiquette-etat--' + (retard ? "retard" : "a-faire") + '">' +
+      esc(retard ? M("actionEnRetard") : L.LIBELLES_STATUT["a-faire"]) + "</span></span></a></li>";
+  }
+  function ligneRappels(n) {
+    return '<li><a class="ligne ligne-a-faire" id="ligne-rappels" href="#creneaux-manquants">' +
+      '<span class="ligne-picto" data-picto="ballon" aria-hidden="true"></span>' +
+      '<span class="ligne-texte"><span class="ligne-libelle">' + libelleFin(Mn("accueilRappelsCreneaux", n)) + "</span></span></a></li>";
+  }
+  function blocAFaire(p) {
+    var manque = rappels().length;
+    if (L.aDesActions(G(), p)) {
+      var m = L.actionsAFaire(G(), p);
+      var liste = m.enRetard.concat(m.cetteSemaine, m.plusTard).slice(0, A_FAIRE_MAX);
+      return '<section class="bloc-reponse bloc-a-faire" id="bloc-actions" aria-labelledby="titre-a-faire">' +
+        '<h2 class="carte-etiquette" id="titre-a-faire">' + esc(M("accueilAFaire")) + ' <span class="compte grand-nombre">' + m.total + "</span></h2>" +
+        // Demande 017 : la phrase des retards vient de mots.js ; arbitrage 4 de la session : elle reste.
+        (m.total ? '<p class="a-faire-retard">' + (m.enRetard.length ? '<span class="texte-alerte">' + esc(M("accueilDontEnRetard", { n: m.enRetard.length })) + "</span>" : esc(M("accueilRienEnRetard"))) + "</p>" : "") +
+        (liste.length || manque ? '<ul class="lignes">' + liste.map(ligneAFaire).join("") + (manque ? ligneRappels(manque) : "") + "</ul>" : "") +
+        (m.total ? "" : '<p class="calme">' + esc(M("accueilAFaireVide")) + "</p>") +
+        '<a class="lien-suite" id="voir-mes-actions" href="#mes-actions">' + esc(M("accueilVoirMesActions")) + "</a></section>";
+    }
+    if (!manque) { return ""; }
+    return '<section class="bloc-reponse bloc-a-faire" id="bloc-a-faire" aria-labelledby="titre-a-faire">' +
+      '<h2 class="carte-etiquette" id="titre-a-faire">' + esc(M("accueilAFaire")) + "</h2>" +
+      '<ul class="lignes">' + ligneRappels(manque) + "</ul></section>";
   }
 
   function quandLieu(e) { return [quandEvenement(e), e.lieu].filter(Boolean).join(" · "); }
@@ -874,13 +928,12 @@
 
   function blocAppel(appels, fusion) {
     var e = appels[0];
-    // Décision du 2026-11-18, gardée (journal du 2026-12-01) : un seul bouton principal par écran, sauf la paire. « Je m'inscris »
-    // est le bouton principal de l'accueil, sauf quand « À répondre » en porte déjà un : « Oui » / « Non », ou « Vu ».
-    var attend = Msg.listes(G(), moi()).aRepondre[0];
+    // Grand vert, 2ᵉ passe (décision 3 du 2026-12-05) : « Je m'inscris » est toujours plein, seul bouton plein de l'accueil : « Oui »,
+    // « Non » et « Vu » y sont des choix compacts. La ligne des créneaux en manque quitte la carte : elle est dans la liste des actions.
     return htmlBlocAppel({
       titre: e.titre, date: L.dateEvenement(e), quand: quandLieu(e), fiche: "#evenement/" + esc(e.id), tableau: "#evenement/" + esc(e.id) + "/volontaires",
       retards: fusion ? actionsEnRetard(e) : "", libres: L.compterPlacesLibres(e), places: L.compterPlaces(e),
-      secondaire: !!attend && Msg.sorte(attend) !== "idee", manque: rappels().length, autres: appels.length - 1
+      secondaire: false, manque: 0, autres: appels.length - 1
     });
   }
 
@@ -1174,6 +1227,13 @@
       onglet = "actions";
     }
     var passe = L.estPasse(e);
+    // Grand vert, 2ᵉ passe (décision 1) : au téléphone, toucher la ligne d'un poste ouvre ses créneaux, de haut en bas, avec un retour
+    // vers la liste (#evenement/<id>/volontaires/<poste>), pour les trois accès. Poste inconnu : l'onglet Volontaires.
+    if (onglet === "volontaires" && sous) {
+      var lePoste = Ev.trouverPoste(e, sous);
+      if (lePoste && !reste && e.creneaux.length) { return ecranVuePoste(e, lePoste); }
+      sous = null;
+    }
     // Demande 024b : les retours, pour le bureau seul ; les autres retrouvent l'événement, sans phrase.
     if (onglet === "retours" && !sous && gere()) { return ecranRetours(e); }
     // Ajouter ou modifier une action : le bureau seul, événement à venir. Sa fiche (demande 018) : le bureau et ses référents, événement
@@ -1214,13 +1274,16 @@
     var html = retour("#evenements", "Événements") +
       // Essai 2 de la 020b (direction artistique, C2) : dans le surtitre, l'horaire (« 14 h – 12 h ») tient d'un seul morceau ;
       // la ligne se coupe au point médian. Chaque morceau est échappé ; seul le span est écrit ici.
-      entete("", e.titre, etiquettePreparation(e), [esc(dateEvenementLongue(e) + (passe ? " " + date.getFullYear() : "")),
+      // Grand vert, 2ᵉ passe (retouche 4 de Yoann, 6 déc.) : « À jour » quitte l'en-tête ; « En cours », « En retard » et « Passé » restent.
+      entete("", e.titre, L.etatPreparation(evenementLu(e)) === "a-jour" ? "" : etiquettePreparation(e), [esc(dateEvenementLongue(e) + (passe ? " " + date.getFullYear() : "")),
         horaires(e.debut, e.fin) ? '<span class="insecable">' + esc(horaires(e.debut, e.fin)) + "</span>" : "", esc(e.lieu || "")].filter(Boolean).join(" · ")) +
       (idee ? '<p><a class="lien-suite" id="vient-idee" href="#message/' + esc(idee.id) + '">' + esc(M("msgEvenementVientIdee", { titre: idee.texte })) + "</a></p>" : "") +
       lienRetours(e) +
       bandeauMessage() +
       // Rubrique Actions, bureau seulement : « Modifier l'événement », entre l'en-tête et les rubriques.
       (onglet === "actions" && gere() ? '<p><a class="lien-suite" id="modifier-evenement" href="' + hrefEvenement(e, "modifier") + '">' + esc(M("modifierLEvenement")) + "</a></p>" : "") +
+      // Grand vert, 2ᵉ passe : la carte récap à cheval sur l'aplat (onglet Volontaires d'un événement à venir qui a des postes).
+      (tableau && !passe ? recapFiche(e) : "") +
       '<nav class="sous-onglets" aria-label="Rubriques de l\'événement">' +
       sousOnglet(e, "volontaires", M("ongletVolontaires"), onglet) +
       sousOnglet(e, "actions", "Actions", onglet) +
@@ -1397,13 +1460,16 @@
     }
     var html = "";
     if (!passe) {
-      html += compteurVolontaires(e);
+      // Grand vert, 2ᵉ passe : le compteur est dans la carte récap, au-dessus des onglets (recapFiche).
       var partager = '<a class="bouton bouton--principal" id="partager-tableau" href="' + hrefEvenement(e, "partager") + '">' + esc(M("partagerLeTableau")) + "</a>";
       // « Créer un poste » n'est proposé qu'à l'ordinateur : le bureau prépare la grille sur un grand écran (réponse du 30 nov.).
+      // Grand vert, 2ᵉ passe (marque Fiche 5) : au téléphone, la barre du bas, fixe au-dessus du menu : pour le bureau le bouton
+      // pour modifier en contour, puis le partage, plein. À l'ordinateur, rien ne change.
       html += peutModifier(e)
-        ? '<div class="boutons-ligne boutons-volontaires">' + partager +
+        ? '<div class="boutons-ligne boutons-volontaires bande-fiche">' +
+          '<a class="bouton bouton--secondaire seulement-tel" id="modifier-evenement-bas" href="' + hrefEvenement(e, "modifier") + '">' + esc(M("modifierLEvenement")) + "</a>" + partager +
           '<a class="bouton bouton--secondaire seulement-ordi" id="creer-poste" href="' + hrefEvenement(e, "poste/nouveau") + '">' + esc(M("creerUnPoste")) + "</a></div>"
-        : partager;
+        : '<div class="boutons-volontaires bande-fiche bande-fiche--seul">' + partager + "</div>";
     }
     return html + outilsVolontaires(e) + tableauVolontaires(e);
   }
@@ -1440,26 +1506,76 @@
     return html + bandeMessage(e);
   }
 
-  // Au téléphone : « Places libres », puis « Tous » et un poste par pastille, puis les créneaux choisis.
-  // Le choix est gardé pendant la visite (retour de la page d'inscription compris), pour cet événement.
+  // Au téléphone. Grand vert, 2ᵉ passe (décision 1 du 2026-12-05, arbitrage de la session) : les pastilles sont retirées. Sur la fiche,
+  // la liste des postes (LignePoste) vient en haut ; dessous, les créneaux de tous les postes, comme avant. Toucher une ligne ouvre la
+  // vue d'un poste (ecranVuePoste) : « Places libres », puis les créneaux de ce seul poste. La page ouverte par lien garde la structure
+  // de la 021 : les créneaux de tous les postes, sans liste ni pastilles.
+  // Le choix « Places libres » est gardé pendant la visite (retour de la fenêtre d'inscription compris), pour cet événement.
   var filtreVolontaires = { evenement: null, poste: "tous", libres: false };
-  function filtreDe(e) {
-    if (filtreVolontaires.evenement !== e.id || (filtreVolontaires.poste !== "tous" && !Ev.trouverPoste(e, filtreVolontaires.poste))) {
-      filtreVolontaires = { evenement: e.id, poste: "tous", libres: false };
-    }
+  function filtreDe(e, poste) {
+    if (filtreVolontaires.evenement !== e.id) { filtreVolontaires = { evenement: e.id, poste: "tous", libres: false }; }
+    filtreVolontaires.poste = poste || "tous";
     return filtreVolontaires;
   }
-  function listeVolontaires(e, actif) {
-    var f = filtreDe(e);
+
+  // LignePoste : le picto, le nom, le nombre de volontaires dessous ; à droite les recettes prévues (bureau seul, s'il y en a) et
+  // l'étiquette de remplissage. Toute la ligne ouvre la vue du poste. Le nom porte data-pastille : c'est lui qui choisit le poste,
+  // comme la pastille d'avant (le retour de la vue du poste porte data-pastille="tous").
+  function recettePoste(e, p) {
+    var r = gere() && e.recettesPrevues && Object.prototype.hasOwnProperty.call(e.recettesPrevues, p.nom) ? e.recettesPrevues[p.nom] : undefined;
+    return typeof r === "number" ? r : null;
+  }
+  function lignePoste(e, p) {
+    var creneaux = Ev.creneauxDuPoste(e, p);
+    var places = creneaux.reduce(function (n, c) { return n + c.places; }, 0);
+    var inscrits = creneaux.reduce(function (n, c) { return n + c.inscrits.length; }, 0);
+    var libres = creneaux.reduce(function (n, c) { return n + L.placesRestantes(c); }, 0);
+    var recette = recettePoste(e, p);
+    return '<li><a class="ligne ligne-du-poste" href="' + hrefEvenement(e, "volontaires/" + esc(p.id)) + '">' +
+      '<span class="ligne-picto"' + attributsPicto(p.nom) + ' aria-hidden="true"></span>' +
+      '<span class="ligne-texte"><span class="ligne-libelle" data-pastille="' + esc(p.id) + '">' + libelleFin(p.nom) + "</span>" +
+      '<span class="ligne-detail">' + esc(Mn("posteVolontairesSur", inscrits, { total: places })) + "</span></span>" +
+      '<span class="ligne-valeur">' + (recette === null ? "" : '<span class="ligne-montant" aria-label="' + esc(M("posteRecettesLu", { montant: L.formaterEuros(recette) })) + '">' + esc(L.formaterEuros(recette)) + "</span>") +
+      '<span class="etiquette etiquette-etat" data-remplissage="' + remplissage(libres) + '">' + esc(libres ? Mn("creneauManque", libres) : M("msgComplet")) + "</span></span></a></li>";
+  }
+  function listePostes(e) {
+    return '<h2 class="section-titre titre-postes" id="titre-postes">' + esc(M("postesTitre")) + "</h2>" +
+      '<ul class="lignes liste-postes" aria-label="' + esc(M("pastillesTitre")) + '">' + postesDe(e).map(function (p) { return lignePoste(e, p); }).join("") + "</ul>";
+  }
+
+  // La carte récap de la fiche (marque Fiche 2) : le compteur des places et sa jauge ; puis les recettes prévues (bureau seul, s'il y
+  // en a) et le nombre de postes, en chiffres.
+  function recapFiche(e) {
+    var total = postesDe(e).reduce(function (n, p) { var r = recettePoste(e, p); return r === null ? n : (n || 0) + r; }, null);
+    var chiffre = function (valeur, legende) {
+      return '<span class="recap-chiffre"><span class="recap-valeur">' + esc(valeur) + '</span> <span class="recap-legende">' + esc(legende) + "</span></span>";
+    };
+    return '<section class="recap-fiche" id="recap-fiche">' + compteurVolontaires(e) +
+      '<p class="recap-chiffres">' + (total === null ? "" : chiffre(L.formaterEuros(total), M("recapRecettesPrevues"))) +
+      chiffre(String(postesDe(e).length), Mn("recapPostes", postesDe(e).length)) + "</p></section>";
+  }
+
+  // La vue d'un poste, au téléphone : le retour vers la liste (le nom de l'événement), le nom du poste et ses places libres, puis
+  // la vue de la 020 pour ce seul poste. À l'ordinateur, la même vue (le tableau en lignes montre déjà chaque poste sur sa ligne).
+  function ecranVuePoste(e, p) {
+    var passe = L.estPasse(e);
+    var libres = Ev.creneauxDuPoste(e, p).reduce(function (n, c) { return n + L.placesRestantes(c); }, 0);
+    var html = '<a class="retour" href="' + hrefEvenement(e, "volontaires") + '" data-pastille="tous">' + esc(e.titre) + "</a>" +
+      '<header class="entete"><h1 tabindex="-1"' + attributsPicto(p.nom) + ">" + esc(p.nom) + "</h1>" +
+      '<p class="sous-titre">' + esc(Mn("posteNPlacesLibres", libres)) + "</p></header>" +
+      bandeauMessage() + listeVolontaires(e, !passe, p.id) + bandeMessage(e);
+    return { titre: p.nom + " — " + e.titre, onglet: "evenements", html: html, vuePoste: true };
+  }
+
+  function listeVolontaires(e, actif, poste) {
+    var f = filtreDe(e, poste);
     var garder = function (c) { return !f.libres || L.placesRestantes(c) > 0; };
     var dansListe = function (c) { return dansLaListe(e, c); };
-    var html = '<div class="liste-volontaires">' +
-      '<button type="button" class="interrupteur" data-places-libres aria-pressed="' + f.libres + '">' + esc(M("pastillePlacesLibres")) + "</button>" +
-      '<div class="choix-pastilles" role="group" aria-labelledby="titre-pastilles"><p class="visuellement-cache" id="titre-pastilles">' + esc(M("pastillesTitre")) + "</p>" +
-      '<button type="button" class="choix-pastille" data-pastille="tous" aria-pressed="' + (f.poste === "tous") + '">' + esc(M("pastilleTous")) + "</button>" +
-      postesDe(e).map(function (p) {
-        return '<button type="button" class="choix-pastille" data-pastille="' + esc(p.id) + '" aria-pressed="' + (f.poste === p.id) + '"' + attributsPicto(p.nom) + ">" + esc(p.nom) + "</button>";
-      }).join("") + "</div>";
+    // Grand vert, 2ᵉ passe, essai 2 : « Places libres » est aussi sur la fiche, sous la liste des postes, au-dessus des créneaux de tous
+    // les postes (son état est celui de la vue d'un poste : un seul choix par événement).
+    var interrupteur = '<button type="button" class="interrupteur" data-places-libres aria-pressed="' + f.libres + '">' + esc(M("pastillePlacesLibres")) + "</button>";
+    var html = '<div class="liste-volontaires' + (poste ? " liste-un-poste" : "") + '">' +
+      (poste ? interrupteur : !parLien ? listePostes(e) + interrupteur : "");
     var vus = 0;
     postesDe(e).forEach(function (p) {
       if (f.poste !== "tous" && f.poste !== p.id) { return; }
@@ -1477,7 +1593,7 @@
       // Demande 020c (N24) : pour le bureau, événement à venir, le nom du poste ouvre l'écran du poste.
       var ouvre = actif && !parLien && peutModifier(e);
       html += '<section class="section section-poste"><h2 class="section-titre' + (ouvre ? " section-titre--ouvre" : "") + '"' + attributsPicto(p.nom) + ">" + (ouvre ? nomPosteQuiSOuvre(e, p) : "<span>" + esc(p.nom) + "</span>") +
-        '<span class="discret" data-remplissage="' + remplissage(libres) + '">' + esc(Mn("posteNPlacesLibres", libres)) + "</span></h2>" +
+        '<span class="discret etiquette-etat" data-remplissage="' + remplissage(libres) + '">' + esc(Mn("posteNPlacesLibres", libres)) + "</span></h2>" +
         '<ul class="creneaux">' + montres.map(function (c) { return ligneCreneau(e, c, actif, false); }).join("") + "</ul></section>";
     });
     var autres = e.creneaux.filter(function (c) { return !dansListe(c) && garder(c) && (f.poste === "tous" || c.posteId === f.poste); });
@@ -1489,12 +1605,11 @@
     if (!vus) { html += '<p class="calme vide-places">' + esc(M(f.poste === "tous" ? "compteurComplet" : "placesLibresVidePoste")) + "</p>"; }
     return html + "</div>";
   }
+  // « Places libres », dans la vue d'un poste et sur la fiche.
   function choisirPastille(bouton) {
-    var f = filtreVolontaires;
-    if (bouton.hasAttribute("data-places-libres")) { f.libres = !f.libres; } else { f.poste = bouton.getAttribute("data-pastille"); }
-    var cible = bouton.hasAttribute("data-places-libres") ? "[data-places-libres]" : '[data-pastille="' + bouton.getAttribute("data-pastille").replace(/"/g, "") + '"]';
+    filtreVolontaires.libres = !filtreVolontaires.libres;
     rendre({ garderDefilement: true });
-    var b = document.querySelector("#vue " + cible);
+    var b = document.querySelector("#vue [data-places-libres]");
     if (b) { b.focus({ preventScroll: true }); }
   }
 
@@ -3331,6 +3446,12 @@
   function motReponse(r) { return M(r === "oui" ? "msgOui" : "msgNon"); }
 
   // « jeudi 19 novembre à 20 h », « jeudi 19 novembre » sans heure, rien sans jour.
+  // Grand vert, 2ᵉ passe (retouche 2) : à l'accueil, la date du rendez-vous en abrégé (« mer. 25 nov. »), l'heure gardée.
+  function quandRendezVousCourt(m) {
+    var d = Msg.dateRendezVous(m);
+    if (!d) { return ""; }
+    return m.heure ? M("msgDateHeure", { date: fmtCourt.format(d), heure: heureLisible(m.heure) }) : fmtCourt.format(d);
+  }
   function quandRendezVous(m) {
     var d = Msg.dateRendezVous(m);
     if (!d) { return ""; }
@@ -3408,6 +3529,13 @@
   // Avant la réponse, deux boutons pleins de même taille ; après, le bouton choisi reste plein, avec une coche,
   // et l'autre passe en contour. exemple : boutons inertes de la page Charte.
   // attributs (demande 010) : sur la page du lien personnel, ce que porte chaque bouton à la place de l'identifiant du message.
+  // Grand vert, 2ᵉ passe (décision 3) : ChoixOuiNon, à l'accueil seulement. « Oui » et « Non » (ou « Vu ») deviennent deux choix compacts
+  // de 44 px, côte à côte, à la forme d'un choix de formulaire : ce ne sont plus des boutons pleins, et « Je m'inscris » reste le seul
+  // bouton plein de l'écran. Mêmes attributs, même geste ; l'écran du message garde la paire pleine.
+  function choixCompact(html) {
+    return html.replace(/ bouton--principal| bouton--secondaire/g, "").replace(/class="(boutons-ligne paire-reponse|bouton)/, function (x, c) { return 'class="' + c + " choix-oui-non"; });
+  }
+
   function paireReponse(id, choisie, exemple, attributs) {
     function bouton(valeur) {
       var choisi = choisie === valeur;
@@ -4415,15 +4543,19 @@
       html += '<span class="carte-etiquette sorte-message">' + esc(motSorte(m)) + "</span>" +
         '<a class="carte-titre" id="question-a-repondre" href="#message/' + esc(m.id) + '">' + esc(titreMessage(m)) + "</a>" +
         '<span class="carte-quand">' + esc(deQui(m)) + "</span>" +
-        (Msg.sorte(m) === "info" ? boutonReponse("msgVu", "data-vu", m.id, null) : "");
+        (Msg.sorte(m) === "info" ? choixCompact(boutonReponse("msgVu", "data-vu", m.id, null)) : "");
     } else if (m) {
-      html += '<a class="carte-titre" id="question-a-repondre" href="#message/' + esc(m.id) + '">' + esc(m.texte) + "</a>" +
-        '<span class="carte-quand">' + esc([deQui(m), quandRendezVous(m)].filter(Boolean).join(" · ")) + "</span>" +
-        paireReponse(m.id, "");
+      // Grand vert, 2ᵉ passe (retouche 2 de Yoann, 6 déc.) : une question est une ligne (le mégaphone, la question, l'auteur et la date
+      // abrégée du rendez-vous), puis Oui et Non compacts dessous.
+      html += '<a class="ligne ligne-question" href="#message/' + esc(m.id) + '">' +
+        '<span class="ligne-picto" data-picto="megaphone" aria-hidden="true"></span>' +
+        '<span class="ligne-texte"><span class="ligne-libelle" id="question-a-repondre">' + libelleFin(m.texte) + "</span>" +
+        '<span class="ligne-detail carte-quand">' + esc([deQui(m), quandRendezVousCourt(m)].filter(Boolean).join(" · ")) + "</span></span></a>" +
+        choixCompact(paireReponse(m.id, ""));
     } else {
       html += '<p class="calme">' + esc(M("msgRienARepondre")) + "</p>";
     }
-    if (liste.length > 1) { html += '<a class="lien-suite" id="autres-questions" href="#messages">' + esc(Mn("msgAccueilAutres", liste.length - 1)) + "</a>"; }
+    // Grand vert, 2ᵉ passe (retouche 2) : plus de lien vers les autres messages ; le nombre à côté du titre suffit.
     // Groupe simple : « Voir le calendrier » est en bas du bloc « Prochains rendez-vous », juste dessous (demande 008).
     return html + "</section>";
   }
@@ -5378,7 +5510,7 @@
     var etats = [["retard", "En retard", "#C1271B"], ["en-cours", "Bientôt", "#8A5300"], ["rendez-vous", "Rendez-vous", "#1F57C3"], ["ok", "Fait", "#5E636B"]];
     var teintes = [["Coquelicot", "#B42318"], ["Capucine", "#B54708"], ["Moutarde", "#8A6A00"], ["Pré", "#2F7A3A"], ["Lagon", "#0B6E79"], ["Bleuet", "#2456B8"], ["Encre", "#3E3BA6"],
       ["Lavande", "#6E3FA3"], ["Framboise", "#A8245F"], ["Châtaigne", "#7A4A2B"]];
-    var styles = [["Titre d'écran", "Bricolage Grotesque, 28 px (34 à l'ordinateur), 700"], ["Titre de section", "Bricolage Grotesque, 20 px, 600"],
+    var styles = [["Titre d'écran", "Bricolage Grotesque, 28 px (34 à l'ordinateur), 500"], ["Titre de section", "Bricolage Grotesque, 20 px, 600"],
       ["Texte fort", "Figtree, 17 px, 600"], ["Texte : phrases simples, mots du quotidien.", "Figtree, 17 px, 400"], ["Détail", "Figtree, 16 px, 400, le minimum"]];
     var regleVocabulaire = M("charteRegleVocabulaire");
     var html = retour(hrefGroupe(), M("ongletGroupe")) + entete("Page interne", "Charte graphique", "Ce que chaque écran doit respecter") +
@@ -5426,10 +5558,10 @@
           }).join("") + "</div>"
         : '<p class="discret">' + esc(M("charteCouleurReservee")) + "</p>") + "</section>" +
 
-      // Demande 017 : l'échelle dit les graisses, 700 pour le titre de page seulement.
+      // Demande 017 : l'échelle dit les graisses. Grand vert, 2ᵉ passe (décision 2) : plus de 700, le titre d'écran en 500.
       '<section class="section"><h2 class="section-titre">Textes</h2><ul class="echelle">' +
       styles.map(function (x, i) {
-        var style = ["font-size:1.75rem;font-weight:700;line-height:1.2143", "font-size:1.25rem;font-weight:600;line-height:1.3", "font-weight:600;line-height:1.4", "", ""][i];
+        var style = ["font-size:1.75rem;font-weight:500;line-height:1.2143", "font-size:1.25rem;font-weight:600;line-height:1.3", "font-weight:600;line-height:1.4", "", ""][i];
         return "<li><span" + (i === 4 ? ' class="discret" style="display:inline"' : style ? ' style="' + style + '"' : "") + ">" + esc(x[0]) + '</span><span class="discret">' + esc(x[1]) + "</span></li>";
       }).join("") + "</ul></section>" +
 
@@ -5630,13 +5762,14 @@
       return htmlBlocAppel({
         exemple: true, titre: C.evenement, date: new Date(2026, 5, 13), quand: C.quand, fiche: "#charte", tableau: "#charte",
         retards: '<span class="texte-alerte">' + esc(Mn("accueilActionsEnRetard", C.retards)) + "</span>",
-        libres: C.libres, places: C.places, secondaire: secondaire, manque: C.creneaux, autres: C.autres
+        libres: C.libres, places: C.places, secondaire: secondaire, manque: 0, autres: C.autres
       });
     };
+    // Grand vert, 2ᵉ passe (décision 3) : « Je m'inscris » n'est plus jamais en contour, et la ligne des créneaux est dans « À faire » :
+    // un seul exemple, le bouton plein.
     return '<section class="section exemples-appel" id="charte-appel"><h2 class="section-titre">' + esc(C.titre) + "</h2>" +
       '<p class="discret" id="regle-bloc-appel">' + esc(C.regle) + "</p>" +
-      '<p class="discret">' + esc(C.principal) + "</p>" + bloc(false) +
-      '<p class="discret">' + esc(C.secondaire) + "</p>" + bloc(true) + "</section>";
+      '<p class="discret">' + esc(C.principal) + "</p>" + bloc(false) + "</section>";
   }
 
   // Demandes 020 et 020b : la section « Tableau des volontaires » de la page Charte (association seulement), inerte.
@@ -6016,6 +6149,8 @@
       if (!r.ok) { zone.textContent = M(r.raison === "ancien" ? "essaiAncien" : "essaiIllisible"); return; }
       // Demande 017 : ouvrir un essai efface ce qui est sur le téléphone ; bouton rouge, curseur sur « Annuler » (ergonomie, ligne 8).
       confirmer(M("confirmerOuvrir", { nom: fichier.name }), M("fenetreOuvrirEssai"), function () {
+        // Grand vert, 2ᵉ passe, essai 3 : un essai enregistré avant l'arrivée des Tilleuls les reçoit tout de suite, comme au chargement.
+        ajouterExemples(r.etat);
         etat = Pa.reprendre(Re.reprendre(Ev.reprendreTout(Gr.rattacherActions(r.etat)))); // essais enregistrés avant la demande 005b ; postes repris (demande 020)
         sauver();
         annulationFaite = null; moisAffiche = null; noteVolontaire = null;
@@ -7822,7 +7957,7 @@
     if (cible.hasAttribute("data-envoyer-essai")) { envoyerEssai(); return; }
     // Demande 020 : partager le tableau, les pastilles du téléphone, le résumé d'un créneau à l'ordinateur.
     if (cible.hasAttribute("data-copier-tableau")) { copierTableau(cible); return; }
-    if (cible.hasAttribute("data-places-libres") || cible.hasAttribute("data-pastille")) { choisirPastille(cible); return; }
+    if (cible.hasAttribute("data-places-libres")) { choisirPastille(cible); return; }
     if (cible.hasAttribute("data-resume")) { ouvrirCases(cible); return; }
     // Demande 020c : l'écran du poste.
     if (cible.hasAttribute("data-fermer-creneau")) { fermerCreneauPoste(cible); return; }

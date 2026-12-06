@@ -1480,7 +1480,22 @@ var MOTS = {
         // reservee : jamais le libellé ni le référent d'une action réservée des données d'exemple ; tout le monde ouvre cette page (critère 15).
         aPrendre: ["Prêter deux tables pliantes"], reservee: ["Comparer les devis", "Sophie"] }
     },
-    charteRegleVocabulaire: "« Actions » côté bureau, « volontaires » côté parents."
+    charteRegleVocabulaire: "« Actions » côté bureau, « volontaires » côté parents.",
+
+    // ---------- Grand vert, 2ᵉ passe (demande du 6 déc., mots de l'ergonomie dans docs/recette/grand-vert-2e-passe.md) ----------
+    // Accueil : la liste « À faire », au format des lignes de postes.
+    accueilAFaire: "À faire",
+    accueilAFaireVide: "Tout est fait.",
+    accueilVoirMesActions: "Voir mes actions",
+    actionEnRetard: "En retard",
+    // Fiche d'un événement au téléphone : la liste des postes et la carte récap.
+    postesTitre: "Postes",
+    posteVolontairesSur: ["{n} volontaire sur {total}", "{n} volontaires sur {total}"],
+    posteRecettesLu: "Recettes prévues : {montant}",
+    recapRecettesPrevues: "recettes prévues",
+    recapPostes: ["poste", "postes"]
+    // Les trois mots de l'inscription par lien (tableauLienTitre, tableauLienChoisirTexte, validerLeCreneau) ne sont pas ajoutés :
+    // la page par lien garde la structure de la 021 (arbitrage de la session, point 2).
   }
 };
 
