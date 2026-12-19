@@ -1,0 +1,1 @@
+import{Qi as e}from"./index-w4P1iYT_.js";var t=e();function n(){let[e,n]=(0,t.useState)(``);return[e,(0,t.useCallback)(e=>{n(``),requestAnimationFrame(()=>n(e))},[])]}export{n as t};

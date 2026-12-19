@@ -1,0 +1,1 @@
+function e({prenom:e,nom:t}){let n=(t.match(/\p{L}/u)?.[0]??``).toLocaleUpperCase(`fr-FR`);return n?`${e.trim()} ${n}.`:e.trim()}function t({prenom:e,nom:t}){let n=e=>(e.match(/\p{L}/u)?.[0]??``).toLocaleUpperCase(`fr-FR`);return`${n(e)}${n(t)}`}export{e as n,t};

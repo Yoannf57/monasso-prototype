@@ -1,0 +1,1 @@
+var e={crepes:`crepe`,buvette:`gobelet`,frites:`frites`,sandwichs:`sandwich`,chamboule:`chamboule`,tombola:`ticket`,gateaux:`gateau`,neutre:`table`},t=t=>e[t??`neutre`];export{t};

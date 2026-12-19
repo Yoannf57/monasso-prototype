@@ -1,0 +1,1 @@
+function e(e){let t=document.getElementById(e);return!t||t.getClientRects().length===0?!1:(t.hasAttribute(`tabindex`)||t.setAttribute(`tabindex`,`-1`),t.scrollIntoView(),t.focus({preventScroll:!0}),!0)}export{e as t};

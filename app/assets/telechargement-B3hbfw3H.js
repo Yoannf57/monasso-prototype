@@ -1,0 +1,1 @@
+function e(e,t){let n=URL.createObjectURL(t),r=document.createElement(`a`);r.href=n,r.download=e,r.hidden=!0,document.body.append(r),r.click(),r.remove(),window.setTimeout(()=>URL.revokeObjectURL(n),1e4)}function t(e,t){let n=Uint8Array.from(atob(e),e=>e.charCodeAt(0));return new Blob([n],{type:t})}export{e as n,t};

@@ -1,0 +1,1 @@
+function e(...e){let t=document.activeElement;requestAnimationFrame(()=>{let n=document.activeElement;if(!(n!==t&&n?.matches(`input, textarea, select, [contenteditable]`)))for(let t of e){let e=t?document.getElementById(t):null;if(e&&e.getClientRects().length!==0){e.focus();return}}})}export{e as t};

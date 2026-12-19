@@ -1,0 +1,1 @@
+import{Qi as e,Vt as t}from"./index-w4P1iYT_.js";var n=e(),r={lieux:[],postes:[],tarifs:[],actions:[]};function i(e,i){let[a,o]=(0,n.useState)(r);return(0,n.useEffect)(()=>{if(o(r),!i)return;let n=!0;return t.memoire(e).then(e=>{n&&e.ok&&o(e.valeur)}),()=>{n=!1}},[e,i]),i?a:r}export{i as t};
