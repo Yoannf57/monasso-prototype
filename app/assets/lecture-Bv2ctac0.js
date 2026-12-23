@@ -1,0 +1,1 @@
+import{Zi as e}from"./index-B3L0xhsZ.js";var t=e();function n(){let e=(0,t.useRef)(0);return(0,t.useCallback)(()=>{let t=e.current+=1;return()=>t===e.current},[])}export{n as t};

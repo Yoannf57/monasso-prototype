@@ -1,1 +1,0 @@
-import{Pt as e,Ur as t,ct as n}from"./index-w4P1iYT_.js";import{t as r}from"./Etiquette-D5Wl-qNt.js";var i=n();function a({action:n,aujourdhui:a}){return n.dateLimite!==null&&e(a,n.dateLimite)===`retard`?(0,i.jsx)(r,{etat:`retard`,children:t.etats.enRetard}):(0,i.jsx)(r,{etat:`a-faire`,children:t.etats.aFaire})}export{a as t};

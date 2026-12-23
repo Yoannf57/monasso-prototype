@@ -1,1 +1,0 @@
-import{Qi as e}from"./index-w4P1iYT_.js";var t=e();function n(){let e=(0,t.useRef)(0);return(0,t.useCallback)(()=>{let t=e.current+=1;return()=>t===e.current},[])}export{n as t};

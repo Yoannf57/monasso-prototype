@@ -1,0 +1,1 @@
+import{Zi as e}from"./index-B3L0xhsZ.js";var t=e();function n(){let[e,n]=(0,t.useState)(``);return[e,(0,t.useCallback)(e=>{n(``),requestAnimationFrame(()=>n(e))},[])]}export{n as t};

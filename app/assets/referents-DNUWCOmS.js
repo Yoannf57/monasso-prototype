@@ -1,0 +1,1 @@
+import{Hr as e,Pt as t}from"./index-B3L0xhsZ.js";var n=e.espace.actions;function r(e){let{noms:r,autres:i,exterieur:a}=t(e),o=[...r.map(e=>e??n.sansNom),...a?[a]:[]];if(o.length===0)return null;let s=o.join(n.entreDeuxNoms);return i>0?n.nomsEtAutres(s,i):s}export{r as t};
