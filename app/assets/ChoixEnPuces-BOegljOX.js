@@ -1,0 +1,1 @@
+import{_t as e}from"./index-B_WwoNRF.js";var t=e();function n({nom:e,nommePar:n,id:r,puces:i,prise:a,onPrendre:o}){return(0,t.jsx)(`div`,{className:`puces`,role:`group`,"aria-label":e,"aria-labelledby":n,children:i.map(e=>(0,t.jsx)(`button`,{id:r&&`${r}-${e.id}`,type:`button`,className:`puce`,"aria-pressed":e.id===a,onClick:()=>o(e.id),children:e.texte},e.id))})}export{n as t};

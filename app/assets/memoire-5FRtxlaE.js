@@ -1,1 +1,0 @@
-import{Wt as e,Zi as t}from"./index-B3L0xhsZ.js";var n=t(),r={lieux:[],postes:[],tarifs:[],actions:[]};function i(t,i){let[a,o]=(0,n.useState)(r);return(0,n.useEffect)(()=>{if(o(r),!i)return;let n=!0;return e.memoire(t).then(e=>{n&&e.ok&&o(e.valeur)}),()=>{n=!1}},[t,i]),i?a:r}export{i as t};

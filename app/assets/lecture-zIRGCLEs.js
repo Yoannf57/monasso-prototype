@@ -1,0 +1,1 @@
+import{Oa as e,Ta as t}from"./index-B_WwoNRF.js";var n=e(t(),1);function r(){let e=(0,n.useRef)(0);return(0,n.useCallback)(()=>{let t=e.current+=1;return()=>t===e.current},[])}export{r as t};

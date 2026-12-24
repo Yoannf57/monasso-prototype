@@ -1,1 +1,0 @@
-import{dt as e}from"./index-B3L0xhsZ.js";var t=e();function n({children:e,empilee:n=!1,egale:r=!1,titre:i}){let a=[`barre-bas`,n?`barre-bas--empilee`:``,r?`barre-bas--egale`:``].filter(Boolean).join(` `);return(0,t.jsxs)(`div`,{className:a,children:[i&&(0,t.jsx)(`p`,{className:`barre-bas-titre style-detail`,children:i}),e]})}export{n as t};
