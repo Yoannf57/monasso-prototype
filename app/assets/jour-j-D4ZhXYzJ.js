@@ -1,0 +1,1 @@
+function e({bureau:e,annule:t,postes:n,emballee:r=!1}){return n.length===0?{planning:!1,fichier:!1}:{planning:!t&&n.some(e=>e.creneaux.length>0),fichier:e}}export{e as t};

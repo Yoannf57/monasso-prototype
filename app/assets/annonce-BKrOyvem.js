@@ -1,0 +1,1 @@
+var e=null;function t(t,n,r){e={pour:t,texte:n,...r?{suite:r}:{}}}var n=t=>e?.pour===t,r=t=>e?.pour===t?e.suite??null:null;function i(t){return e&&e.pour===t?e.texte:(e=null,null)}function a(){e=null}export{a,r as i,t as n,i as r,n as t};

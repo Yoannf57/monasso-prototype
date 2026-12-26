@@ -1,1 +1,0 @@
-import{_t as e}from"./index-B_WwoNRF.js";var t=e();function n({places:e}){let n=e.total===0?0:(e.total-e.libres)/e.total*100;return(0,t.jsx)(`span`,{className:`jauge`,"aria-hidden":`true`,children:(0,t.jsx)(`span`,{className:`jauge-remplie`,style:{width:`${n}%`}})})}export{n as t};

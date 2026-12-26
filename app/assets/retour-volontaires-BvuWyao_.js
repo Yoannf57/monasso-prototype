@@ -1,1 +1,0 @@
-import{ai as e}from"./index-B_WwoNRF.js";var t=null,n=new Set;function r(r){let i=r!==null&&e.test(r)?r:null;i!==t&&(n=new Set),t=i}function i(e){t!==null&&n.add(e)}function a(e){return e!==null&&n.has(e)?t:null}export{a as n,r,i as t};
