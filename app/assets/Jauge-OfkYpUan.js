@@ -1,0 +1,1 @@
+import{Di as e,nn as t}from"./index-C_Clf27X.js";var n=t();function r({places:t}){let r=t.total===0?0:e(t)/t.total*100;return(0,n.jsx)(`span`,{className:`jauge`,"aria-hidden":`true`,children:(0,n.jsx)(`span`,{className:`jauge-remplie`,style:{width:`${r}%`}})})}export{r as t};

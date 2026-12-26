@@ -1,0 +1,1 @@
+import{Ks as e,Ys as t}from"./index-C_Clf27X.js";var n=t(e(),1);function r(){let[e,t]=(0,n.useState)(``);return[e,(0,n.useCallback)(e=>{t(``),requestAnimationFrame(()=>t(e))},[])]}export{r as t};

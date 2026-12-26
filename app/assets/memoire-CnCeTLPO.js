@@ -1,1 +1,0 @@
-import{As as e,Ds as t,tr as n}from"./index-B8roDkHT.js";var r=e(t(),1),i={lieux:[],postes:[],tarifs:[],actions:[]};function a(e,t){let[a,o]=(0,r.useState)(i);return(0,r.useEffect)(()=>{if(o(i),!t)return;let r=!0;return n.memoire(e).then(e=>{r&&e.ok&&o(e.valeur)}),()=>{r=!1}},[e,t]),t?a:i}export{a as t};

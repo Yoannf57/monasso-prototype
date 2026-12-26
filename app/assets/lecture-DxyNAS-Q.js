@@ -1,0 +1,1 @@
+import{Ks as e,Ys as t}from"./index-C_Clf27X.js";var n=t(e(),1);function r(){let e=(0,n.useRef)(0);return(0,n.useCallback)(()=>{let t=e.current+=1;return()=>t===e.current},[])}export{r as t};

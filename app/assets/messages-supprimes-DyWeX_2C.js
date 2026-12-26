@@ -1,1 +1,0 @@
-var e=`monasso.messages-supprimes`,t=new Set;try{for(let n of(window.sessionStorage.getItem(e)??``).split(` `))n&&t.add(n)}catch{}function n(n){t.add(n);try{window.sessionStorage.setItem(e,[...t].join(` `))}catch{}}var r=e=>t.has(e);export{n,r as t};

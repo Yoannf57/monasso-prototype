@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./web-DyG4-IE7.js","./index-C_Clf27X.js","./index-BZO7wdO_.css"])))=>i.map(i=>d[i]);
+import{do as e,so as t}from"./index-C_Clf27X.js";var n=e(`Share`,{web:()=>t(()=>import(`./web-DyG4-IE7.js`).then(e=>new e.ShareWeb),__vite__mapDeps([0,1,2]),import.meta.url)});export{n as Share};

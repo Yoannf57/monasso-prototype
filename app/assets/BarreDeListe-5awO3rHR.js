@@ -1,0 +1,1 @@
+import{nn as e}from"./index-C_Clf27X.js";var t=e();function n({gauche:e,geste:n}){return!e&&!n?null:(0,t.jsxs)(`div`,{className:`barre-de-liste`,children:[e??(0,t.jsx)(`span`,{}),n&&(0,t.jsx)(`div`,{className:`barre-de-liste-geste`,children:n})]})}export{n as t};
