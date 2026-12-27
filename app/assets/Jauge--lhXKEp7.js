@@ -1,0 +1,1 @@
+import{dn as e,zi as t}from"./index-CbIw1525.js";var n=e();function r({places:e}){let r=e.total===0?0:t(e)/e.total*100;return(0,n.jsx)(`span`,{className:`jauge`,"aria-hidden":`true`,children:(0,n.jsx)(`span`,{className:`jauge-remplie`,style:{width:`${r}%`}})})}export{r as t};

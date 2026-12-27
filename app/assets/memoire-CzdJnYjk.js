@@ -1,0 +1,1 @@
+import{dc as e,mc as t,vr as n}from"./index-CbIw1525.js";var r=t(e(),1),i={lieux:[],postes:[],tarifs:[],actions:[]};function a(e,t){let[a,o]=(0,r.useState)(i);return(0,r.useEffect)(()=>{if(o(i),!t)return;let r=!0;return n.memoire(e).then(e=>{r&&e.ok&&o(e.valeur)}),()=>{r=!1}},[e,t]),t?a:i}export{a as t};

@@ -1,0 +1,1 @@
+import{dc as e,mc as t}from"./index-CbIw1525.js";var n=t(e(),1);function r(){let[e,t]=(0,n.useState)(``);return[e,(0,n.useCallback)(e=>{t(``),requestAnimationFrame(()=>t(e))},[])]}export{r as t};
