@@ -1,0 +1,1 @@
+import{Cc as e,bc as t}from"./index-brErieFi.js";var n=e(t(),1);function r(){let e=(0,n.useRef)(0);return(0,n.useCallback)(()=>{let t=e.current+=1;return()=>t===e.current},[])}export{r as t};

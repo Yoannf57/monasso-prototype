@@ -1,0 +1,1 @@
+function e(e){let t=e&&window.getSelection();if(!e||!t)return;let n=document.createRange();n.selectNodeContents(e),t.removeAllRanges(),t.addRange(n)}export{e as t};

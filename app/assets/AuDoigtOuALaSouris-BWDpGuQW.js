@@ -1,1 +1,0 @@
-import{fn as e}from"./index-OKJfDgJe.js";var t=e();function n({doigt:e,souris:n}){return(0,t.jsxs)(t.Fragment,{children:[(0,t.jsx)(`span`,{className:`au-doigt`,children:e}),(0,t.jsx)(`span`,{className:`a-la-souris`,children:n})]})}export{n as t};

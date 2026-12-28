@@ -1,0 +1,1 @@
+import{Cc as e,bc as t,bn as n,gn as r}from"./index-brErieFi.js";var i=e(t(),1),a=r();function o({children:e}){let t=(0,i.useRef)(null);return(0,i.useEffect)(()=>{e&&t.current&&n(t.current)},[e]),(0,a.jsx)(`p`,{ref:t,className:e?`champ-aide`:`lu-seulement`,role:`status`,children:e})}export{o as t};

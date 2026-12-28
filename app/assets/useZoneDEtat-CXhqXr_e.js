@@ -1,0 +1,1 @@
+import{Cc as e,bc as t}from"./index-brErieFi.js";var n=e(t(),1);function r(){let[e,t]=(0,n.useState)(``);return[e,(0,n.useCallback)(e=>{t(``),requestAnimationFrame(()=>t(e))},[])]}export{r as t};
