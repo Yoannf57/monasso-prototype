@@ -1,1 +1,0 @@
-import{gn as e}from"./index-brErieFi.js";var t=e();function n({children:e,className:n=``}){return(0,t.jsx)(`div`,{className:`carte ${n}`.trim(),children:e})}export{n as t};
