@@ -1,0 +1,1 @@
+import{_c as e,mc as t}from"./index-OKJfDgJe.js";var n=e(t(),1);function r(){let e=(0,n.useRef)(0);return(0,n.useCallback)(()=>{let t=e.current+=1;return()=>t===e.current},[])}export{r as t};

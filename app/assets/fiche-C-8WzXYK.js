@@ -1,1 +1,0 @@
-import{l as e}from"./Gabarit-Bn6luGav.js";import"./index-CbIw1525.js";var t=e=>e.normalize(`NFD`).replace(/\p{M}/gu,``).toLocaleLowerCase(`fr`).trim();function n(n,r){let i=t(n),a=r?.find(e=>t(e.nom)===i)?.picto;return a?e(a):`table`}export{n as t};

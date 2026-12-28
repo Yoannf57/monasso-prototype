@@ -1,0 +1,1 @@
+import{_c as e,fn as t,gn as n,mc as r}from"./index-OKJfDgJe.js";var i=e(r(),1),a=t();function o({children:e}){let t=(0,i.useRef)(null);return(0,i.useEffect)(()=>{e&&t.current&&n(t.current)},[e]),(0,a.jsx)(`p`,{ref:t,className:e?`champ-aide`:`lu-seulement`,role:`status`,children:e})}export{o as t};
