@@ -1,0 +1,1 @@
+import{ic as e}from"./index-DgtI5m8l.js";var t=e.espace.personneCitee,n=(e,n=!1)=>(e.etat===`effacee`?``:[e.prenom,e.nom].filter(Boolean).join(` `))||(n?t.effaceeDansLaPhrase:t.effacee);function r(e){let r=n(e);return e.etat===`la`||e.etat===`effacee`||r===t.effacee?r:t[e.etat](r)}export{n,r as t};

@@ -1,1 +1,0 @@
-import{Dc as e,wc as t}from"./index-BxZX7IlE.js";var n=e(t(),1);function r(){let[e,t]=(0,n.useState)(``);return[e,(0,n.useCallback)(e=>{t(``),requestAnimationFrame(()=>t(e))},[])]}export{r as t};

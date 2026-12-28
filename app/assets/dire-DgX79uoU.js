@@ -1,1 +1,0 @@
-import{Cr as e}from"./index-BxZX7IlE.js";var t=(e,t)=>t===`autre`?e.autre:e.ape;function n(){let{sorte:n}=e().association;return e=>t(e,n)}export{n,t};
