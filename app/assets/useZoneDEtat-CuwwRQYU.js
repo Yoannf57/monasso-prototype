@@ -1,0 +1,1 @@
+import{Xl as e,ql as t}from"./index-4tZ_YdvH.js";var n=e(t(),1);function r(){let[e,t]=(0,n.useState)(``);return[e,(0,n.useCallback)(e=>{t(``),requestAnimationFrame(()=>t(e))},[])]}export{r as t};

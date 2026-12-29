@@ -1,0 +1,1 @@
+import{En as e,Xl as t,ql as n,rr as r}from"./index-4tZ_YdvH.js";var i=t(n(),1),a=r();function o({children:t}){let n=(0,i.useRef)(null);return(0,i.useEffect)(()=>{t&&n.current&&e(n.current)},[t]),(0,a.jsx)(`p`,{ref:n,className:t?`champ-aide`:`lu-seulement`,role:`status`,children:t})}export{o as t};

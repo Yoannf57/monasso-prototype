@@ -1,0 +1,1 @@
+import{rr as e}from"./index-4tZ_YdvH.js";var t=e();function n({children:e,className:n=``}){return(0,t.jsx)(`div`,{className:`carte ${n}`.trim(),children:e})}export{n as t};

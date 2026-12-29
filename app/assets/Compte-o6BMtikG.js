@@ -1,0 +1,1 @@
+import{rr as e}from"./index-4tZ_YdvH.js";var t=e();function n({n:e,masque:n=!1,chat:r=!1}){return(0,t.jsx)(`span`,{className:r?`compte compte--chat`:`compte`,"aria-hidden":n||void 0,children:e})}export{n as t};

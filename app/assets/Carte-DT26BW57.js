@@ -1,1 +1,0 @@
-import{Sn as e}from"./index-DgtI5m8l.js";var t=e();function n({children:e,className:n=``}){return(0,t.jsx)(`div`,{className:`carte ${n}`.trim(),children:e})}export{n as t};
