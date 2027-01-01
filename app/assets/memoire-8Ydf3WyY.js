@@ -1,0 +1,1 @@
+import{Ou as e,aa as t,ju as n}from"./index-tueFEXES.js";var r=n(e(),1),i={lieux:[],postes:[],tarifs:[],actions:[]};function a(e,n){let[a,o]=(0,r.useState)(i);return(0,r.useEffect)(()=>{if(o(i),!n)return;let r=!0;return t.memoire(e).then(e=>{r&&e.ok&&o(e.valeur)}),()=>{r=!1}},[e,n]),n?a:i}export{a as t};

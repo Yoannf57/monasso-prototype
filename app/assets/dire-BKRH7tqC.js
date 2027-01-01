@@ -1,0 +1,1 @@
+import{ta as e}from"./index-tueFEXES.js";var t=(e,t)=>t===`autre`?e.autre:e.ape;function n(){let{sorte:n}=e().association;return e=>t(e,n)}export{n,t};

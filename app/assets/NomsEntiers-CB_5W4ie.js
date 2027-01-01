@@ -1,0 +1,1 @@
+import{mr as e,pr as t,yr as n}from"./index-tueFEXES.js";var r=n(),i=({texte:e})=>(0,r.jsx)(r.Fragment,{children:t(e).map((e,t)=>e.entier?(0,r.jsx)(`span`,{className:`nom-entier`,children:e.texte},t):e.texte)}),a=({noms:t})=>(0,r.jsx)(i,{texte:e(t)});export{a as n,i as t};

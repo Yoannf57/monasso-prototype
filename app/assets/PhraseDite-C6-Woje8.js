@@ -1,0 +1,1 @@
+import{Hn as e,Ou as t,ju as n,yr as r}from"./index-tueFEXES.js";var i=n(t(),1),a=r();function o({children:t}){let n=(0,i.useRef)(null);return(0,i.useEffect)(()=>{t&&n.current&&e(n.current)},[t]),(0,a.jsx)(`p`,{ref:n,className:t?`champ-aide`:`lu-seulement`,role:`status`,children:t})}export{o as t};
